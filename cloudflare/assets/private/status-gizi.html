@@ -157,7 +157,7 @@ let log=[], version='', saving=false, loading=false, loadGeneration=0;try{localS
 $('ld').value=today;$('sex').onchange=plot;
 function saveLog(){st('Perubahan belum tersimpan. Tekan Simpan ke spreadsheet.');}
 
-const APP_VER='sipapi-1.2';
+const APP_VER='sipapi-1.2.1';
 const PF=['rm','bk','nm','sex','dob','gw','gd','dt','route','bw0','bw1','l0','l1','h0','h1','pnw','gain','td'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nk=v=>String(v||'').replace(/[\s|]/g,'').toUpperCase();
@@ -190,7 +190,7 @@ function savePt(manual){
  const sentKey=keyOf(o);const sentVersion=version;
  srv('savePatient',[o,log.map(e=>Object.assign({},e,zcols(e))),sentVersion],r=>{
   saving=false;$('rm').disabled=false;$('bk').disabled=false;
-  if(keyOf(ptData())===sentKey&&version===sentVersion){$('rm').value=r.rm;$('bk').value=r.bk;cur=keyOf(ptData());version=r.version;st('Tersimpan. Perubahan setelah menekan simpan perlu disimpan kembali.');}
+  if(keyOf(ptData())===sentKey&&version===sentVersion){$('rm').value=r.rm;$('bk').value=r.bk;cur=keyOf(ptData());version=r.version;st('Tersimpan dan identitas pencatat terverifikasi. Riwayat: '+r.measurementCount+' pengukuran; '+r.measurementsChanged+' baris berubah. Perubahan setelah menekan simpan perlu disimpan kembali.');}
   listPt();
  },e=>{saving=false;$('rm').disabled=false;$('bk').disabled=false;st('Gagal menyimpan: '+e.message);});
 }

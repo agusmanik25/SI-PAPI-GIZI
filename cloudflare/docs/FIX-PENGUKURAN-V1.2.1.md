@@ -1,0 +1,8 @@
+# v1.2.1 — Perbaikan atribusi Pengukuran
+- Data pengukuran baru ditulis dengan updateCells pada rentang eksplisit A:R, bukan appendCells. Identitas O:R ikut dalam batch atomik; grid ditambah bila perlu. Baris baru ditempatkan sesudah baris terakhir yang terisi dalam A:R, termasuk baris yang tidak mempunyai RM. Jangan melakukan penulisan manual/Apps Script secara bersamaan.
+- Atribusi data baru dan berubah diverifikasi dari hasil baca ulang kedua tab. Backend tidak melaporkan sukses apabila row hilang atau metadata tidak sesuai. Dalam keadaan tidak pasti, lock dipertahankan. Jangan simpan ulang; admin harus memeriksa data dan memulihkan lock melalui prosedur sebelumnya. Tidak otomatis menulis ulang atau menghapus data yang mungkin sudah tersimpan.
+- Status aplikasi menunjukkan jumlah pengukuran dan jumlah baris pengukuran yang berubah (termasuk baris yang dihapus). Data pengukuran lama yang tidak berubah tidak ditulis ulang. Identitas pembuat lama yang tidak diketahui tetap kosong. Tanggal baru memperoleh pencatat baru.
+- Frontend dan backend menggunakan sipapi-1.2.1, dijaga oleh tes regresi. Tidak ada perubahan header, UID, username, konfigurasi Firebase/Cloudflare atau akun.
+- Penyebab aktual hilangnya atribusi pada deployment sebelumnya tidak dapat dikonfirmasi hanya dari screenshot. Perbaikan ini menutup jalur penulisan tanpa verifikasi dan memberikan diagnostik; uji langsung diperlukan.
+- Google Sheets batchUpdate: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/batchUpdate
+- Rentang eksplisit: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/request

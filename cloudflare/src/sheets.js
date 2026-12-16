@@ -67,7 +67,7 @@ function sameMeasurement(a,b){
   }
   return true;
 }
-function planWrite({p,m,pId,mId},f,log,version,stamp,actor) {
+function planWrite({p,m,pId,mId,mNextRow,mGridRows},f,log,version,stamp,actor) {
   validateActor(actor);
   const {rm,bk}=checkInput(f,log,version);
   const record=findRecord(p,m,rm,bk);
@@ -79,28 +79,50 @@ function planWrite({p,m,pId,mId},f,log,version,stamp,actor) {
   const requests=[record.patient?update(pId,record.patient.row,pValues):append(pId,[pValues])];
   // Match by measurement date, not array position: a new/removed/reordered date
   // cannot inherit another date's creator. Keep unchanged rows completely intact.
-  const next=new Map(mValues.map(v=>[v[2],v])), seen=new Set();
+  const next=new Map(mValues.map(v=>[v[2],v])), seen=new Set(), expected=new Map();
+  let measurementWrites=0;
   for(const old of record.measurements){
     const d=date(old.cells[2]);
     if(seen.has(d)||!goodDate(d))throw new Problem(409,'Tanggal pengukuran lama ganda atau tidak valid. Hubungi administrator.');
     seen.add(d);
     const v=next.get(d);next.delete(d);
-    if(!v)requests.push(update(mId,old.row,Array(HDR_UKUR.length).fill('')));
-    else if(!sameMeasurement(old.cells,v))requests.push(update(mId,old.row,v.concat(provenance(old.cells,14,actor))));
+    if(!v){requests.push(update(mId,old.row,Array(HDR_UKUR.length).fill('')));measurementWrites++;}
+    else if(!sameMeasurement(old.cells,v)){
+      const full=v.concat(provenance(old.cells,14,actor));
+      requests.push(update(mId,old.row,full));expected.set(d,full.slice(14));measurementWrites++;
+    }else expected.set(d,Array.from({length:4},(_,i)=>txt(old.cells[14+i])));
   }
-  if(next.size)requests.push(append(mId,[...next.values()].map(v=>v.concat(provenance(null,14,actor)))));
-  return {requests,rm,bk,stamp};
+  if(next.size){
+    // Use explicit A:R row ranges instead of AppendCells for measurements.
+    // mNextRow includes all occupied rows, including ones without an RM.
+    if(!Number.isInteger(mNextRow)||mNextRow<1||!Number.isInteger(mGridRows)||mNextRow>mGridRows||
+       m.some(x=>x.row>=mNextRow)||mNextRow+next.size>2001)
+      throw new Problem(503,'Batas atau struktur baris Pengukuran tidak sesuai. Hubungi administrator.');
+    const end=mNextRow+next.size;
+    if(end>mGridRows)requests.push({appendDimension:{sheetId:mId,dimension:'ROWS',length:end-mGridRows}});
+    const newRows=[...next.values()].map(v=>{
+      const full=v.concat(provenance(null,14,actor));
+      expected.set(v[2],full.slice(14));return cells(full);
+    });
+    requests.push({updateCells:{range:{sheetId:mId,startRowIndex:mNextRow,endRowIndex:end,startColumnIndex:0,endColumnIndex:18},
+      rows:newRows,fields:'userEnteredValue'}});
+    measurementWrites+=next.size;
+  }
+  return {requests,rm,bk,stamp,measurementWrites,expected,patientAudit:pValues.slice(19)};
 }
 function makeSheets({transport,lock}) {
   const request=transport;
   async function snapshot() {
-    const meta=await request('?fields=properties(title),sheets(properties(sheetId,title))');
+    const meta=await request('?fields=properties(title),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))');
     const tabs=meta.sheets||[];
     const pId=tabs.find(s=>s.properties.title==='Pasien')?.properties.sheetId;
-    const mId=tabs.find(s=>s.properties.title==='Pengukuran')?.properties.sheetId;
+    const mProps=tabs.find(s=>s.properties.title==='Pengukuran')?.properties;
+    const mId=mProps?.sheetId;
     if(!Number.isInteger(pId)||!Number.isInteger(mId)) throw new Problem(503,'Sheet Pasien dan Pengukuran harus tersedia.');
     const data=await request('/values:batchGet?ranges=Pasien!A1:W&ranges=Pengukuran!A1:R&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
-    return {p:readRows(data.valueRanges?.[0]?.values,HDR_PASIEN),m:readRows(data.valueRanges?.[1]?.values,HDR_UKUR),pId,mId,title:meta.properties?.title||'Database'};
+    const mRaw=data.valueRanges?.[1]?.values;
+    return {p:readRows(data.valueRanges?.[0]?.values,HDR_PASIEN),m:readRows(mRaw,HDR_UKUR),pId,mId,
+      mNextRow:mRaw.length,mGridRows:mProps?.gridProperties?.rowCount,title:meta.properties?.title||'Database'};
   }
   return {async dispatch(action,args,actor) {
     if(action==='savePatient') {
@@ -114,10 +136,19 @@ function makeSheets({transport,lock}) {
         const plan=planWrite(data,...args,stamp,actor);
         safeToRelease=false;
         await request(':batchUpdate',{requests:plan.requests});
-        safeToRelease=true;
         const fresh=await snapshot();
         const record=findRecord(fresh.p,fresh.m,plan.rm,plan.bk);
-        return {status:'ok',rm:plan.rm,bk:plan.bk,stamp:plan.stamp,version:record.version};
+        const verifyMetadata=(r,offset,want)=>want.every((v,i)=>txt(r[offset+i])===v);
+        const matches=new Set();
+        const valid=record.patient&&verifyMetadata(record.patient.cells,19,plan.patientAudit)&&
+          record.measurements.length===plan.expected.size&&record.measurements.every(({cells:r})=>{
+            const d=date(r[2]),want=plan.expected.get(d);
+            if(!want||matches.has(d)||!verifyMetadata(r,14,want))return false;
+            matches.add(d);return true;
+          });
+        if(!valid)throw new Problem(503,'Penyimpanan mungkin sudah terjadi, tetapi identitas pencatat belum terverifikasi. Jangan simpan ulang. Hubungi administrator untuk memeriksa spreadsheet dan lock.');
+        safeToRelease=true;
+        return {status:'ok',rm:plan.rm,bk:plan.bk,stamp:plan.stamp,version:record.version,measurementsChanged:plan.measurementWrites,measurementCount:record.measurements.length};
       } finally {
         if(safeToRelease) await lock.release(wr);
       }
@@ -126,7 +157,7 @@ function makeSheets({transport,lock}) {
     if(action==='searchPatients'&&(args.length!==1||typeof args[0]!=='string'||args[0].length>120)) invalid();
     if(action==='getPatient'&&(args.length!==2||args.some(x=>typeof x!=='string'||x.length>120)||!key(args[0]))) invalid();
     const data=await snapshot();
-    if(action==='ping') return {name:data.title,ver:'sipapi-1.2'};
+    if(action==='ping') return {name:data.title,ver:'sipapi-1.2.1'};
     if(action==='getPatient') return serialize(findRecord(data.p,data.m,key(args[0]),key(args[1])));
     const list=data.p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
     if(action==='listPatients') return list.slice(0,500).map(r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])}));
