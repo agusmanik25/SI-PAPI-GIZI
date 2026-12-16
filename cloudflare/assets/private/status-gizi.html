@@ -16,7 +16,58 @@ button{width:100%;padding:11px;border:0;border-radius:10px;background:var(--ac);
 .r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}
 .r:last-child{border:0}.r b{text-align:right}.n{font-size:12px;color:var(--mu);margin-top:6px}
 .w{overflow-x:auto}
-</style><style>@media print{#sipapi-nav{display:none!important}}</style></head><body><div id="sipapi-nav" style="position:sticky;top:0;z-index:99999;background:#146b58;color:white;padding:10px 14px;font:600 14px system-ui;display:flex;align-items:center;justify-content:space-between;gap:10px"><a href="/" style="color:white;text-decoration:underline">← Portal SI-PAPI GIZI</a><span>Lingkungan uji · data fiktif</span></div>
+</style><style>@media print{#sipapi-nav{display:none!important}}</style>
+<style id="sipapi-healthcare-modern">
+/* SI-PAPI GIZI · Healthcare Modern UI · presentation only */
+@media screen{
+:root{--bg:#f1f7f5;--card:#fff;--tx:#143b38;--mu:#536f6b;--ac:#087c70;--bd:#d8e7e3;--ok:#e4f5ec;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#f1f7f5;--card:#fff;--tx:#143b38;--mu:#536f6b;--ac:#087c70;--bd:#d8e7e3;--ok:#e4f5ec}}
+body{max-width:1200px;padding:18px 32px 40px;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+body>script,body>style{display:none}
+[hidden]{display:none!important}
+#sipapi-nav{grid-column:1/-1;background:#083e3b!important;border-radius:11px;box-shadow:0 5px 15px #143b3816;padding:13px 19px!important;min-height:48px;top:env(safe-area-inset-top,0px)!important;font-size:13px!important}
+#sipapi-nav a{color:#e1f7ed!important;text-decoration:none!important}
+#sipapi-nav a:hover{text-decoration:underline!important}
+#sipapi-nav span{color:#d7eee5;text-align:right}
+body>h1{grid-column:1/-1;font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;line-height:1.16;margin:3px 0 0;padding:0 2px;font-weight:750}
+#cn{grid-column:1/-1;background:#e4f3eb;border:1px solid #cce4d9;border-radius:10px;padding:11px 14px;color:#12675b;font-size:13px;font-weight:650;overflow-wrap:anywhere;margin:0!important}
+body>.c:has(#nm),body>.c:has(#ld),#out,body>.c:has(table),body>.c:last-of-type{grid-column:1/-1}
+#out:empty{display:none}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:17px;box-shadow:0 5px 20px #143b3808;padding:22px;margin-bottom:0;min-width:0}
+#out .c{margin:0 0 16px}#out .c:last-child{margin-bottom:0}
+h2{font-size:18px;font-weight:750;letter-spacing:-.02em;color:#164b43;margin:0 0 16px;padding-bottom:11px;border-bottom:1px solid #e0ece7}
+.g{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px}
+body>.c:has(#nm)>.g:last-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g>*{min-width:0}
+label{font-size:13px;color:#365d54;font-weight:650;margin-bottom:5px;line-height:1.45}
+input,select,textarea{min-width:0;min-height:44px;padding:10px 12px;border:1px solid #c9ded6;border-radius:10px;background:#f8fbfa;color:#163f38;font-size:15px;line-height:1.4;transition:border-color .15s,box-shadow .15s}
+input::placeholder,textarea::placeholder{color:#748984}
+input:focus,select:focus,textarea:focus{border-color:#087c70;outline:none;box-shadow:0 0 0 3px #087c7020}
+button{border:1px solid transparent;border-radius:10px;background:#087c70;color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.35;min-height:45px;padding:11px 15px;cursor:pointer;transition:background .15s;margin-top:11px}
+button:hover{background:#075f55}
+button[style*="background:var(--mu)"]{background:#e5f2ed!important;border-color:#c3ded4;color:#075f55!important}
+button[style*="background:var(--mu)"]:hover{background:#d6ebe3!important}
+button[onclick="savePt(true)"]{background:#087c70!important;border-color:#087c70;color:white!important}
+button[onclick="savePt(true)"]:hover{background:#075f55!important}
+button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3px}
+#sr{overflow-wrap:anywhere}
+.n{font-size:13px;color:#536f6b;line-height:1.6;margin-top:10px;overflow-wrap:anywhere}
+#st:not(:empty),#ls:not(:empty){padding:10px 12px;border-left:3px solid #087c70;border-radius:6px;background:#edf6f2}
+#loglist .r{align-items:center;padding:12px 0;border-color:#dce9e4;gap:12px}
+#loglist .r small{font-size:12px;color:#536f6b}
+#loglist .r a{color:#a23838;font-weight:650;flex-shrink:0}
+.r{border-color:#e1ece8}
+.w{max-width:100%;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#9abfb3 transparent}
+.w canvas{display:block;background:white;border:1px solid #e2ebe7;border-radius:8px}
+.w table th{background:#eef6f2;color:#385d55}
+.w table th,.w table td{padding:8px 6px;border-bottom:1px solid #e0ebe7}
+@media(max-width:800px){body{padding:14px 19px 30px;grid-template-columns:minmax(0,1fr);gap:13px}body>.c:has(#nm)>.g:last-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}.c{padding:18px}}
+@media(max-width:520px){body{padding:10px 11px 24px;gap:11px}.c{padding:16px 13px;border-radius:14px}#sipapi-nav{padding:10px 11px!important;gap:10px!important;font-size:12px!important;min-height:46px}body>h1{font-size:26px}h2{font-size:17px;margin-bottom:13px}.g{gap:10px}label{font-size:12px}input,select,textarea{font-size:16px;padding:9px 10px}button{font-size:14px}.n{font-size:12px}#loglist .r{align-items:flex-start}.w table{min-width:360px}}
+@media(max-width:350px){body>.c:has(#nm)>.g:last-of-type,.g{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+}
+</style>
+</head><body><div id="sipapi-nav" style="position:sticky;top:0;z-index:99999;background:#146b58;color:white;padding:10px 14px;font:600 14px system-ui;display:flex;align-items:center;justify-content:space-between;gap:10px"><a href="/" style="color:white;text-decoration:underline">← Portal SI-PAPI GIZI</a><span>Lingkungan uji · data fiktif</span></div>
 <script>
 (function(){
  let stopped=false;
