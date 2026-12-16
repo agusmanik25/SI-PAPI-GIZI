@@ -14,7 +14,7 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "APP_ORIGIN": "https://si-papi-gizi.GANTI_SUBDOMAIN.workers.dev",
+    "APP_ORIGIN": "https://si-papi-gizi.agusmanik25.workers.dev"
     "FIREBASE_PROJECT_ID": "si-papigizi",
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw"
   },
