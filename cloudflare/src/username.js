@@ -77,7 +77,14 @@ export async function adminUsernames(body,identity,env,fetcher=fetch){
  if(!r.ok)throw new Problem(503,'Database pengguna sementara tidak tersedia.');
  return registry(env,{action:'set',uid,username,email});
 }
+// Called only after a server-validated session, never from request body.
+export async function actorForUid(uid,env){
+ const {record}=await registry(env,{action:'byUid',uid:uidValue(uid)});
+ if(!record||record.uid!==uid)throw new Problem(409,'Username belum diatur. Hubungi administrator sebelum menyimpan data.');
+ return {uid,username:normalizeUsername(record.username)};
+}
 export async function usernameRegistry(storage,body){
+ if(body.action==='byUid')return {record:(await storage.get('uid:'+uidValue(body.uid)))||null};
  if(body.action==='lookup')return {record:(await storage.get('alias:'+normalizeUsername(body.username)))||null};
  if(body.action==='list'){
   const records=await storage.list({prefix:'uid:',limit:1001});

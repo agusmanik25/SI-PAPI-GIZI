@@ -46,17 +46,49 @@ function serialize(record) {
   if(!goodDate(f.dob)||!goodDate(f.dt)||log.some(e=>!goodDate(e.d)||[e.w,e.l,e.h].some(v=>!Number.isFinite(v)||v<0))) throw new Problem(409,'Format tanggal atau pengukuran lama perlu diperiksa administrator.');
   return {f,log,version:record.version};
 }
-function planWrite({p,m,pId,mId},f,log,version,stamp) {
+function validateActor(actor){
+  if(!actor||typeof actor.uid!=='string'||!actor.uid||actor.uid.length>128||/[\/\u0000-\u001f]/.test(actor.uid)||
+     typeof actor.username!=='string'||!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(actor.username))
+    throw new Problem(409,'Identitas pencatat belum dapat diverifikasi. Hubungi administrator.');
+}
+const actorCells=actor=>[actor.username,actor.uid];
+function provenance(existing,offset,actor){
+  // Legacy rows have unknown original creator: never backfill with current user.
+  return [...(existing?[txt(existing[offset]),txt(existing[offset+1])]:actorCells(actor)),...actorCells(actor)];
+}
+function sameMeasurement(a,b){
+  for(let i=0;i<14;i++){
+    if(i===2){if(date(a[i])!==date(b[i]))return false;}
+    else if([3,4,5,7,8,9,10,11,12].includes(i)){
+      const x=txt(a[i]),y=txt(b[i]);
+      if(x===''||y===''){if(x!==y)return false;}
+      else if(!Number.isFinite(Number(x))||Number(x)!==Number(y))return false;
+    }else if(txt(a[i])!==txt(b[i]))return false;
+  }
+  return true;
+}
+function planWrite({p,m,pId,mId},f,log,version,stamp,actor) {
+  validateActor(actor);
   const {rm,bk}=checkInput(f,log,version);
   const record=findRecord(p,m,rm,bk);
   if(record.version!==version || (!record.patient && record.measurements.length)) throw new Problem(409,'Data sudah ada atau berubah. Muat ulang pasien sebelum menyimpan; tidak ada data yang ditimpa.');
-  const pValues=KEYS.map(k=>k==='rm'?rm:f[k]).concat([stamp,bk]);
+  const pValues=KEYS.map(k=>k==='rm'?rm:f[k]).concat([stamp,bk],provenance(record.patient?.cells,19,actor));
   const mValues=log.map(e=>[rm,f.nm,e.d,safeNum(e.w),safeNum(e.l),safeNum(e.h),bk,safeNum(e.pma),safeNum(e.xc),safeNum(e.zw),safeNum(e.zl),safeNum(e.zh),safeNum(e.zwl),e.zs||'']);
   const update=(id,row,values)=>({updateCells:{range:{sheetId:id,startRowIndex:row,endRowIndex:row+1,startColumnIndex:0,endColumnIndex:values.length},rows:[cells(values)],fields:'userEnteredValue'}});
   const append=(id,values)=>({appendCells:{sheetId:id,rows:values.map(cells),fields:'userEnteredValue'}});
   const requests=[record.patient?update(pId,record.patient.row,pValues):append(pId,[pValues])];
-  for(let i=0;i<record.measurements.length;i++) requests.push(update(mId,record.measurements[i].row,mValues[i] || Array(14).fill('')));
-  if(mValues.length>record.measurements.length) requests.push(append(mId,mValues.slice(record.measurements.length)));
+  // Match by measurement date, not array position: a new/removed/reordered date
+  // cannot inherit another date's creator. Keep unchanged rows completely intact.
+  const next=new Map(mValues.map(v=>[v[2],v])), seen=new Set();
+  for(const old of record.measurements){
+    const d=date(old.cells[2]);
+    if(seen.has(d)||!goodDate(d))throw new Problem(409,'Tanggal pengukuran lama ganda atau tidak valid. Hubungi administrator.');
+    seen.add(d);
+    const v=next.get(d);next.delete(d);
+    if(!v)requests.push(update(mId,old.row,Array(HDR_UKUR.length).fill('')));
+    else if(!sameMeasurement(old.cells,v))requests.push(update(mId,old.row,v.concat(provenance(old.cells,14,actor))));
+  }
+  if(next.size)requests.push(append(mId,[...next.values()].map(v=>v.concat(provenance(null,14,actor)))));
   return {requests,rm,bk,stamp};
 }
 function makeSheets({transport,lock}) {
@@ -67,19 +99,19 @@ function makeSheets({transport,lock}) {
     const pId=tabs.find(s=>s.properties.title==='Pasien')?.properties.sheetId;
     const mId=tabs.find(s=>s.properties.title==='Pengukuran')?.properties.sheetId;
     if(!Number.isInteger(pId)||!Number.isInteger(mId)) throw new Problem(503,'Sheet Pasien dan Pengukuran harus tersedia.');
-    const data=await request('/values:batchGet?ranges=Pasien!A1:S&ranges=Pengukuran!A1:N&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+    const data=await request('/values:batchGet?ranges=Pasien!A1:W&ranges=Pengukuran!A1:R&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
     return {p:readRows(data.valueRanges?.[0]?.values,HDR_PASIEN),m:readRows(data.valueRanges?.[1]?.values,HDR_UKUR),pId,mId,title:meta.properties?.title||'Database'};
   }
-  return {async dispatch(action,args) {
+  return {async dispatch(action,args,actor) {
     if(action==='savePatient') {
       if(args.length!==3) invalid();
-      checkInput(...args);
+      checkInput(...args);validateActor(actor);
       const wr=await lock.acquire();
       let safeToRelease=true;
       try {
         const data=await snapshot();
         const stamp=new Date().toISOString();
-        const plan=planWrite(data,...args,stamp);
+        const plan=planWrite(data,...args,stamp,actor);
         safeToRelease=false;
         await request(':batchUpdate',{requests:plan.requests});
         safeToRelease=true;
@@ -94,7 +126,7 @@ function makeSheets({transport,lock}) {
     if(action==='searchPatients'&&(args.length!==1||typeof args[0]!=='string'||args[0].length>120)) invalid();
     if(action==='getPatient'&&(args.length!==2||args.some(x=>typeof x!=='string'||x.length>120)||!key(args[0]))) invalid();
     const data=await snapshot();
-    if(action==='ping') return {name:data.title,ver:'sipapi-1'};
+    if(action==='ping') return {name:data.title,ver:'sipapi-1.2'};
     if(action==='getPatient') return serialize(findRecord(data.p,data.m,key(args[0]),key(args[1])));
     const list=data.p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
     if(action==='listPatients') return list.slice(0,500).map(r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])}));

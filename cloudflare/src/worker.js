@@ -2,7 +2,7 @@ import {Problem,json,errorResponse} from './errors.js';
 import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
 import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
-import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm} from './username.js';
+import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
 const API_ACTIONS=['ping','listPatients','searchPatients','getPatient','savePatient'];
 const CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
@@ -43,7 +43,7 @@ async function internal(env,body){
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
  return env.SHEETS_DB.get(id).fetch('https://internal.invalid/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
-export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames}={}){
+export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid}={}){
  return async(req,env)=>{
   const path=new URL(req.url).pathname;
   const app=/^\/apps\/(ncp|status-gizi)\/?$/.exec(path);
@@ -78,9 +78,10 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
    if(path==='/api/pasien'){
-    const b=await bodyJson(req,origin);const {p}=await session();requireApp(p,'status-gizi');
+    const b=await bodyJson(req,origin);const who=await session();requireApp(who.p,'status-gizi');
     if(!API_ACTIONS.includes(b.action)||!Array.isArray(b.args))throw new Problem(400,'Operasi tidak dikenal.');
-    return secure(await internal(env,{action:b.action,args:b.args}));
+    const actor=b.action==='savePatient'?await resolveActor(who.uid,env):undefined;
+    return secure(await internal(env,{action:b.action,args:b.args,actor}));
    }
    if(path==='/api/admin/lock'){
     const b=await bodyJson(req,origin);const {p}=await session();requireApp(p,'status-gizi');
@@ -119,7 +120,7 @@ export class SheetsDatabase {
   if(['/username-registry','/username-rate'].includes(new URL(req.url).pathname))return usernameInternal(this.ctx.storage,req);
   try{
    if(req.method!=='POST'||new URL(req.url).pathname!=='/rpc')throw new Problem(404,'Operasi tidak tersedia.');
-   const {action,args,id,confirmation}=await req.json();
+   const {action,args,id,confirmation,actor}=await req.json();
    if(action==='lockStatus')return json({ok:true,result:(await this.ctx.storage.get('writeLock'))||null});
    if(action==='lockClear'){
     if(confirmation!=='SAYA SUDAH MEMERIKSA SPREADSHEET'||typeof id!=='string')throw new Problem(400,'Konfirmasi tidak valid.');
@@ -132,7 +133,7 @@ export class SheetsDatabase {
    }
    if(!API_ACTIONS.includes(action)||!Array.isArray(args))throw new Problem(400,'Operasi tidak dikenal.');
    const api=makeSheets({transport:sheetsTransport(this.env),lock:{acquire:()=>this.acquire(),release:t=>this.release(t)}});
-   const result=await api.dispatch(action,args);
+   const result=await api.dispatch(action,args,actor);
    return json({ok:true,result});
   }catch(e){return errorResponse(e);}
  }

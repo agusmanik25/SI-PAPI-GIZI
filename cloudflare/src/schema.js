@@ -8,4 +8,7 @@ const HDR_PASIEN = ['No. RM', 'Nama', 'Jenis kelamin (M/F)', 'Tanggal lahir', 'G
 const HDR_UKUR = ['No. RM', 'Nama pasien', 'Tanggal', 'BB (g)', 'PB (cm)', 'LK (cm)', 'Bayi ke- (kembar)',
   'PMA (minggu)', 'Usia koreksi (hari)', 'z-score BB/U', 'z-score PB/U', 'z-score LK/U', 'z-score BB/PB', 'Acuan z-score'];
 
-export {KEYS,HDR_PASIEN,HDR_UKUR};
+const AUDIT_HEADERS=['Username input','UID input','Username terakhir mengubah','UID terakhir mengubah'];
+HDR_PASIEN.push(...AUDIT_HEADERS);
+HDR_UKUR.push(...AUDIT_HEADERS);
+export {KEYS,HDR_PASIEN,HDR_UKUR,AUDIT_HEADERS};

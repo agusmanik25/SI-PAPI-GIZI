@@ -93,3 +93,18 @@ test('Worker protects alias admin routes, requires origin, no public DO access',
  assert.equal((await call('/api/login/username')).status,200);assert.equal(logged,1);
  assert.equal((await call('/username-registry')).status,404);assert.equal((await call('/username-rate')).status,404);
 });
+test('actor resolved from registry by verified UID, unknown UID cannot save',async()=>{
+ const {actorForUid}=await import('../src/username.js');
+ const env=await seeded();
+ assert.deepEqual(await actorForUid(record.uid,env),{uid:record.uid,username:'agusmanik'});
+ await assert.rejects(actorForUid('unknown',env),{status:409});
+});
+test('client cannot forge username/UID of spreadsheet write',async()=>{
+ let forwarded=null,resolved=null;
+ const env=envFor();
+ env.SHEETS_DB={idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{forwarded=JSON.parse(opts.body);return json({ok:true});}})};
+ const h=makeWorker({read:async()=> 'token',verify:async()=>({uid:'real-uid',p:{role:'user',active:true,accessApp2:true}}),
+ resolveActor:async uid=>{resolved=uid;return {uid,username:'realuser'};}});
+ const r=await h(new Request(origin+'/api/pasien',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'savePatient',args:[{username:'fake'},[],''],actor:{uid:'fake',username:'fake'}})}),env);
+ assert.equal(r.status,200);assert.equal(resolved,'real-uid');assert.deepEqual(forwarded.actor,{uid:'real-uid',username:'realuser'});
+});
