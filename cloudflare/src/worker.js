@@ -2,6 +2,7 @@ import {Problem,json,errorResponse} from './errors.js';
 import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
 import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
+import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm} from './username.js';
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
 const API_ACTIONS=['ping','listPatients','searchPatients','getPatient','savePatient'];
 const CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
@@ -42,7 +43,7 @@ async function internal(env,body){
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
  return env.SHEETS_DB.get(id).fetch('https://internal.invalid/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
-export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie}={}){
+export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames}={}){
  return async(req,env)=>{
   const path=new URL(req.url).pathname;
   const app=/^\/apps\/(ncp|status-gizi)\/?$/.exec(path);
@@ -50,6 +51,14 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    const origin=checkOrigin(req,env);
    const session=async()=>verify(await read(req.headers.get('cookie'),env.SESSION_SECRET),env);
    if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return secure(await asset(env,origin,'/index.html',req.method),PORTAL_CSP);
+   if(path==='/api/login/username'){
+    const b=await bodyJson(req,origin);return secure(json(await login(req,b,env)));
+   }
+   if(path==='/api/admin/usernames'){
+    const b=await bodyJson(req,origin);const who=await session();
+    if(who.p.role!=='admin'||who.p.active!==true)throw new Problem(403,'Hanya administrator aktif.');
+    return secure(json(await manage(b,who,env)));
+   }
    if(path==='/api/session'&&req.method==='POST'){
     const b=await bodyJson(req,origin);
     const who=await verify(b.idToken,env);
@@ -105,7 +114,9 @@ export class SheetsDatabase {
    if(current?.id===token.id)await tx.delete('writeLock');
   });
  }
+ async alarm(){await usernameAlarm(this.ctx.storage);}
  async fetch(req){
+  if(['/username-registry','/username-rate'].includes(new URL(req.url).pathname))return usernameInternal(this.ctx.storage,req);
   try{
    if(req.method!=='POST'||new URL(req.url).pathname!=='/rpc')throw new Problem(404,'Operasi tidak tersedia.');
    const {action,args,id,confirmation}=await req.json();
