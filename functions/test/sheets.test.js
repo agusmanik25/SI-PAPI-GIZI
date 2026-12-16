@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {KEYS,HDR_PASIEN,HDR_UKUR}=require('../schema');
+const {planWrite,readRows,findRecord,serialize,makeSheets}=require('../sheets');
+const example={...Object.fromEntries(KEYS.map(k=>[k,''])),rm:'TEST-001',nm:'Bayi Fiktif',bk:'A',sex:'M',dob:'2026-12-01',dt:'2026-12-02'};
+const f2={...example,rm:'TEST-002'};
+const log=[{d:'2026-12-02',w:2000,l:40,h:30}];
+const row=(f)=>KEYS.map(k=>f[k]).concat(['2026-12-02T00:00:00.000Z',f.bk]);
+const measurement=[example.rm,example.nm,'2026-12-02',2000,40,30,'A'];
+const state={p:readRows([HDR_PASIEN,row(example),row(f2)],HDR_PASIEN),m:readRows([HDR_UKUR,measurement,['TEST-002','Bayi fiktif','2026-12-02',2000,40,30,'A']],HDR_UKUR),pId:1,mId:2};
+test('schema mismatch throws without modifying',()=>assert.throws(()=>readRows([['wrong']],HDR_PASIEN),{status:503}));
+test('new record conflict blocks overwrite',()=>assert.throws(()=>planWrite(state,example,log,'','test'),{status:409}));
+test('loaded version permits atomic changes to matching rows only',()=>{
+ const r=serialize(findRecord(state.p,state.m,example.rm,'A'));
+ assert.equal(r.log.length,1);
+ const p=planWrite(state,{...example,nm:'=1+1'},log,r.version,'test');
+ assert.equal(p.requests.length,2);
+ assert.equal(p.requests[0].updateCells.range.startRowIndex,1);
+ assert.equal(p.requests[0].updateCells.rows[0].values[1].userEnteredValue.stringValue,'=1+1');
+ assert.equal(p.requests[1].updateCells.range.startRowIndex,1);
+ assert.throws(()=>planWrite(state,example,log,'a'.repeat(64),'test'),{status:409});
+});
+test('missing or invalid input rejected',()=>assert.throws(()=>planWrite(state,{...example,dob:'2026-02-31'},log,'','test'),{status:400}));
+test('append and clear only matching records',()=>{
+ const r=serialize(findRecord(state.p,state.m,example.rm,'A'));
+ const p=planWrite(state,example,[],r.version,'test');
+ assert.equal(p.requests[1].updateCells.rows[0].values.length,14);
+ assert.deepEqual(p.requests[1].updateCells.rows[0].values[0],{});
+ const q=planWrite(state,{...example,rm:'TEST-003'},log,'','test');
+ assert.equal(q.requests[0].appendCells.sheetId,1);
+ assert.equal(q.requests[1].appendCells.sheetId,2);
+});
+test('uncertain write retains lock; no patient data leaked',async()=>{
+ let deleted=false, created=false;
+ const db={collection:()=>({doc:()=>({create:async()=>{created=true;return{writeTime:1}},delete:async()=>{deleted=true}})})};
+ const transport=async(s)=>{if(s.startsWith('?'))return{properties:{title:'Test'},sheets:[{properties:{title:'Pasien',sheetId:1}},{properties:{title:'Pengukuran',sheetId:2}}]};
+ if(s.startsWith('/values'))return{valueRanges:[{values:[HDR_PASIEN]},{values:[HDR_UKUR]}]};throw Error('network');};
+ const api=makeSheets({spreadsheetId:'FAKE_TEST_ID_NOT_A_REAL_SPREADSHEET',targetPrincipal:'test',db,transport});
+ await assert.rejects(api.dispatch('savePatient',[example,log,'']));
+ assert.equal(created,true);assert.equal(deleted,false);
+});
