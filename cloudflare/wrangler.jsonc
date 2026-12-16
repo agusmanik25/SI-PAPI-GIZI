@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "si-papi-gizi",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "APP_ORIGIN": "https://si-papi-gizi.GANTI_SUBDOMAIN.workers.dev",
+    "FIREBASE_PROJECT_ID": "si-papigizi",
+    "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw"
+  },
+  "durable_objects": { "bindings": [{ "name": "SHEETS_DB", "class_name": "SheetsDatabase" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SheetsDatabase"] }],
+  "observability": { "enabled": false },
+  "keep_vars": true
+}
