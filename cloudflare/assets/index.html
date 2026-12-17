@@ -65,6 +65,7 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 .app-card:nth-child(2){border-top-color:#267e9a}
 .app-card .icon{width:54px;height:54px;border-radius:13px;background:#e2f4ed;color:#086f62}
 .app-card:nth-child(2) .icon{background:#e3f3f6;color:#226b86}
+.app-card:nth-child(3){border-top-color:#388a73}.app-card:nth-child(4){border-top-color:#be7b3a}.app-card:nth-child(4) .icon{background:#fff0df;color:#956028}
 .app-card h2{font-size:22px;letter-spacing:-.025em;margin:0}
 .app-card p{font-size:15px;line-height:1.6}
 .status{color:#496d65;font-size:13px}
@@ -126,6 +127,8 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <h2>Pilih aplikasi</h2><div class="app-grid">
 <article class="app-card"><div class="icon" aria-hidden="true">▤</div><h2>NCP Care Pro Team gizIdes</h2><p>Proses Asuhan Gizi Terstandar (PAGT).</p><div class="status" id="ncpStatus"></div><button type="button" class="btn" id="ncpBtn" disabled>Buka aplikasi</button></article>
 <article class="app-card"><div class="icon" aria-hidden="true">◫</div><h2>Status Gizi Neonatus dan Balita</h2><p>Pencatatan dan pemantauan pertumbuhan.</p><div class="status" id="app2Status"></div><button type="button" class="btn" id="app2Btn" disabled>Buka aplikasi</button></article>
+<article class="app-card"><div class="icon" aria-hidden="true">▥</div><h2>Asuhan Gizi Anak dan Dewasa</h2><p>Asesmen, diagnosis eNCPT dan PES, perhitungan kebutuhan, serta riwayat asuhan.</p><div class="status" id="asuhanStatus"></div><button type="button" class="btn" id="asuhanBtn" disabled>Buka aplikasi</button></article>
+<article class="app-card"><div class="icon" aria-hidden="true">°C</div><h2>Pencatatan dan Grafik Suhu</h2><p>Pemantauan suhu peralatan, pencatatan petugas, grafik dan riwayat.</p><div class="status" id="suhuStatus"></div><button type="button" class="btn" id="suhuBtn" disabled>Buka aplikasi</button></article>
 </div>
 <p class="warning">Lingkungan uji. Gunakan data fiktif hingga pengamanan, perhitungan klinis dan prosedur instansi telah diverifikasi.</p><div id="dashboardMessage" class="msg" role="status" aria-live="polite"></div>
 </section>
@@ -146,6 +149,7 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <div class="field-grid"><div class="field"><label for="editUnit">Unit kerja</label><input id="editUnit" maxlength="120" required placeholder="Instalasi Gizi"></div><div class="field"><label for="editRole">Hak pengguna</label><select id="editRole"><option value="user">User</option><option value="admin">Administrator</option></select></div></div>
 <label class="check-field"><input id="editActive" type="checkbox" checked> Akun aktif</label><strong>Hak akses aplikasi</strong>
 <label class="check-field"><input id="editNcp" type="checkbox" checked> NCP Care Pro Team gizIdes</label><label class="check-field"><input id="editApp2" type="checkbox"> Status Gizi Neonatus dan Balita</label>
+<label class="check-field"><input id="editAsuhan" type="checkbox"> Asuhan Gizi Anak dan Dewasa</label><label class="check-field"><input id="editSuhu" type="checkbox"> Pencatatan dan Grafik Suhu</label>
 <div class="msg" id="userFormMessage" role="status"></div><div class="dialog-actions"><button type="button" class="btn logout" id="cancelUser">Batal</button><button type="submit" class="btn" id="saveUser">Simpan pengguna</button></div>
 </form></dialog>
 <dialog id="aliasDialog" class="dialog">
@@ -171,7 +175,7 @@ const firebaseConfig = {
 };
 // Jangan menambahkan service account, private key, atau password pengguna ke file ini.
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-const APP_PATHS={accessNcp:'/apps/ncp',accessApp2:'/apps/status-gizi'};
+const APP_PATHS={accessNcp:'/apps/ncp',accessApp2:'/apps/status-gizi',accessAsuhan:'/apps/instalasi?page=asuhan',accessSuhu:'/apps/instalasi?page=suhu_form'};
 async function backend(path,method='GET',body={}){
   const res=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(method==='POST'?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   if(!res.ok) throw new Error(res.status===401?'Sesi berakhir. Keluar dan masuk kembali.':'Server tidak dapat memverifikasi akses.');
@@ -198,9 +202,11 @@ let auth, db, profile = null, currentListener = null, generation = 0, logoutInPr
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
 function page(name) { for(const id of ['loading','loginPage','dashboard']) get(id).hidden = id !== name; }
 function setFormBusy(busy) { fields.forEach(el=>el.disabled=busy); }
-function resetDashboard() { window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('ncpBtn').disabled=true; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
+const NEW_APPS=[['asuhanBtn','asuhanStatus','accessAsuhan'],['suhuBtn','suhuStatus','accessSuhu']];
+function showNewApps(p,waiting=false){for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?'Akses diberikan':'Hubungi administrator untuk meminta akses.';}}
+function resetDashboard() { showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('ncpBtn').disabled=true; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
-function showDashboard(user,p) { profile=p; get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
+function showDashboard(user,p) { profile=p; showNewApps(p); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
 get('togglePassword').onclick=()=>{const p=get('password'),show=p.type==='password'; p.type=show?'text':'password'; get('togglePassword').textContent=show?'Tutup':'Lihat'; get('togglePassword').setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');};
 const configReady = ['apiKey','authDomain','projectId','appId'].every(k=>typeof firebaseConfig[k]==='string'&&firebaseConfig[k].trim()&&!firebaseConfig[k].startsWith('GANTI_'));
 if(configReady){
@@ -234,7 +240,7 @@ if(configReady){
       const filtered=users.filter(u=>[u.name,u.email,u.unit,u.id,aliases.get(u.id)?.username].some(v=>String(v??'').toLowerCase().includes(search))&&(filter==='all'||(filter==='active')===(u.active===true)));
       for(const u of filtered){
         const tr=document.createElement('tr');const c=cell(tr,'');const name=document.createElement('strong');name.textContent=u.name||'(Tanpa nama)';const detail=document.createElement('small');detail.textContent=u.email || (u.id===auth.currentUser?.uid?auth.currentUser.email:'Email tidak dicatat');const aliasLabel=document.createElement('small');aliasLabel.textContent=aliasesReady?(aliases.get(u.id)?.username?'Username: '+aliases.get(u.id).username:'Username belum diatur'):'Username belum termuat';c.append(name,aliasLabel,detail);
-        cell(tr,u.unit||'–','Unit');cell(tr,u.role==='admin'?'Administrator':'User','Role');const state=cell(tr,'','Status');pill(state,u.active===true?'Aktif':'Nonaktif',u.active===true);cell(tr,[u.accessNcp===true?'NCP Care Pro':null,u.accessApp2===true?'Status Gizi Neonatus dan Balita':null].filter(Boolean).join(', ')||'Tidak ada','Akses');
+        cell(tr,u.unit||'–','Unit');cell(tr,u.role==='admin'?'Administrator':'User','Role');const state=cell(tr,'','Status');pill(state,u.active===true?'Aktif':'Nonaktif',u.active===true);cell(tr,[u.accessNcp===true?'NCP Care Pro':null,u.accessApp2===true?'Status Gizi Neonatus dan Balita':null,u.accessAsuhan===true?'Asuhan Gizi Anak dan Dewasa':null,u.accessSuhu===true?'Pencatatan dan Grafik Suhu':null].filter(Boolean).join(', ')||'Tidak ada','Akses');
         const actions=cell(tr,'');actions.className='table-actions';const aliasBtn=document.createElement('button');aliasBtn.type='button';aliasBtn.className='table-btn';aliasBtn.textContent='Username';aliasBtn.disabled=!aliasesReady;aliasBtn.onclick=()=>openAlias(u);actions.append(aliasBtn);if(u.id===auth.currentUser?.uid){const own=document.createElement('small');own.textContent='Akun Anda';actions.append(own);}else{const edit=document.createElement('button');edit.type='button';edit.className='table-btn';edit.textContent='Edit';edit.onclick=()=>openUser(u);const toggle=document.createElement('button');toggle.type='button';toggle.className='table-btn';toggle.textContent=u.active===true?'Nonaktifkan':'Aktifkan';toggle.onclick=()=>toggleUser(u);actions.append(edit,toggle);}
         rows.append(tr);
       }
@@ -274,7 +280,7 @@ if(configReady){
     function openUser(u=null){
       if(!adminAllowed()||!adminLoaded||saveBusy)return;
       if(u&&u.id===auth.currentUser.uid)return;
-      editId=u?.id??null;get('userForm').reset();get('dialogTitle').textContent=u?'Edit pengguna':'Tambah pengguna';get('userEmail').value=u?.email||'';get('editName').value=u?.name||'';get('editUnit').value=u?.unit||'';get('editRole').value=u?.role==='admin'?'admin':'user';get('editActive').checked=u?u.active===true:true;get('editNcp').checked=u?u.accessNcp===true:true;get('editApp2').checked=u?.accessApp2===true;formMsg('');changeMode();get('userDialog').showModal();
+      editId=u?.id??null;get('userForm').reset();get('dialogTitle').textContent=u?'Edit pengguna':'Tambah pengguna';get('userEmail').value=u?.email||'';get('editName').value=u?.name||'';get('editUnit').value=u?.unit||'';get('editRole').value=u?.role==='admin'?'admin':'user';get('editActive').checked=u?u.active===true:true;get('editNcp').checked=u?u.accessNcp===true:true;get('editApp2').checked=u?.accessApp2===true;get('editAsuhan').checked=u?.accessAsuhan===true;get('editSuhu').checked=u?.accessSuhu===true;formMsg('');changeMode();get('userDialog').showModal();
     }
     get('addUser').onclick=()=>openUser();
     function closeUser(){if(!saveBusy){get('userDialog').close();get('userForm').reset();editId=null;}}
@@ -290,7 +296,7 @@ if(configReady){
       try{
         const adminUid=await recheckAdmin(), name=get('editName').value.trim(),unit=get('editUnit').value.trim(),email=get('userEmail').value.trim(), role=get('editRole').value;
         if(!name||!unit)throw new Error('invalid');
-        const data={name,unit,role,active:get('editActive').checked,accessNcp:get('editNcp').checked,accessApp2:get('editApp2').checked};
+        const data={name,unit,role,active:get('editActive').checked,accessNcp:get('editNcp').checked,accessApp2:get('editApp2').checked,accessAsuhan:get('editAsuhan').checked,accessSuhu:get('editSuhu').checked};
         if(editId){if(editId===adminUid)throw new Error('admin');await F.updateDoc(F.doc(db,'users',editId),data);}
         else{
           let uid;
@@ -325,7 +331,7 @@ if(configReady){
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
-          if(next.metadata.fromCache){window.portalAdminReset?.();get('ncpBtn').disabled=true;get('app2Btn').disabled=true;get('ncpStatus').textContent='Menunggu verifikasi server…';get('app2Status').textContent='Menunggu verifikasi server…';return;}
+          if(next.metadata.fromCache){showNewApps(null,true);window.portalAdminReset?.();get('ncpBtn').disabled=true;get('app2Btn').disabled=true;get('ncpStatus').textContent='Menunggu verifikasi server…';get('app2Status').textContent='Menunggu verifikasi server…';return;}
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());
         },()=>{if(stamp===generation)deny('Akses profil tidak dapat diverifikasi. Silakan masuk kembali.');});
@@ -355,7 +361,7 @@ if(configReady){
       finally{get('sendReset').disabled=false;}
     };
     get('logout').onclick=async()=>{if(logoutInProgress)return;logoutInProgress=true;get('logout').disabled=true;try{await backend('/api/logout','POST');await A.signOut(auth);message('Anda telah keluar.',true);}catch{get('dashboardMessage').textContent='Gagal keluar. Coba lagi.';}finally{logoutInProgress=false;get('logout').disabled=false;}};
-    for(const [id,permission] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2']]){
+    for(const [id,permission] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu']]){
       get(id).onclick=async()=>{
         const user=auth.currentUser;if(!user||profile?.[permission]!==true)return;get(id).disabled=true;
         get('dashboardMessage').textContent='';

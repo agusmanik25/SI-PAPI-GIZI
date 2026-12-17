@@ -218,3 +218,6 @@ https://firebase.google.com/docs/projects/billing/budget-alerts
 - https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/batchUpdate
 - https://developers.google.com/workspace/sheets/api/scopes
 - https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site
+
+## Integrasi Instalasi Gizi RSMS v1.3.0
+Dua modul tambahan (asuhan gizi dan pencatatan/grafik suhu) memakai autentikasi SI-PAPI pada Cloudflare Worker. Lihat [panduan integrasi v1.3.0](cloudflare/docs/INTEGRASI-INSTALASI-V1.3.0.md) dan [schema database warisan](cloudflare/docs/INSTALASI-DATA-SCHEMA.md). Paket kandidat uji, bukan deployment otomatis.

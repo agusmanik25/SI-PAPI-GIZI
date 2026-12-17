@@ -7,7 +7,7 @@ import {accessToken} from '../src/google.js';
 const now=1700000000;
 const secret='a'.repeat(64);
 const origin='https://si-papi-gizi.example.workers.dev';
-const env={APP_ORIGIN:origin,FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaTest',SESSION_SECRET:secret};
+const env={APP_ORIGIN:origin,FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaTest',SESSION_SECRET_V2:secret};
 const b64=o=>encode64(enc.encode(JSON.stringify(o)));
 const token=(changes={})=>b64({alg:'RS256',kid:'test'})+'.'+b64({iss:'https://securetoken.google.com/si-papigizi',aud:'si-papigizi',sub:'uid-test',iat:now,auth_time:now,exp:now+3600,...changes})+'.signature';
 const profile={name:{stringValue:'Tester'},role:{stringValue:'user'},active:{booleanValue:true},accessNcp:{booleanValue:true},accessApp2:{booleanValue:false}};

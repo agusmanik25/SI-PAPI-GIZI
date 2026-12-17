@@ -22,7 +22,7 @@ function claimsFor(idToken,project,now){
   }catch{throw invalid();}
 }
 export function profileFromFields(f){
-  const p={name:f?.name?.stringValue,role:f?.role?.stringValue,active:f?.active?.booleanValue,accessNcp:f?.accessNcp?.booleanValue,accessApp2:f?.accessApp2?.booleanValue};
+  const p={name:f?.name?.stringValue,role:f?.role?.stringValue,active:f?.active?.booleanValue,accessNcp:f?.accessNcp?.booleanValue,accessApp2:f?.accessApp2?.booleanValue,accessAsuhan:f?.accessAsuhan?.booleanValue===true,accessSuhu:f?.accessSuhu?.booleanValue===true};
   if(p.active!==true||!['admin','user'].includes(p.role)||typeof p.name!=='string'||!p.name.trim())throw new Problem(403,'Akun tidak aktif atau profil tidak tersedia.');
   return p;
 }

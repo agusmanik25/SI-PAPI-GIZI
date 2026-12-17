@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {makeWorker,InstalasiWriteLock} from '../src/worker.js';
+import {profileFromFields} from '../src/auth.js';
+import {Problem,json} from '../src/errors.js';
+import {instalasiActor,instalasiEnv} from '../src/instalasi/routes.js';
+import {executeRpc} from '../src/instalasi/data.js';
+import {GoogleSheetsClient,googleToken} from '../src/instalasi/google.js';
+
+const origin='https://si-papi-gizi.example.workers.dev';
+const p=(extras={})=>({name:'Tester',role:'user',active:true,accessNcp:false,accessApp2:false,...extras});
+const who=(extras={})=>({uid:'uid-real',p:p(extras)});
+const env={APP_ORIGIN:origin,SIPAPI_SHEET_ID:'status_test_sheet_001',GOOGLE_SHEETS_CREDENTIALS_V2:'old-secret',INSTALASI_GOOGLE_CREDENTIALS:'new-secret',INSTALASI_ASUHAN_SHEET_ID:'asuhan_test_sheet_001',INSTALASI_SUHU_SHEET_ID:'suhu_test_sheet_001'};
+const realUid='uid-real';
+function setup(extras={},authenticated=true,{registry=true,binding=true}={}){
+ let calls=[],forwarded=[],resolution=[],assets=[];
+ let current=who(extras);
+ const e={...env,ASSETS:{fetch:async(req)=>{assets.push(new URL(req.url).pathname);return new Response('old protected page');}},SHEETS_DB:{idFromName:n=>n,get:()=>({fetch:async()=>json({ok:true})})},...(binding?{INSTALASI_WRITE_LOCK:{idFromName:n=>n,get:n=>({fetch:async(url,opts)=>{forwarded.push({n,url,...JSON.parse(opts.body)});return json({result:{success:true}});}})}}:{})};
+ const h=makeWorker({read:async raw=>{if(!raw||!authenticated)throw new Problem(401,'unauth');return 'verified-token';},verify:async()=>current,resolveActor:async uid=>{resolution.push(uid);if(!registry)throw new Problem(409,'Username belum diatur.');return {uid,username:'real.user'};},executeInstalasi:async(method,args,actor,config,opts)=>{calls.push({method,args,actor,config,opts});return {success:true};}});
+ const call=(path,{method='GET',body,headers={},auth=true}={})=>h(new Request(origin+path,{method,headers:{...(auth?{Cookie:'x=1'}:{}),...(method==='POST'?{Origin:origin,'Content-Type':'application/json'}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),e);
+ const rpc=(method,args=[],opts={})=>call('/api/instalasi/rpc/'+method,{method:'POST',body:{args},...opts});
+ return {call,rpc,calls,forwarded,resolution,assets,setProfile:extras=>{current=who(extras);}};
+}
+test('new permissions are explicit booleans; old profiles/admins get no new access',()=>{
+ const fields={name:{stringValue:'Tester'},role:{stringValue:'admin'},active:{booleanValue:true},accessNcp:{booleanValue:true},accessApp2:{booleanValue:false}};
+ const old=profileFromFields(fields);assert.equal(old.accessAsuhan,false);assert.equal(old.accessSuhu,false);
+ assert.throws(()=>instalasiActor({uid:realUid,p:old}),{status:403});
+ const granted=profileFromFields({...fields,accessAsuhan:{booleanValue:true},accessSuhu:{stringValue:'true'}});
+ assert.deepEqual(instalasiActor({uid:realUid,p:granted}),{uid:realUid,name:'Tester',asuhan:true,suhu:false,admin:true});
+ assert.throws(()=>instalasiActor(who({active:false,accessSuhu:true})),{status:403});
+});
+test('protected new pages: session, explicit rights, wrong page, no public asset paths',async()=>{
+ const u=setup({accessAsuhan:true});
+ assert.equal((await u.call('/apps/instalasi',{auth:false})).status,303);
+ assert.equal((await u.call('/apps/instalasi?page=asuhan')).status,200);
+ assert.equal((await u.call('/apps/instalasi?page=suhu_form')).status,403);
+ assert.equal((await u.call('/apps/instalasi?page=suhu_grafik')).status,403);
+ assert.equal((await u.call('/apps/instalasi?page=constructor')).status,404);
+ for(const path of ['/private/instalasi.html','/web/instalasi/IndexAsuhan.html','/src/instalasi/core.js','/apps/instalasi/IndexAsuhan.html','/instalasi-write'])assert.equal((await u.call(path)).status,404,path);
+ assert.equal(u.assets.length,0);
+ const no=setup({role:'admin'});assert.equal((await no.call('/apps/instalasi')).status,303);
+});
+test('separate role-scoped dashboard, CSP nonces, sanitized name, back navigation',async()=>{
+ const u=setup({accessSuhu:true,name:'<script>alert(1)</script>'});
+ const r=await u.call('/apps/instalasi');
+ assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/no-store/);assert.match(r.headers.get('X-Frame-Options'),/DENY/);
+ const csp=r.headers.get('Content-Security-Policy');const nonce=csp.match(/script-src 'nonce-([^']+)'/)[1];
+ const h=await r.text();assert.ok(h.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(!h.includes('<script>alert(1)</script>'));
+ assert.ok(h.includes('href="/apps/instalasi?page=suhu_form"'));assert.ok(!h.includes('href="/apps/instalasi?page=asuhan"'));assert.ok(h.includes('href="/">Portal SI-PAPI'));
+ assert.doesNotMatch(h,/<!--(?:ROLE:|\/ROLE|INCLUDE:|USER_NAME)|cloudflareaccess|\/cdn-cgi\/access\/logout/);
+ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],new RegExp('nonce="'+nonce+'"'));new vm.Script(m[2]);}
+ assert.doesNotMatch(csp,/unsafe-eval|script-src[^;]*unsafe-inline/);
+ const head=await u.call('/apps/instalasi',{method:'HEAD'});assert.equal(await head.text(),'');
+});
+test('read and write endpoint authorization, revoked right and module separation',async()=>{
+ const u=setup({accessSuhu:true});
+ assert.equal((await u.rpc('getAppData',[],{auth:false})).status,401);
+ assert.equal((await u.rpc('getRiwayatAnak')).status,403);
+ assert.equal((await u.rpc('simpanDanHitung',[{}])).status,403);
+ assert.equal((await u.rpc('getConfigurationStatus')).status,403);
+ assert.equal(u.calls.length,0);assert.equal(u.forwarded.length,0);
+ assert.equal((await u.rpc('getAppData')).status,200);assert.equal(u.calls[0].actor.suhu,true);assert.equal(u.calls[0].actor.asuhan,false);assert.equal(u.calls[0].opts.write,false);
+ u.setProfile({accessSuhu:false,role:'admin'});assert.equal((await u.rpc('getAppData')).status,403);assert.equal(u.calls.length,1);
+});
+test('new RPC enforces method, CSRF, JSON type, body limit and exact operation whitelist',async()=>{
+ const u=setup({accessAsuhan:true});
+ for(const [status,promise] of [
+ [405,u.call('/api/instalasi/rpc/getDaftarRuangan')],
+ [403,u.rpc('getDaftarRuangan',[],{headers:{Origin:'https://evil.invalid'}})],
+ [403,u.rpc('getDaftarRuangan',[],{headers:{'Sec-Fetch-Site':'cross-site'}})],
+ [415,u.rpc('getDaftarRuangan',[],{headers:{'Content-Type':'text/plain'}})],
+ [413,u.rpc('getDaftarRuangan',['x'.repeat(66000)])],
+ [404,u.rpc('constructor')],
+ [404,u.rpc('toString')],
+ [400,u.rpc('getDaftarRuangan',[1])],
+ [400,u.call('/api/instalasi/rpc/getDaftarRuangan',{method:'POST',body:{}})]
+ ])assert.equal((await promise).status,status);
+ assert.equal(u.calls.length,0);assert.equal(u.forwarded.length,0);
+});
+test('write uses private lock and server-resolved attribution; missing registry/binding blocks write',async()=>{
+ const u=setup({accessAsuhan:true,accessSuhu:false});
+ const r=await u.rpc('simpanDanHitung',[{username:'forged'}],{body:{args:[{username:'forged'}],actor:{uid:'evil',username:'fake',suhu:true}}});
+ assert.equal(r.status,200);assert.deepEqual(u.resolution,[realUid]);assert.equal(u.forwarded.length,1);assert.equal(u.calls.length,0);
+ const out=u.forwarded[0];assert.equal(out.n,'sipapi-instalasi-writer-v1');assert.equal(out.url,'https://internal.invalid/instalasi-write');assert.deepEqual(out.actor,{uid:realUid,name:'Tester',username:'real.user',asuhan:true,suhu:false,admin:false});
+ const no=setup({accessAsuhan:true},true,{registry:false});assert.equal((await no.rpc('simpanDanHitung',[{}])).status,409);assert.equal(no.forwarded.length,0);
+ const lock=setup({accessAsuhan:true},true,{binding:false});assert.equal((await lock.rpc('simpanDanHitung',[{}])).status,503);
+});
+test('private Durable Object serialization, rechecks write role and cannot dispatch reads',async()=>{
+ let active=0,max=0,seen=[];
+ const lock=new InstalasiWriteLock({},env,{execute:async(method,args,actor,cfg,opts)=>{active++;max=Math.max(max,active);seen.push({method,actor,cfg,opts});await new Promise(r=>setTimeout(r,5));active--;return {success:true};}});
+ const actor={uid:realUid,name:'Tester',username:'real.user',asuhan:true,suhu:false,admin:false};
+ const call=(method,args=[{}],a=actor,path='/instalasi-write')=>lock.fetch(new Request('https://internal.invalid'+path,{method:'POST',body:JSON.stringify({method,args,actor:a})}));
+ const rs=await Promise.all([call('simpanDanHitung'),call('hitungGiziDewasa')]);assert.ok(rs.every(r=>r.status===200));assert.equal(max,1);assert.equal(seen.length,2);assert.ok(seen.every(x=>x.opts.write===true));
+ for(const res of [await call('getRiwayatAnak',[]),await call('saveTemperatureRecord'),await call('simpanDanHitung',[{}],{...actor,username:'bad username'}),await call('simpanDanHitung',[{}],actor,'/other')])assert.equal(res.status,403);
+ assert.equal(seen.length,2);
+});
+test('new database config is separate and never uses old Status Gizi secret or sheet',async()=>{
+ const cfg=instalasiEnv(env);assert.equal(cfg.GOOGLE_SERVICE_ACCOUNT_JSON,'new-secret');assert.equal(cfg.ASUHAN_SPREADSHEET_ID,env.INSTALASI_ASUHAN_SHEET_ID);assert.equal(cfg.TEMP_SPREADSHEET_ID,env.INSTALASI_SUHU_SHEET_ID);
+ const missing=instalasiEnv({SIPAPI_SHEET_ID:env.SIPAPI_SHEET_ID,GOOGLE_SHEETS_CREDENTIALS_V2:'old-secret'});assert.equal(missing.GOOGLE_SERVICE_ACCOUNT_JSON,undefined);assert.equal(missing.ASUHAN_SPREADSHEET_ID,undefined);
+ const colliding={...cfg,ASUHAN_SPREADSHEET_ID:env.SIPAPI_SHEET_ID};let calls=0;
+ await assert.rejects(executeRpc('getDaftarRuangan',[],{uid:realUid,name:'Tester',asuhan:true,suhu:false},colliding,{client:{metadata:async()=>{calls++;}}}),{status:503});assert.equal(calls,0);
+});
+test('Google credential OAuth signature is scoped, sheet requests typed, no cross-host ID',async()=>{
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const key=Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64');
+ const cred={type:'service_account',client_email:'instalasi@demo-project.iam.gserviceaccount.com',private_key_id:'fake',private_key:'-----BEGIN PRIVATE KEY-----\n'+key+'\n-----END PRIVATE KEY-----'};
+ const cfg={GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify(cred)};let writes=0;
+ const fetcher=async(raw,opts)=>{
+  const url=new URL(raw);
+  if(url.hostname==='oauth2.googleapis.com'){
+   const [h,p,s]=opts.body.get('assertion').split('.');const claims=JSON.parse(Buffer.from(p,'base64url'));assert.equal(claims.scope,'https://www.googleapis.com/auth/spreadsheets');assert.equal(claims.iss,cred.client_email);assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5',pair.publicKey,Buffer.from(s,'base64url'),new TextEncoder().encode(h+'.'+p)));
+   return json({access_token:'synthetic-token',expires_in:3600});
+  }
+  assert.equal(url.hostname,'sheets.googleapis.com');assert.equal(opts.headers.Authorization,'Bearer synthetic-token');
+  if(opts.method==='POST'){writes++;assert.equal(JSON.parse(opts.body).requests[0].appendCells.rows[0].values[0].userEnteredValue.stringValue,'=1+1');}
+  return json({sheets:[]});
+ };
+ assert.equal(await googleToken(cfg,fetcher),'synthetic-token');
+ const client=new GoogleSheetsClient(cfg,fetcher);
+ await client.batchUpdate('fake_sheet_id_1234',[{appendCells:{rows:[{values:[{userEnteredValue:{stringValue:'=1+1'}}]}]}}]);assert.equal(writes,1);
+ assert.throws(()=>client.metadata('https://evil.invalid'),{status:503});
+});
+test('portal cards only after login, new rights handled in admin UI and rules narrowly extended',()=>{
+ const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
+ const login=html.slice(0,html.indexOf('<main id="dashboard"'));assert.doesNotMatch(login,/id="asuhanBtn"|id="suhuBtn"/);
+ const dash=html.slice(html.indexOf('<main id="dashboard"'));
+ for(const id of ['ncpBtn','app2Btn','asuhanBtn','suhuBtn','editAsuhan','editSuhu'])assert.equal((dash.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const token of ['accessAsuhan:get(\'editAsuhan\').checked','accessSuhu:get(\'editSuhu\').checked','showNewApps(null,true)','accessAsuhan:\'/apps/instalasi?page=asuhan\'','accessSuhu:\'/apps/instalasi?page=suhu_form\''])assert.ok(html.includes(token),token);
+ const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];new vm.Script('(async()=>{'+script+'})()');
+ const rules=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');assert.match(rules,/accessAsuhan is bool/);assert.match(rules,/accessSuhu is bool/);assert.match(rules,/allow update: if isAdmin\(\) && request.auth.uid != uid/);assert.match(rules,/allow delete: if false/);assert.match(rules,/allow read, write: if false/);
+ const config=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));assert.equal(config.assets.run_worker_first,true);assert.equal(config.preview_urls,false);assert.deepEqual(config.migrations,[{tag:'v1',new_sqlite_classes:['SheetsDatabase']},{tag:'v2',new_sqlite_classes:['InstalasiWriteLock']}]);
+});
+test('all five new templates compile; portal and module navigation is same-origin only',async()=>{
+ const u=setup({role:'admin',accessAsuhan:true,accessSuhu:true});
+ for(const page of ['home','asuhan','suhu_form','suhu_grafik']){
+  const r=await u.call('/apps/instalasi?page='+page),h=await r.text();assert.equal(r.status,200,page);
+  assert.doesNotMatch(h,/<!--(?:INCLUDE:|ROLE:|\/ROLE|USER_NAME)|\son[a-z]+\s*=\s*["']|google\.script\.run|\/cdn-cgi\/access\/logout|href="\/\?page=/i);
+  for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],/nonce="/);new vm.Script(m[2]);}
+ }
+ const denied=setup({accessAsuhan:true});const r=await denied.call('/apps/instalasi?page=suhu_form');assert.equal(r.status,403);assert.match(await r.text(),/Kembali ke Portal SI-PAPI/);
+});

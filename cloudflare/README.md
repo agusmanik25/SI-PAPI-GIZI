@@ -158,11 +158,11 @@ Firebase di root. ZIP ini hanya menambah folder cloudflare/.
 Worker > Settings > Variables and Secrets > Add. Pilih tipe **Secret**
 untuk ketiga nilai berikut; simpan/deploy perubahan sesuai petunjuk UI.
 
-- SESSION_SECRET: acak 64 karakter hex (32 byte). Buat dari terminal
+- SESSION_SECRET_V2: acak 64 karakter hex (32 byte). Buat dari terminal
   lokal/Codespaces dengan `openssl rand -hex 32`. Salin langsung ke
   secret dashboard, jangan tampilkan ke chat/log/commit.
 - SIPAPI_SHEET_ID: ID spreadsheet UJI saja.
-- GOOGLE_SHEETS_CREDENTIALS: seluruh isi file JSON service account Sheets
+- GOOGLE_SHEETS_CREDENTIALS_V2: seluruh isi file JSON service account Sheets
   yang telah dibuat (teks JSON, jangan diapit kutip tambahan, jangan tempel
   ke wrangler.jsonc atau environment variable plaintext). Dashboard tidak
   menampilkan kembali nilai secret setelah disimpan.
@@ -224,3 +224,6 @@ Staging no-live-data; deployment pertama hanya untuk uji.
 - https://firebase.google.com/docs/reference/rest/auth
 - https://firebase.google.com/docs/firestore/use-rest-api
 - https://developers.google.com/identity/protocols/oauth2/service-account
+
+## Integrasi Instalasi Gizi RSMS v1.3.0
+Lihat [INTEGRASI-INSTALASI-V1.3.0.md](docs/INTEGRASI-INSTALASI-V1.3.0.md) untuk hak akses tambahan, konfigurasi database, deployment dan langkah uji penerimaan. Protokol aplikasi Status Gizi tetap sipapi-1.2.1.

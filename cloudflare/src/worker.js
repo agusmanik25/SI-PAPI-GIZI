@@ -3,6 +3,9 @@ import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
 import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
 import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
+import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock} from './instalasi/routes.js';
+import {AppError as InstalasiError} from './instalasi/errors.js';
+export {InstalasiWriteLock};
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
 const API_ACTIONS=['ping','listPatients','searchPatients','getPatient','savePatient'];
 const CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
@@ -22,13 +25,13 @@ function checkOrigin(req,env) {
  if(new URL(req.url).origin!==configured)throw new Problem(403,'Host tidak diizinkan.');
  return configured;
 }
-async function bodyJson(req,origin){
+async function bodyJson(req,origin,max=262144){
  if(req.method!=='POST')throw new Problem(405,'Metode tidak diizinkan.');
  if(req.headers.get('origin')!==origin)throw new Problem(403,'Asal permintaan tidak diizinkan.');
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))throw new Problem(415,'Gunakan JSON.');
- if(Number(req.headers.get('content-length'))>262144||!req.body)throw new Problem(413,'Permintaan tidak valid atau terlalu besar.');
+ if(Number(req.headers.get('content-length'))>max||!req.body)throw new Problem(413,'Permintaan tidak valid atau terlalu besar.');
  const reader=req.body.getReader();let total=0;const chunks=[];
- while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>262144){await reader.cancel();throw new Problem(413,'Permintaan terlalu besar.');}chunks.push(value);}
+ while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>max){await reader.cancel();throw new Problem(413,'Permintaan terlalu besar.');}chunks.push(value);}
  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  try{const o=JSON.parse(new TextDecoder().decode(bytes));if(!o||typeof o!=='object'||Array.isArray(o))throw Error();return o;}catch{throw new Problem(400,'JSON tidak valid.');}
 }
@@ -43,13 +46,14 @@ async function internal(env,body){
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
  return env.SHEETS_DB.get(id).fetch('https://internal.invalid/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
-export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid}={}){
+export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid,executeInstalasi}={}){
  return async(req,env)=>{
   const path=new URL(req.url).pathname;
   const app=/^\/apps\/(ncp|status-gizi)\/?$/.exec(path);
+  const instalasi=/^\/apps\/instalasi\/?$/.test(path);
   try{
    const origin=checkOrigin(req,env);
-   const session=async()=>verify(await read(req.headers.get('cookie'),env.SESSION_SECRET),env);
+   const session=async()=>verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);
    if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return secure(await asset(env,origin,'/index.html',req.method),PORTAL_CSP);
    if(path==='/api/login/username'){
     const b=await bodyJson(req,origin);return secure(json(await login(req,b,env)));
@@ -62,7 +66,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    if(path==='/api/session'&&req.method==='POST'){
     const b=await bodyJson(req,origin);
     const who=await verify(b.idToken,env);
-    const cookie=await issue(who,env.SESSION_SECRET);
+    const cookie=await issue(who,env.SESSION_SECRET_V2);
     return secure(json({ok:true,uid:who.uid},200,{'Set-Cookie':cookie}));
    }
    if(path==='/api/logout'){
@@ -77,6 +81,19 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
+   if(instalasi&&['GET','HEAD'].includes(req.method)){
+    const actor=instalasiActor(await session());
+    const {response,csp}=instalasiPage(req,actor);
+    return secure(response,csp);
+   }
+   if(path.startsWith('/api/instalasi/rpc/')){
+    const match=/^\/api\/instalasi\/rpc\/([A-Za-z][A-Za-z0-9]*)$/.exec(path);
+    if(!match)throw new Problem(404,'Fungsi tidak ditemukan.');
+    if(req.headers.get('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin')throw new Problem(403,'Asal permintaan tidak diizinkan.');
+    const b=await bodyJson(req,origin,65536);
+    const who=await session();
+    return secure(await instalasiRpc(match[1],b.args,who,env,{resolveActor,execute:executeInstalasi}));
+   }
    if(path==='/api/pasien'){
     const b=await bodyJson(req,origin);const who=await session();requireApp(who.p,'status-gizi');
     if(!API_ACTIONS.includes(b.action)||!Array.isArray(b.args))throw new Problem(400,'Operasi tidak dikenal.');
@@ -92,7 +109,8 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    // No fallback to ASSETS: even guessed /private/* paths fail closed.
    return secure(json({error:'Halaman tidak ditemukan.'},404));
   }catch(e){
-   if(app&&e instanceof Problem&&[401,403].includes(e.status))return secure(new Response(null,{status:303,headers:{Location:'/'}}));
+   if((app||instalasi)&&e instanceof Problem&&[401,403].includes(e.status))return secure(new Response(null,{status:303,headers:{Location:'/'}}));
+   if(e instanceof InstalasiError)return secure(json({error:e.message},e.status));
    return secure(errorResponse(e));
   }
  };

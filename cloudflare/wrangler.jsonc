@@ -16,10 +16,14 @@
   "vars": {
     "APP_ORIGIN": "https://si-papi-gizi.agusmanik25.workers.dev",
     "FIREBASE_PROJECT_ID": "si-papigizi",
+    "INSTALASI_TIMEZONE": "Asia/Makassar",
+    "INSTALASI_TEMP_MODE": "PER_ROOM",
+    "INSTALASI_TEMP_MASTER_HEADER": "false",
+    "INSTALASI_PES_FROM_HISTORY": "false",
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw"
   },
-  "durable_objects": { "bindings": [{ "name": "SHEETS_DB", "class_name": "SheetsDatabase" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SheetsDatabase"] }],
+  "durable_objects": { "bindings": [{ "name": "SHEETS_DB", "class_name": "SheetsDatabase" }, { "name": "INSTALASI_WRITE_LOCK", "class_name": "InstalasiWriteLock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SheetsDatabase"] }, { "tag": "v2", "new_sqlite_classes": ["InstalasiWriteLock"] }],
   "observability": { "enabled": false },
   "keep_vars": true
 }

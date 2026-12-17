@@ -37,7 +37,7 @@ export function sheetsTransport(env,fetcher=fetch){
   if(typeof id!=='string'||!/^[\w-]{20,200}$/.test(id)||id.startsWith('GANTI_'))throw new Problem(503,'Spreadsheet uji belum dikonfigurasi.');
   const base='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id);
   return async(suffix,body)=>{
-    const token=await accessToken(env.GOOGLE_SHEETS_CREDENTIALS,fetcher);
+    const token=await accessToken(env.GOOGLE_SHEETS_CREDENTIALS_V2,fetcher);
     const r=await fetcher(base+suffix,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
     if(!r.ok)throw new Error('Sheets API failed');
     return r.json();

@@ -29,8 +29,8 @@ async function rpc(env,object,path,body){
 const registry=(env,body)=>rpc(env,'sipapi-username-registry-v1','username-registry',body);
 async function throttle(req,env){
  const ip=req.headers.get('CF-Connecting-IP')||'unknown';
- if(!/^[a-fA-F0-9]{64}$/.test(env.SESSION_SECRET||''))throw new Problem(503,'Kunci sesi belum siap.');
- const digest=await crypto.subtle.digest('SHA-256',enc.encode(env.SESSION_SECRET+'|username-rate|'+ip));
+ if(!/^[a-fA-F0-9]{64}$/.test(env.SESSION_SECRET_V2||''))throw new Problem(503,'Kunci sesi belum siap.');
+ const digest=await crypto.subtle.digest('SHA-256',enc.encode(env.SESSION_SECRET_V2+'|username-rate|'+ip));
  const key=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
  await rpc(env,'sipapi-username-rate-v1:'+key,'username-rate',{});
 }

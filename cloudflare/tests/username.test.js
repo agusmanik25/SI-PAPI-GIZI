@@ -40,7 +40,7 @@ test('rate limit persists, expires and resets without storing raw IP or password
 });
 function envFor(){
  const objects=new Map();
- return {APP_ORIGIN:origin,SESSION_SECRET:secret,FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
+ return {APP_ORIGIN:origin,SESSION_SECRET_V2:secret,FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
  SHEETS_DB:{idFromName:n=>n,get:n=>{if(!objects.has(n))objects.set(n,new SheetsDatabase({storage:store()},{}));return {fetch:(url,opts)=>objects.get(n).fetch(new Request(url,opts))}}}};
 }
 const userReq=new Request(origin+'/api/login/username',{headers:{'CF-Connecting-IP':'192.0.2.1'}});
