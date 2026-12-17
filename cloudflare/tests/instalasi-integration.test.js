@@ -51,7 +51,7 @@ test('separate role-scoped dashboard, CSP nonces, sanitized name, back navigatio
  assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/no-store/);assert.match(r.headers.get('X-Frame-Options'),/DENY/);
  const csp=r.headers.get('Content-Security-Policy');const nonce=csp.match(/script-src 'nonce-([^']+)'/)[1];
  const h=await r.text();assert.ok(h.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(!h.includes('<script>alert(1)</script>'));
- assert.ok(h.includes('href="/apps/instalasi?page=suhu_form"'));assert.ok(!h.includes('href="/apps/instalasi?page=asuhan"'));assert.ok(h.includes('href="/">Portal SI-PAPI'));
+ assert.ok(h.includes('href="/apps/instalasi?page=suhu_form"'));assert.ok(!h.includes('href="/apps/instalasi?page=asuhan"'));assert.ok(h.includes('class="sipapi-brand" href="/"'));assert.doesNotMatch(h,/>Portal SI-PAPI<\/a>/);
  assert.doesNotMatch(h,/<!--(?:ROLE:|\/ROLE|INCLUDE:|USER_NAME)|cloudflareaccess|\/cdn-cgi\/access\/logout/);
  for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],new RegExp('nonce="'+nonce+'"'));new vm.Script(m[2]);}
  assert.doesNotMatch(csp,/unsafe-eval|script-src[^;]*unsafe-inline/);
@@ -188,7 +188,7 @@ test('v142 portal hides shortcuts until verified active Asuhan profile and uses 
   context.showNewApps(profile,waiting);assert.equal(get('anthroMenu').hidden,!shown);
   for(const id of ['anthroAllBtn','anthroImtBtn','anthroBbBtn','anthroTbBtn','anthroGiziBtn'])assert.equal(get(id).disabled,!shown);
  }
- assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
+ assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*if\(auth.currentUser\?\.uid!==user.uid\|\|!appAllowed\(profile,permission\)\)throw new Error\([^\n]+\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
 });
 
 test('v145 dashboard links monitoring only with its verified access; monitoring-only cannot call Instalasi RPCs or open other modules',async()=>{
@@ -270,4 +270,32 @@ test('temperature form shows escaped profile name, read-only field, and submits 
  assert.equal(u.forwarded[0].actor.name,name);assert.equal(u.forwarded[0].actor.uid,realUid);assert.equal(u.forwarded[0].actor.username,'real.user');
  u.setProfile({accessSuhu:false,name});assert.equal((await u.rpc('saveTemperatureRecord',[{}])).status,403);
  assert.equal(u.forwarded.length,1);
+});
+
+test('v147 neonatal monitoring shortcut appears once in every permitted Instalasi navigation',async()=>{
+ const pages=['home','asuhan','antropometri','antropometri_admin','suhu_form','suhu_grafik','admin'];
+ const marker=/href="\/apps\/status-gizi" aria-label="Pemantauan Status Gizi Neonatus dan Balita">Neonatus &amp; Balita<\/a>/g;
+ const u=setup({role:'admin',accessAsuhan:true,accessSuhu:true,accessApp2:true});
+ for(const page of pages){
+  const r=await u.call('/apps/instalasi?page='+page);
+  assert.equal(r.status,200,page);
+  const html=await r.text();
+  assert.equal((html.match(marker)||[]).length,1,page);
+  assert.doesNotMatch(html,/<!--ROLE:/);
+ }
+ assert.equal((await u.call('/apps/status-gizi')).status,200);
+ assert.equal(u.forwarded.length,0);
+});
+test('v147 neonatal monitoring shortcut neither grants nor infers permission',async()=>{
+ const pages=['home','asuhan','antropometri','antropometri_admin','suhu_form','suhu_grafik','admin'];
+ for(const permission of [undefined,false,'true']){
+  const u=setup({role:'admin',accessAsuhan:true,accessSuhu:true,accessApp2:permission});
+  for(const page of pages){
+   const r=await u.call('/apps/instalasi?page='+page);
+   assert.equal(r.status,200,page);
+   assert.doesNotMatch(await r.text(),/href="\/apps\/status-gizi"/,page);
+  }
+  assert.equal((await u.call('/apps/status-gizi')).status,303);
+  assert.equal(u.forwarded.length,0);
+ }
 });

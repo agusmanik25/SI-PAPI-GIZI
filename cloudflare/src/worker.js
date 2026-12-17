@@ -5,6 +5,7 @@ import {sheetsTransport} from './google.js';
 import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
 import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock} from './instalasi/routes.js';
 import {privateExtended} from './instalasi/extended.js';
+import {navigationActor,navigationStyle,renderNavigation} from './navigation.js';
 import {AppError as InstalasiError} from './instalasi/errors.js';
 export {InstalasiWriteLock};
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
@@ -104,7 +105,9 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const response=await asset(env,origin,'/private/'+app[1]+'.html',req.method);
     if(req.method==='HEAD')return secure(response);
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
+    let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
+    if(html.includes('<!--SIPAPI_NAV-->'))html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation(navigationActor(p),app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
     return secure(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);

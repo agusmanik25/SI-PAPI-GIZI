@@ -772,3 +772,18 @@ test('v145 readonly denies writes with explicit role and module rights but prese
  assert.equal((await call('getSuhuData',[{}],{...temperature,readOnlySuhu:true})).success,true);
  assert.equal(client.writes.length,0);
 });
+
+test('v146 dashboard excludes unnamed adult rows and reports failures rather than false zero',async()=>{
+ const {client,call}=setup();
+ const d=formatDate(new Date(),'Asia/Makassar','yyyy-MM-dd');
+ const row=header(20).map(()=> '');row[2]='Pasien Uji';row[7]=d;
+ const blank=[...row];blank[2]='';
+ client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').push(row,blank);
+ assert.equal((await call('getDashboardData',[],clinical)).totalDewasa,1);
+ assert.equal((await call('getDashboardData',[{period:'day'}],clinical)).totalDewasa,1);
+ const old=client.readSheets.bind(client);
+ client.readSheets=async(id,names,opt)=>{if(names.includes('Input_Dewasa'))throw Error('mock read failure');return old(id,names,opt);};
+ const bad=await call('getDashboardData',[],clinical);
+ assert.equal(bad.totalDewasa,null);assert.equal(bad.totalAsuhanGizi,null);
+ assert.ok(bad.warnings.length);assert.equal(client.writes.length,0);
+});
