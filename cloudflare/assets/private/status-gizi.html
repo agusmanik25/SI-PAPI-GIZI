@@ -101,7 +101,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3p
 </style>
 <script>
 (()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
-document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
+document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.getElementById('sipapi-nav-tools')||document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.insertBefore(b,target.querySelector('#sipapi-menu-toggle')||null);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
 })();
 </script>
 </head><body><script>
@@ -123,7 +123,7 @@ if(Date.now()-last>=15*60*1000){if(await window.sipapiRenewSession())last=Date.n
 }catch{/* never replay a write; retry when online */}}
 setInterval(verify,60000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);
 })();
-</script><div id="sipapi-nav" style="position:sticky;top:0;z-index:99999;background:#146b58;color:white;padding:10px 14px;font:600 14px system-ui;display:flex;align-items:center;justify-content:space-between;gap:10px"><a href="/" style="color:white;text-decoration:underline">← Portal SI-PAPI GIZI</a><span>Lingkungan uji · data fiktif</span></div>
+</script><!--SIPAPI_NAV--><div class="sipapi-test-warning" role="note" style="grid-column:1/-1;font:13px system-ui;padding:6px 10px;color:inherit">Lingkungan uji · data fiktif</div>
 <script>
 (function(){
  let stopped=false;

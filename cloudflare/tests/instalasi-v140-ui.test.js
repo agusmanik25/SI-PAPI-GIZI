@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 test('all new UI pages render with nonce and valid script syntax; admin controls are role limited',()=>{
  for(const page of Object.keys(routes)){
   const html=renderPage(page,{admin:true,asuhan:true,suhu:true,name:'<uji>'},'test-nonce');
-  assert.ok(!html.includes('<!--ROLE:'));assert.ok(/href="\/" class="brand"|class="navbar-brand" href="\/"/.test(html));
+  assert.ok(!html.includes('<!--ROLE:'));assert.ok(/class="sipapi-brand" href="\/"/.test(html));
   for(const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],/nonce="test-nonce"/);new Script(m[2]);}
  }
  const user=renderPage('home',{admin:false,asuhan:true,suhu:false},'test-nonce');

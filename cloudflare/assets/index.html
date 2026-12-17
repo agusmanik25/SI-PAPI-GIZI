@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement
 </head>
 <body>
 <div class="shell">
-<header class="top"><div class="brand"><span class="mark" aria-hidden="true">+</span><div>SI-PAPI GIZI<span class="sub">Sistem Informasi Pelayanan Asuhan dan Produksi Instalasi Gizi</span></div></div><small>Portal pengguna</small></header>
+<header class="top"><a class="brand" href="/" style="text-decoration:none;color:inherit" aria-label="Halaman utama SI-PAPI GIZI"><span class="mark" aria-hidden="true">+</span><div>SI-PAPI GIZI<span class="sub">Sistem Informasi Pelayanan Asuhan dan Produksi Instalasi Gizi</span></div></a><small>Portal pengguna</small></header>
 <main id="loading" class="loading" hidden><p>Memeriksa sesi pengguna…</p></main>
 <main id="loginPage" class="main">
 <section class="hero"><span class="eyebrow">SI-PAPI GIZI</span><h1>Pelayanan Asuhan Gizi dan Produksi Instalasi Gizi,<br><em>dalam satu portal.</em></h1><p>Silakan masuk menggunakan akun Anda untuk mengakses layanan yang tersedia.</p></section>
@@ -311,6 +311,21 @@ if(configReady){
     };
     function selectTab(tab){if(!adminAllowed())return;activeTab=tab;get('appSection').hidden=tab!=='apps';get('adminSection').hidden=tab!=='users';for(const [id,selected] of [['tabApps',tab==='apps'],['tabUsers',tab==='users']]){get(id).classList.toggle('selected',selected);get(id).setAttribute('aria-pressed',String(selected));}if(tab==='users')loadUsers();}
     get('tabApps').onclick=()=>selectTab('apps');get('tabUsers').onclick=()=>selectTab('users');
+    // A fragment requests a view, never performs a write or signs a user out.
+    function openNavigationDestination(){
+      const dest=location.hash;
+      if(dest!=='#manajemen-pengguna'&&dest!=='#keluar')return;
+      if(!auth.currentUser||!profileValid(profile))return;
+      try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+      if(dest==='#manajemen-pengguna'){
+        if(adminAllowed()){selectTab('users');get('tabUsers').focus();}
+        else get('dashboardMessage').textContent='Akses manajemen pengguna tidak diberikan.';
+      }else{
+        get('dashboardMessage').textContent='Untuk mengakhiri sesi, tekan tombol Keluar.';
+        get('logout').focus();
+      }
+    }
+    window.addEventListener('hashchange',openNavigationDestination);
     const notifyAdmin=(text,ok=false)=>{get('adminBanner').hidden=!text;get('adminBanner').textContent=text;get('adminBanner').style.background=ok?'#e1f3e9':'';get('adminBanner').style.color=ok?'#17654f':'';};
     function cell(tr,text,label){const td=document.createElement('td');if(label)td.dataset.label=label;td.textContent=text;tr.append(td);return td;}
     function pill(td,text,yes){const span=document.createElement('span');span.className='pill-status '+(yes?'yes':'no');span.textContent=text;td.append(span);}
@@ -409,7 +424,7 @@ if(configReady){
         const snap=await F.getDocFromServer(reference);
         if(stamp!==generation)return;
         if(!snap.exists()||!profileValid(snap.data())){await deny('Akun belum memiliki profil aktif. Hubungi administrator.');return;}
-        await ensureSession(user,true);if(stamp!==generation)return;showDashboard(user,snap.data());
+        await ensureSession(user,true);if(stamp!==generation)return;showDashboard(user,snap.data());openNavigationDestination();
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
