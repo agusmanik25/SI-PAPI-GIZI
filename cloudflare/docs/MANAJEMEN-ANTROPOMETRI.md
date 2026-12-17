@@ -1,4 +1,4 @@
-# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.2
+# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.3
 
 ## Akses dan cakupan
 Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat mencoba seluruh metode dalam Mode simulasi dan memakai metode yang memenuhi syarat publikasi dalam Mode klinis. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
@@ -15,6 +15,13 @@ Metode menyimpan master pengukuran, kelompok/cakupan, sumber, tabel referensi, r
 - Menu utama portal dan dashboard Instalasi menampilkan pintasan IMT, estimasi berat badan, estimasi tinggi badan dan penilaian status gizi untuk akun yang memiliki izin Asuhan Gizi. Kategori tambahan muncul pada filter di halaman Antropometri.
 - Pada halaman Antropometri, pilih kategori, kelompok pasien, jenis kelamin (opsi yang dinyatakan di definisi; tidak menjamin cakupan klinis), nama metode, dan status versi di Mode simulasi. Versi klinis dan draf bisa memiliki kategori berbeda. Data klinis dan simulasi tetap terpisah.
 - IMT dasar tanpa klasifikasi tetap tersedia saat semua kategori atau kategori IMT dipilih pada Mode klinis. Jangan menggunakan hasil simulasi untuk pasien.
+
+## Kalkulator sederhana (mulai v1.4.3)
+Pilih tujuan perhitungan → jenis kelamin → rentang usia dalam tahun penuh → metode. Pencarian, kelompok pasien, dan status simulasi tersedia dalam filter lanjutan.
+- Filter memakai opsi jenis kelamin eksplisit beserta syarat pilihan yang tersimpan, serta irisan batas input umur numerik dalam tahun dan syarat kelayakan umur. Tidak menyimpulkan usia atau jenis kelamin dari nama metode atau tulisan naratif.
+- Metode dengan pilihan jenis kelamin yang bertentangan atau rentang usia yang tidak beririsan tidak muncul ketika filter dipilih. Metode yang hanya mencakup sebagian rentang atau belum menyatakan usia/jenis kelamin dikelompokkan di **Periksa cakupan**; tidak otomatis cocok untuk pasien.
+- Rentang usia adalah kelompok navigasi, bukan kategori atau ambang klinis. Isi usia aktual dalam kolom metode jika dibutuhkan, jangan menghitung ulang usia dengan titik tengah rentang. Batas input dan syarat klinis tetap diperiksa oleh server.
+- Mode klinis memakai versi aktif yang memenuhi syarat publikasi; Mode simulasi memakai kasus uji sintetis tersimpan (filter demografi tidak mengubah nilai contoh). Pilih Semua kategori, Semua dan Semua usia untuk melihat semua metode yang tersedia sesuai mode.
 
 ## 2. Sumber dan tabel
 Masukkan sitasi yang berwenang: judul buku/pedoman, penulis/instansi dan tahun, edisi serta halaman/tabel, URL opsional. Import isi tabel dengan menyalin baris dari Excel/TSV atau mengetik, bukan mengunggah file PDF langsung. Buku dapat ditinjau di luar aplikasi lalu ditranskripsikan berdasarkan izin dan diverifikasi. Tidak ada OCR atau ekstraksi buku otomatis; admin harus memastikan tidak salah satuan, angka, populasi, edisi dan batas.

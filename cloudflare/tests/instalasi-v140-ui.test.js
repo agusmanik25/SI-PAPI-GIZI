@@ -36,7 +36,7 @@ test('v142 category and sex filters share both catalogs and group visible method
  const html=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');
  assert.match(html,/id="categoryFilter"/);assert.match(html,/id="sexFilter"/);assert.match(html,/id="basicImt"/);
  const src=html.slice(html.indexOf('const methodKey='),html.indexOf('function showBasic()'));
- const elements={categoryFilter:{value:''},sexFilter:{value:''}};
+ const elements={categoryFilter:{value:''},sexFilter:{value:''},ageFilter:{value:''}};
  class Option{constructor(text,value){Object.assign(this,{text,value});}}
  const ctx={URLSearchParams,location:{search:'?page=antropometri&category=tb'},$:id=>elements[id],Option,document:{createElement:tag=>({tag,children:[],append(x){this.children.push(x);}})}};
  runInNewContext(src,ctx);
@@ -49,11 +49,37 @@ test('v142 category and sex filters share both catalogs and group visible method
  ];
  assert.deepEqual(list.filter(ctx.categoryMatch).map(m=>m.id),['tb']);
  elements.sexFilter.value='Laki-laki';assert.equal(list.filter(ctx.categoryMatch).length,0);
- elements.categoryFilter.value='';assert.deepEqual(list.filter(ctx.categoryMatch).map(m=>m.id),['bb']);
+ elements.categoryFilter.value='';assert.deepEqual(list.filter(ctx.categoryMatch).map(m=>m.id),['imt','bb','custom']);assert.deepEqual(Array.from(ctx.methodFit(list[0]).reasons),['jenis kelamin belum dinyatakan']);
  elements.sexFilter.value='unspecified';assert.deepEqual(list.filter(ctx.categoryMatch).map(m=>m.id),['imt','custom']);
- const select={value:'bb@2',children:[],replaceChildren(x){this.children=[x];this.value='';},append(x){this.children.push(x);}};
+ elements.sexFilter.value='';const select={value:'bb@2',children:[],replaceChildren(x){this.children=[x];this.value='';},append(x){this.children.push(x);}};
  ctx.groupMethods(select,list,m=>m.name);assert.equal(select.value,'bb@2');
  assert.deepEqual(select.children.slice(1).map(g=>g.label),['Perhitungan IMT','Estimasi berat badan','Estimasi tinggi badan','Kategori baru']);
  assert.match(html,/visible=methods.filter\(m=>categoryMatch\(m\)/);assert.match(html,/visible=simMethods.filter\(m=>categoryMatch\(m\)/);
  const admin=renderPage('antropometri_admin',{admin:true,asuhan:true,suhu:false},'test-nonce');assert.match(admin,/id="methodCategory" list="methodCategorySuggestions"/);
+});
+test('v143 calculator separates fully contained age ranges, partial/unknown review, and excludes incompatible methods',()=>{
+ const html=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');
+ assert.match(html,/Kalkulator antropometri/);assert.match(html,/id="ageFilter"/);assert.match(html,/id="clinicalSelect"/);assert.match(html,/id="simulationSelect" hidden/);
+ assert.match(html,/<details class="advanced" id="clinicalAdvanced">/);
+ const src=html.slice(html.indexOf('const methodKey='),html.indexOf('function showBasic()'));
+ const elements={categoryFilter:{value:''},sexFilter:{value:'Laki-laki'},ageFilter:{value:'18-29'}};
+ class Option{constructor(text,value){Object.assign(this,{text,value});}}
+ const ctx={URLSearchParams,location:{search:'?page=antropometri&category=tb'},$:id=>elements[id],Option,document:{createElement:tag=>({tag,children:[],append(x){this.children.push(x);}})}};
+ runInNewContext(src,ctx);
+ const make=(id,ageRange,sexOptions=['Laki-laki'])=>({id,version:1,name:id,category:'Estimasi tinggi badan',ageRange,sexOptions});
+ const fully=make('full',{min:18,max:64}),part=make('part',{min:20,max:23}),out=make('out',{min:60,max:90}),unknown=make('unknown',null),sexUnknown=make('sexunknown',{min:18,max:64},[]),wrongSex=make('wrong',{min:18,max:64},['Perempuan']),impossible=make('empty',{empty:true});
+ const list=[fully,part,out,unknown,sexUnknown,wrongSex,impossible];
+ assert.deepEqual(list.filter(ctx.categoryMatch).map(m=>m.id),['full','part','unknown','sexunknown']);
+ assert.equal(ctx.methodFit(fully).reasons.length,0);
+ assert.equal(ctx.methodFit(part).reasons[0],'hanya sebagian rentang usia');
+ assert.equal(ctx.methodFit(unknown).reasons[0],'usia belum dinyatakan');
+ assert.equal(ctx.methodFit(sexUnknown).reasons[0],'jenis kelamin belum dinyatakan');
+ const select={value:'out@1',children:[],replaceChildren(x){this.children=[x];this.value='';},append(x){this.children.push(x);}};
+ ctx.groupMethods(select,list.filter(ctx.categoryMatch),m=>m.name);
+ assert.equal(select.value,'');assert.deepEqual(select.children.slice(1).map(g=>g.label),['Estimasi tinggi badan','Periksa cakupan — Estimasi tinggi badan']);
+ assert.match(select.children[2].children.find(o=>o.value==='part@1').text,/20–23 th/);
+ elements.ageFilter.value='60-64';assert.equal(ctx.categoryMatch(part),false);assert.equal(ctx.categoryMatch(out),true);
+ elements.ageFilter.value='100+';assert.equal(ctx.categoryMatch(out),false);assert.equal(ctx.categoryMatch(unknown),true);
+ assert.match(html,/for\(const id of \['clinicalSelect','clinicalAdvanced','catalogStatus'\]\)/);
+ assert.match(html,/run\('runAnthroSimulationCase',\{methodId:m.id,version:m.version,caseIndex\}\)/);
 });

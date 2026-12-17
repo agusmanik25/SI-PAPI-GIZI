@@ -102,13 +102,27 @@ export function methodSexOptions(d){
  const found=new Set();
  for(const f of Array.isArray(d.fields)?d.fields:[]){
   if(f?.type!=='select'||!Array.isArray(f.options)||!(['jk','sex','gender','jenis_kelamin'].includes(f.id)||/^jenis kelamin$/i.test(f.label||'')))continue;
+  const rules=(d.eligibility||[]).filter(r=>r.field===f.id);
   for(const v of f.options){
-   if(typeof v!=='string')continue;
+   if(typeof v!=='string'||rules.some(r=>r.match!==v))continue;
    if(/^(laki[ -]*laki|pria|male)$/i.test(v.trim()))found.add('Laki-laki');
    else if(/^(wanita|perempuan|female)$/i.test(v.trim()))found.add('Perempuan');
   }
  }
  return [...found];
+}
+// Navigation metadata: only the explicit age field in years and its rules.
+// Use integer years for browse bands, not inferred clinical age indications.
+export function methodAgeRange(d){
+ const fields=d.fields.filter(f=>f.type==='number'&&(['usia','umur','age','usia_tahun','umur_tahun','age_years'].includes(f.id)||/^(usia|umur|age)$/i.test(f.label.trim()))&&/^(tahun|year|years|thn|th)$/i.test(f.unit.trim()));
+ if(fields.length!==1)return null;
+ const f=fields[0];let min=Math.max(0,Math.ceil(f.min)),max=Math.floor(f.max);
+ for(const rule of d.eligibility.filter(r=>r.field===f.id)){
+  const r=matcher(f,rule.match);
+  if(r.min!==null)min=Math.max(min,r.lo?Math.ceil(r.min):Math.floor(r.min)+1);
+  if(r.max!==null)max=Math.min(max,r.hi?Math.floor(r.max):Math.ceil(r.max)-1);
+ }
+ return min<=max?{min,max}: {empty:true};
 }
 /** Normalizes only accepted properties, stores bounded inert JSON. */
 export function validateDefinition(raw){
@@ -300,7 +314,7 @@ export function catalog(book,a){
   if(m.active===null)continue;
   const v=m.versions.get(m.active),compiled=validateDefinition(v.definition),{d}=compiled;
   if(!eligibleClinical(compiled))continue;
-  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
+  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
  }
  return {success:true,methods};
 }
@@ -319,7 +333,7 @@ export function simulationCatalog(book,a){
   const active=m.active===null?null:eligibleClinical(m.active===m.latest?compiled:validateDefinition(m.versions.get(m.active).definition))?m.active:null;
   const blocked=reviewRequired(d);
   const status=/^\[SIMULASI\]/i.test(d.name)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':trainingOnly(d)?'simulation_only':active===m.latest?'active':m.active===m.latest?'blocked':v.publishedAt?'inactive':'draft';
-  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
+  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
  }
  return {success:true,mode:'simulation',methods};
 }

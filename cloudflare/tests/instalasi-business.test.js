@@ -471,3 +471,35 @@ test('v142 legacy output IDs map to categories without changing definition',asyn
  assert.deepEqual(methodSexOptions({fields:[{type:'select',id:'jk',options:['Laki - Laki','Wanita','Tidak diketahui']}]}),['Laki-laki','Perempuan']);
  assert.deepEqual(methodSexOptions({name:'Metode wanita',fields:[]}),[]);
 });
+
+test('v143 derives integer navigation ranges from explicit age in years and inclusive/exclusive eligibility',async()=>{
+ const {methodAgeRange,methodSexOptions}=await import('../src/instalasi/anthropometry.js');
+ const age={id:'usia',label:'Usia',type:'number',unit:'tahun',min:18,max:90};
+ const d={fields:[age],eligibility:[{field:'usia',match:'[20;65)'},{field:'usia',match:'(21;70]'}]};
+ assert.deepEqual(methodAgeRange(d),{min:22,max:64});
+ assert.deepEqual(methodAgeRange({fields:[age],eligibility:[{field:'usia',match:'65'}]}),{min:65,max:65});
+ assert.deepEqual(methodAgeRange({fields:[age],eligibility:[{field:'usia',match:'(62.2;64.2)'}]}),{min:63,max:64});
+ assert.deepEqual(methodAgeRange({fields:[age],eligibility:[{field:'usia',match:'[0;5]'}]}),{empty:true});
+ assert.equal(methodAgeRange({fields:[{...age,unit:'bulan'}],eligibility:[]}),null);
+ assert.equal(methodAgeRange({fields:[],eligibility:[]}),null);
+ assert.equal(methodAgeRange({fields:[age,{...age,id:'umur'}],eligibility:[]}),null);
+ assert.deepEqual(methodSexOptions({fields:[{type:'select',id:'jk',options:['Laki-laki','Wanita']}],eligibility:[{field:'jk',match:'Wanita'}]}),['Perempuan']);
+});
+test('v143 clinical and simulation metadata reflect respective versions without accepting age filters as clinical input',async()=>{
+ const {call,client}=setup(),key='usia_uji',d=anthroDef();
+ d.fields.push({id:'usia',label:'Usia',type:'number',unit:'tahun',min:18,max:90});
+ d.eligibility.push({field:'usia',match:'[18;65)'});
+ d.tests.forEach(t=>t.input.usia=25);
+ assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:d}])).success,true);
+ assert.equal((await call('publishAnthro',[{methodId:key,version:1,confirmed:true,reason:'Sintetis'}])).success,true);
+ const newer=structuredClone(d);newer.eligibility.at(-1).match='[20;30]';
+ assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:newer}])).success,true);
+ const before=client.writes.length;
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods[0].ageRange,{min:18,max:64});
+ const m=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];assert.deepEqual(m.ageRange,{min:20,max:30});assert.equal(m.status,'draft');
+ assert.equal((await call('calculateAnthro',[{methodId:key,version:1,input:{...d.tests[0].input,usia:65}}],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{methodId:key,version:1,input:d.tests[0].input}],clinical)).success,true);
+ assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:2,caseIndex:0,ageRange:'18-29'}],clinical)).success,false);
+ assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:2,caseIndex:0}],clinical)).passed,true);
+ assert.equal(client.writes.length,before);
+});
