@@ -106,3 +106,68 @@ test('v144 manual simulation renders required bounded inputs and confirmation fo
  assert.equal(map.get('jk').input.id,'simInput_jk');assert.equal(map.get('jk').input.value,'Wanita');
  assert.equal(map.get('confirm').input.value,undefined);assert.equal(map.get('confirm').input.required,true);
 });
+
+test('v145 admin batch panel is separate from clinical calculator and requires one explicit review confirmation',()=>{
+ const html=renderPage('antropometri_admin',{admin:true,asuhan:true,suhu:false},'test-nonce');
+ assert.match(html,/id="publicationPanel"/);
+ assert.match(html,/id="publicationNote" maxlength="400"/);
+ assert.match(html,/id="publicationConfirmed"/);
+ assert.match(html,/id="publishBatch" disabled/);
+ assert.doesNotMatch(html,/Catatan sumber, pemeriksa dan validasi klinis \(wajib\)/);
+ assert.match(html,/run\('previewAnthroPublication'\)/);
+ assert.match(html,/run\('publishAnthroBatch',\{selected:selection,confirmed:true,note\}\)/);
+ assert.match(html,/if\(busy\|\|dirty\|\|!publicationPlan\|\|!E\('publicationConfirmed'\).checked\)return/);
+ const chart=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');assert.doesNotMatch(chart,/id="publicationPanel"/);
+ // Exercise the real selection and controls logic without DOM/network.
+ const js=html.slice(html.indexOf('function selectedPublications(){'),html.indexOf('function clearPublication(){'));
+ const nodes=new Map(),E=id=>{if(!nodes.has(id))nodes.set(id,{checked:false});return nodes.get(id);};
+ const a={methodId:'ready',version:2,active:1,eligible:true},b={methodId:'blocked',version:1,active:null,eligible:false};
+ const context={E,busy:false,dirty:false,publicationPlan:{methods:[a,b],maxBatch:100},publicationChoices:new Map([['ready',{checked:true}],['blocked',{checked:true}]])};
+ runInNewContext(js,context);
+ assert.deepEqual(JSON.parse(JSON.stringify(context.selectedPublications())),[{methodId:'ready',version:2,active:1}]);
+ context.publicationControls();assert.equal(E('publishBatch').disabled,true);
+ assert.equal(context.publicationChoices.get('blocked').disabled,true);
+ E('publicationConfirmed').checked=true;context.publicationControls();assert.equal(E('publishBatch').disabled,false);
+ context.dirty=true;context.publicationControls();assert.equal(E('publishBatch').disabled,true);assert.equal(E('publicationConfirmed').checked,false);
+ context.dirty=false;context.busy=true;context.publicationControls();assert.equal(E('publishBatch').disabled,true);
+});
+
+test('v145 formula reference tab works independently of admin, includes equations, tables, ages, sources and guards against unsafe links',()=>{
+ const html=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');
+ for(const id of ['formulaTab','formulaMode','formulaSearch','formulaCategory','formulaFilter','formulaMethod','formulaVersionStatus','formulaFields','formulaEligibility','formulaOutputs','formulaTables','formulaClassifications','formulaSources','formulaTests','formulaDemographic'])assert.ok(html.includes('id="'+id+'"'),id);
+ assert.doesNotMatch(html,/page=antropometri_admin/);assert.match(html,/getAnthroFormulaCatalog/);assert.match(html,/getAnthroFormulaDetail/);
+ assert.match(html,/token!==formulaDetailToken\|\|mode!=='formula'/);
+ assert.match(html,/REFERENSI \/ SIMULASI — bukan untuk keputusan pasien/);
+ assert.match(html,/Uji aritmetika tersimpan:/);assert.match(html,/Pengujian aritmetika bukan validasi klinis/);
+ assert.match(html,/\['http:','https:'\]\.includes\(url.protocol\)/);assert.match(html,/a.rel='noopener noreferrer'/);
+ assert.match(html,/body.formula-view main\{display:none!important\}/);
+ const src=html.slice(html.indexOf('function formulaFilterRows('),html.indexOf('function formulaNode('));
+ const ctx={};runInNewContext(src,ctx);
+ const rows=[{name:'Lorenz',id:'a',category:'Estimasi berat badan',group:'Dewasa',status:'active',sourceNames:['Lorenz dkk. (2007)']},{name:'LiLA',id:'b',category:'Estimasi berat badan',group:'Dewasa',status:'simulation_only',sourceNames:['Parasvita (2025)']},{name:'ULNA',id:'c',category:'Estimasi tinggi badan',group:'Dewasa',status:'draft',sourceNames:['Ilayperuma']}];
+ assert.deepEqual(rows.filter(m=>ctx.formulaFilterRows([m],'parasvita','','').length).map(m=>m.id),['b']);
+ assert.deepEqual(rows.filter(m=>ctx.formulaFilterRows([m],'','Estimasi berat badan','active').length).map(m=>m.id),['a']);
+ assert.equal(ctx.formulaFilterRows(rows,'Tidak ada','','').length,0);
+});
+
+test('v145 formula detail renders exact expression, decimal age, literal text and full lookup rows without interpreting markup',()=>{
+ const html=renderPage('antropometri',{asuhan:true,admin:false,suhu:false},'test-nonce');
+ const src=html.slice(html.indexOf('function formulaNode('),html.indexOf('function resetFormulaDetail()'))+
+  html.slice(html.indexOf('function drawFormulaDetail('),html.indexOf('async function loadFormulaDetail()'));
+ const node=tag=>({tag,children:[],textContent:'',append(...items){this.children.push(...items)},insertRow(){const r=node('tr');this.append(r);return r;},insertCell(){const c=node('td');this.append(c);return c;},createTHead(){const h=node('thead');this.append(h);return h;},createTBody(){const b=node('tbody');this.append(b);return b;}});
+ const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,node('div'));return nodes.get(id);};
+ const ctx={$,document:{createElement:node},status:(el,msg,type)=>{el.textContent=msg;el.type=type;},witaDateTime:()=> 'WITA',formulaLabels:{simulation_only:'Khusus simulasi'},fillTable:(el,rows)=>{el.rows=rows;},URL};
+ runInNewContext(src,ctx);
+ const d={scope:'Cakupan <img>',notes:'Rujuk sumber',fields:[{id:'usia',label:'Usia',type:'number',unit:'tahun',min:18,max:75.8}],outputs:[{id:'bb_estimasi',label:'BB',unit:'kg',expression:'-11.715-6.263*ref(kode,g)+2.807*lila',source:'p',decimals:2}],sources:[{id:'p',title:'<script>literal</script>',author:'Penulis',location:'Tabel 3',url:'javascript:alert(1)'},{id:'q',title:'Sumber',author:'Penulis',location:'Bagian',url:'https://example.invalid'}],tables:[{id:'kode',label:'Kode',source:'p',keys:['jk'],columns:['g'],rows:[{keys:['Perempuan'],values:[0]},{keys:['Laki-laki'],values:[1]}]}],eligibility:[],classifications:[]};
+ const m={id:'x',name:'Metode',version:1,isLatest:true,active:null,clinicalAvailable:false,status:'simulation_only',testCount:2,testsPassed:2,enoughTests:true,group:'Dewasa',sexOptions:['Laki-laki','Perempuan']};
+ ctx.drawFormulaDetail(m,d);
+ assert.match($('formulaDemographic').textContent,/18–75.8 tahun/);
+ assert.equal($('formulaScope').textContent,'Cakupan <img>');
+ assert.equal($('formulaOutputs').children[0].children[1].textContent,'bb_estimasi = '+d.outputs[0].expression);
+ const lookup=$('formulaTables').children[0].children[2].children[0].children[1];
+ assert.deepEqual(lookup.children.map(tr=>tr.children.map(td=>td.textContent)),[['Perempuan','0'],['Laki-laki','1']]);
+ assert.equal($('formulaSources').children[0].children[0].textContent,'p — <script>literal</script>');
+ assert.equal($('formulaSources').children[0].children.filter(x=>x.tag==='a').length,0);
+ assert.equal($('formulaSources').children[1].children.find(x=>x.tag==='a').href,'https://example.invalid/');
+ assert.equal($('formulaDetail').hidden,false);
+ assert.match($('formulaVersionStatus').textContent,/bukan untuk keputusan pasien/);
+});

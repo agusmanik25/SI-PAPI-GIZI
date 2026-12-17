@@ -180,7 +180,7 @@ test('v142 category shortcuts never bypass Asuhan permission or session',async()
 });
 test('v142 portal hides shortcuts until verified active Asuhan profile and uses same session check',()=>{
  const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
- assert.match(html,/<section id="anthroMenu" hidden/);assert.ok(html.indexOf('id="anthroMenu"')>html.indexOf('id="dashboard"'));
+ assert.match(html,/<article id="anthroMenu" class="app-card" hidden/);assert.ok(html.indexOf('id="anthroMenu"')>html.indexOf('id="dashboard"'));
  const src=html.slice(html.indexOf('const ANTHRO_LINKS='),html.indexOf('function resetDashboard()'));
  const els=new Map(),get=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
  const context={get};vm.runInNewContext(src,context);
@@ -189,4 +189,85 @@ test('v142 portal hides shortcuts until verified active Asuhan profile and uses 
   for(const id of ['anthroAllBtn','anthroImtBtn','anthroBbBtn','anthroTbBtn','anthroGiziBtn'])assert.equal(get(id).disabled,!shown);
  }
  assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
+});
+
+test('v145 dashboard links monitoring only with its verified access; monitoring-only cannot call Instalasi RPCs or open other modules',async()=>{
+ const path='/apps/instalasi?page=home';
+ const full=setup({role:'admin',accessApp2:true,accessAsuhan:true,accessSuhu:true});
+ const all=await (await full.call(path)).text();
+ assert.match(all,/Pemantauan Status Gizi Neonatus dan Balita/);
+ assert.match(all,/href="\/apps\/status-gizi"/);
+ assert.match(all,/id="totalDewasa"/);assert.match(all,/id="totalSuhu"/);assert.match(all,/id="check"/);
+ for(const profile of [{accessAsuhan:true},{accessSuhu:true},{role:'admin',accessAsuhan:true,accessApp2:'true'}]){
+  const u=setup(profile);const html=await (await u.call(path)).text();
+  assert.doesNotMatch(html,/href="\/apps\/status-gizi"|Pemantauan Status Gizi Neonatus dan Balita/);
+  assert.equal((await u.call('/apps/status-gizi')).status,303);
+ }
+ for(const role of ['user','admin']){
+  const u=setup({role,accessApp2:true});
+  assert.equal((await u.call(path,{auth:false})).status,303);
+  const r=await u.call(path);assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/no-store/);
+  const h=await r.text();assert.match(h,/href="\/apps\/status-gizi"/);
+  assert.doesNotMatch(h,/href="\/apps\/instalasi\?page=(asuhan|antropometri|suhu_|admin)|id="(?:reload|status|totalDewasa|totalSuhu|check|recent)"/);
+  assert.equal((await u.call('/apps/status-gizi')).status,200);
+  for(const page of ['asuhan','antropometri','antropometri_admin','suhu_form','suhu_grafik','admin'])assert.equal((await u.call('/apps/instalasi?page='+page)).status,403,page);
+  for(const method of ['getSessionInfo','getDashboardData','getConfigurationStatus','getAnthroFormulaCatalog','getAppData','getRiwayatDewasa','publishAnthroBatch','saveTemperatureRecord'])assert.equal((await u.rpc(method)).status,403,method);
+  assert.equal(u.calls.length,0);assert.equal(u.forwarded.length,0);
+  u.setProfile({role,accessApp2:false});assert.equal((await u.call(path)).status,303);
+  assert.equal((await u.call('/apps/status-gizi')).status,303);
+ }
+ const denied=setup({accessApp2:true,active:false});assert.equal((await denied.call(path)).status,303);
+});
+test('v145 monitoring-only landing runs without fetching adult or temperature summaries',async()=>{
+ const u=setup({accessApp2:true});const h=await (await u.call('/apps/instalasi?page=home')).text();
+ const script=[...h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1)[1];
+ let requests=0;
+ vm.runInNewContext(script,{$:()=>null,run:()=>{requests++;throw Error('Unexpected RPC');}});
+ assert.equal(requests,0);
+});
+test('v145 portal calculator is a peer app card and Dashboard button follows user management',()=>{
+ const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
+ const grid=html.slice(html.indexOf('<div class="app-grid">'),html.indexOf('<p class="warning">',html.indexOf('<div class="app-grid">')));
+ assert.equal((grid.match(/class="app-card"/g)||[]).length,5);
+ assert.match(grid,/id="anthroMenu" class="app-card" hidden/);assert.match(grid,/id="anthroAllBtn" disabled>Buka aplikasi/);
+ assert.match(grid,/Pintasan perhitungan/);
+ assert.match(html,/id="tabUsers"[^>]*>Manajemen Pengguna<\/button><button id="tabDashboard"[^>]*>Dashboard/);
+ assert.equal((html.match(/Pemantauan Status Gizi Neonatus dan Balita/g)||[]).length,3);
+ const monitoring=readFileSync(new URL('../assets/private/status-gizi.html',import.meta.url),'utf8');
+ assert.match(monitoring,/<title>Pemantauan Status Gizi Neonatus dan Balita<\/title>/);
+ assert.match(monitoring,/<h1>Pemantauan Status Gizi Neonatus dan Balita<\/h1>/);
+ const src=html.slice(html.indexOf('const ANTHRO_LINKS='),html.indexOf('function resetDashboard()'));
+ const els=new Map(),get=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
+ const ctx={get};vm.runInNewContext(src,ctx);
+ for(const [profile,waiting,shown] of [[null,false,false],[p({accessApp2:true}),false,true],[p({accessAsuhan:true}),false,true],[p({accessSuhu:true}),false,true],[p({accessNcp:true}),false,true],[p({accessApp2:true}),true,false],[p({accessApp2:true,active:false}),false,false],[p({role:'admin',accessApp2:'true'}),false,false]]){
+  ctx.showNewApps(profile,waiting);assert.equal(get('tabDashboard').hidden,!shown);assert.equal(get('tabDashboard').disabled,!shown);
+ }
+ assert.match(html,/get\('tabUsers'\).hidden=!admin/);
+ assert.match(html,/get\('sectionTabs'\).hidden=!admin&&!dashboardAllowed\(profile\)/);
+});
+test('v145 portal Dashboard navigation rechecks server role, active status and access before session/navigation',async()=>{
+ const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
+ const helpers=html.slice(html.indexOf('const ANTHRO_LINKS='),html.indexOf('function resetDashboard()'));
+ const handler=html.slice(html.indexOf('    for(const [id,permission,path] of'),html.indexOf('  } catch(error) {page'));
+ const els=new Map(),get=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
+ let server=p({accessApp2:true}),sessionCalls=0,navigated=[];
+ const ctx={get,profile:p({accessApp2:true}),auth:{currentUser:{uid:'uid-real'}},db:{},profileValid:x=>x.active===true&&['admin','user'].includes(x.role),F:{doc:()=>({}),getDocFromServer:async()=>({exists:()=>true,data:()=>server})},ensureSession:async()=>{sessionCalls++;},location:{assign:path=>navigated.push(path)}};
+ vm.runInNewContext(helpers+handler,ctx);
+ await get('tabDashboard').onclick();assert.equal(sessionCalls,1);assert.deepEqual(navigated,['/apps/instalasi?page=home']);
+ for(const bad of [p(),p({accessApp2:'true'}),p({accessApp2:true,active:false}),p({accessApp2:true,role:'unknown'})]){
+  server=bad;await get('tabDashboard').onclick();assert.equal(sessionCalls,1);assert.equal(navigated.length,1);assert.match(get('dashboardMessage').textContent,/Akses tidak lagi tersedia/);
+ }
+});
+
+test('temperature form shows escaped profile name, read-only field, and submits no recorder; private write receives verified actor',async()=>{
+ const name='Agus <uji> "profil"';
+ const u=setup({name,accessSuhu:true});
+ const h=await (await u.call('/apps/instalasi?page=suhu_form')).text();
+ assert.match(h,/id="staff" type="text" value="Agus &lt;uji&gt; &quot;profil&quot;" readonly/);
+ assert.doesNotMatch(h,/<select id="staff"|petugas:\$\('staff'\).value/);
+ assert.match(h,/r\.pencatat/);
+ assert.equal((await u.rpc('saveTemperatureRecord',[{ruangan:'Chiller 1',petugas:'Palsu',name:'Palsu'}],{body:{args:[{petugas:'Palsu'}],actor:{uid:'other',name:'Palsu'}}})).status,200);
+ assert.equal(u.forwarded[0].actor.name,name);assert.equal(u.forwarded[0].actor.uid,realUid);assert.equal(u.forwarded[0].actor.username,'real.user');
+ u.setProfile({accessSuhu:false,name});assert.equal((await u.rpc('saveTemperatureRecord',[{}])).status,403);
+ assert.equal(u.forwarded.length,1);
 });

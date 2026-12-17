@@ -134,3 +134,12 @@ test('frontend and backend protocol versions agree',async()=>{
  const h=mockSheet();const {ver}=await makeSheets(h).dispatch('ping',[]);
  assert.ok(html.includes("const APP_VER='"+ver+"';"));
 });
+test('v145 monitoring dashboard only returns aggregate counts and trends',async()=>{
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ // existing header order from schema: No.RM, twins index and measurement date
+ const p=Array(HDR_PASIEN.length).fill(''),m=Array(HDR_UKUR.length).fill('');
+ p[0]='RM-SECRET';p[1]='NAMA-SECRET';p[18]='1';m[0]=p[0];m[1]=p[1];m[2]=today;m[6]='1';
+ const transport=async path=>path.startsWith('?')?{properties:{title:'Test'},sheets:[{properties:{title:'Pasien',sheetId:1}},{properties:{title:'Pengukuran',sheetId:2,gridProperties:{rowCount:100}}}]}:{valueRanges:[{values:[HDR_PASIEN,p]},{values:[HDR_UKUR,m]}]};
+ const r=await makeSheets({transport,lock:{acquire:()=>{throw Error('must not write');}}}).dispatch('summaryMonitoring',[{period:'month'}]);
+ assert.equal(r.patients,1);assert.equal(r.patientsInPeriod,1);assert.equal(r.measurements,1);assert.equal(r.series[0].count,1);assert.ok(!JSON.stringify(r).includes('SECRET'));
+});

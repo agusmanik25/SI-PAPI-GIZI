@@ -3,13 +3,17 @@ import {Problem,json} from '../errors.js';
 import {encode64} from '../auth.js';
 import {AppError,publicError} from './errors.js';
 import {API,authorizeMethod,executeRpc} from './data.js';
+import {privateExtended,expireDraft} from './extended.js';
 import {renderPage,routes} from './ui.js';
 
-export function instalasiActor(who){
+export function instalasiActor(who,{includeMonitoring=false}={}){
  const p=who?.p,uid=who?.uid;
  if(!p||p.active!==true||!['user','admin'].includes(p.role)||typeof uid!=='string'||!uid||uid.length>128||typeof p.name!=='string'||!p.name.trim())throw new Problem(403,'Akun tidak aktif atau profil tidak tersedia.');
  const actor={uid,name:p.name,asuhan:p.accessAsuhan===true,suhu:p.accessSuhu===true,admin:p.role==='admin'};
- if(!actor.asuhan&&!actor.suhu)throw new Problem(403,'Akses modul Instalasi Gizi tidak diberikan.');
+ if(p.readOnlyAsuhan===true)actor.readOnlyAsuhan=true;if(p.readOnlySuhu===true)actor.readOnlySuhu=true;
+ // Monitoring permission is used only for page navigation, not Instalasi RPCs.
+ if(includeMonitoring){actor.app2=p.accessApp2===true;actor.ncp=p.accessNcp===true;}
+ if(!actor.asuhan&&!actor.suhu&&!actor.app2&&!actor.ncp)throw new Problem(403,'Akses modul Instalasi Gizi tidak diberikan.');
  // Admin status does not implicitly grant access to either clinical/temperature module.
  return actor;
 }
@@ -31,9 +35,9 @@ export function instalasiEnv(env){
 export function instalasiPage(request,actor){
  const page=String(new URL(request.url).searchParams.get('page')||'home').toLowerCase();
  if(!Object.hasOwn(routes,page))throw new Problem(404,'Halaman tidak ditemukan.');
- const denied=routes[page]&&(routes[page]==='adminAsuhan'?!(actor.admin&&actor.asuhan):!actor[routes[page]]);
+ const denied=page!=='home'&&((!actor.asuhan&&!actor.suhu)||(routes[page]==='adminAsuhan'?!(actor.admin&&actor.asuhan):!actor[routes[page]]));
  const nonce=encode64(crypto.getRandomValues(new Uint8Array(18)));
- const csp="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+ const csp="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
  return {response:new Response(request.method==='HEAD'?null:renderPage(denied?'denied':page,actor,nonce),{status:denied?403:200,headers:{'Content-Type':'text/html; charset=utf-8'}}),csp};
 }
 export async function instalasiRpc(method,args,who,env,{resolveActor,execute=executeRpc}){
@@ -57,10 +61,12 @@ function validWriteActor(a){
 // durable lock and from the username registry. No external route exposes this object.
 export class InstalasiWriteLock {
  constructor(ctx,env,{execute=executeRpc}={}){this.ctx=ctx;this.env=env;this.execute=execute;this.tail=Promise.resolve();}
+ async alarm(){const previous=this.tail;let release;this.tail=new Promise(r=>{release=r;});try{await previous;await expireDraft(this.ctx.storage);}finally{release();}}
  async fetch(req){
   const previous=this.tail;let release;this.tail=new Promise(r=>{release=r;});
   try{
    await previous;
+   if(new URL(req.url).pathname==='/instalasi-draft')return await privateExtended(this.ctx.storage,req,'draft');
    if(req.method!=='POST'||new URL(req.url).pathname!=='/instalasi-write')throw new AppError('Akses ditolak.',403);
    const {method,args,actor:raw}=await req.json(),actor=validWriteActor(raw);
    const spec=authorizeMethod(method,args,actor);

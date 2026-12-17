@@ -14,16 +14,19 @@ service cloud.firestore {
         && (!('accessApp2' in d) || d.accessApp2 is bool)
         && (!('accessAsuhan' in d) || d.accessAsuhan is bool)
         && (!('accessSuhu' in d) || d.accessSuhu is bool)
+        && (!('readOnlyAsuhan' in d) || d.readOnlyAsuhan is bool)
+        && (!('readOnlySuhu' in d) || d.readOnlySuhu is bool)
+        && (!('readOnlyApp2' in d) || d.readOnlyApp2 is bool)
         && (!('email' in d) || (d.email is string && d.email.size() <= 254));
     }
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       allow create: if isAdmin() && request.auth.uid != uid
-        && request.resource.data.keys().hasOnly(['name','unit','role','active','accessNcp','accessApp2','accessAsuhan','accessSuhu','email'])
+        && request.resource.data.keys().hasOnly(['name','unit','role','active','accessNcp','accessApp2','accessAsuhan','accessSuhu','readOnlyAsuhan','readOnlySuhu','readOnlyApp2','email'])
         && validProfile(request.resource.data);
       allow update: if isAdmin() && request.auth.uid != uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','unit','role','active','accessNcp','accessApp2','accessAsuhan','accessSuhu'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','unit','role','active','accessNcp','accessApp2','accessAsuhan','accessSuhu','readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])
         && validProfile(request.resource.data);
       allow delete: if false;
     }

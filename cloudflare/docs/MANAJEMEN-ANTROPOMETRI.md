@@ -1,4 +1,4 @@
-# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.4
+# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.5
 
 ## Akses dan cakupan
 Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat mencoba seluruh metode dalam Mode simulasi dan memakai metode yang memenuhi syarat publikasi dalam Mode klinis. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
@@ -22,6 +22,15 @@ Pilih tujuan perhitungan → jenis kelamin → rentang usia dalam tahun penuh �
 - Metode dengan pilihan jenis kelamin yang bertentangan atau rentang usia yang tidak beririsan tidak muncul ketika filter dipilih. Metode yang hanya mencakup sebagian rentang atau belum menyatakan usia/jenis kelamin dikelompokkan di **Periksa cakupan**; tidak otomatis cocok untuk pasien.
 - Rentang usia adalah kelompok navigasi, bukan kategori atau ambang klinis. Isi usia aktual dalam kolom metode jika dibutuhkan, jangan menghitung ulang usia dengan titik tengah rentang. Batas input dan syarat klinis tetap diperiksa oleh server.
 - Mode klinis memakai versi aktif yang memenuhi syarat publikasi; Mode simulasi memakai masukan sintetis sendiri atau kasus uji sintetis tersimpan (filter demografi tidak mengubah nilai contoh). Pilih Semua kategori, Semua dan Semua usia untuk melihat semua metode yang tersedia sesuai mode.
+
+## Katalog Rumus dan Referensi (mulai v1.4.5)
+
+- Pengguna aktif yang memiliki izin Asuhan Gizi dapat membuka Kalkulator Antropometri → **Katalog Rumus dan Referensi**, tanpa akses admin.
+- Cari nama metode, kategori, ID, nama penulis atau judul sumber; gunakan filter kategori dan status versi. Pilih metode dan versi untuk menampilkan persamaan asli, satuan, variabel, batas angka/pilihan, syarat penerapan, klasifikasi dan tabel lookup lengkap (termasuk kode kategoris).
+- Referensi ilmiah memuat judul, penulis, lokasi halaman/tabel atau DOI bila tersimpan, serta tautan HTTP/HTTPS yang valid (tautan lain hanya ditampilkan sebagai teks).
+- Cakupan usia mengikuti informasi tersimpan: batas input usia asli termasuk desimal dan syarat penerapan eksplisit. Jika tidak ada input usia, baca kelompok dan cakupan referensi; aplikasi tidak mengarang rentang usia. Batas pengukuran bukan jaminan indikasi klinis.
+- Status **Aktif klinis** hanya untuk versi aktif yang memenuhi syarat server. Versi terbaru dan versi aktif yang lebih lama ditampilkan secara terpisah bila berbeda. Draf, sumber belum lengkap, khusus simulasi, terblokir, nonaktif, dan definisi tidak valid tidak ditandai sebagai metode klinis. Hasil uji yang lulus adalah uji aritmetika, bukan validasi klinis otomatis.
+- Katalog baca-saja, tidak menampilkan kasus uji individual, nilai pasien, data audit, identitas pemeriksa, atau riwayat versi lain yang sudah tidak aktif. Tidak melakukan kalkulasi, cetak hasil klinis, publikasi, atau penyimpanan. Gunakan tab Mode klinis untuk versi yang terpublikasi dan sesuai cakupan; mode Simulasi hanya dengan nilai fiktif.
 
 ## Simulasi dengan masukan sendiri (mulai v1.4.4)
 - Buka Kalkulator Antropometri, klik **Simulasi — semua metode**, pilih kategori, jenis kelamin/rentang usia, dan metode. Pilih Semua kategori, Semua dan Semua usia serta hapus filter lanjutan untuk melihat seluruh daftar versi terbaru.
@@ -47,10 +56,22 @@ Formula menggunakan ID input angka, nilai numerik dan ID hasil rumus sebelumnya.
 1. Isi editor, pilih Siapkan simulasi, masukkan data numerik/pilihan sintetis dan jalankan simulasi.
 2. Isi nilai yang diharapkan dari pembacaan sumber/perhitungan independen, toleransi absolut yang disetujui (maks. 5% atau 0,000001), dan kategori yang diharapkan. Simpan kasus uji ke editor.
 3. Gunakan minimal dua input berbeda. Pasangkan kasus uji batas bawah/atas, satuan, kelompok dan setiap cabang rumus serta klasifikasi yang relevan. Uji kasus di luar cakupan secara manual melalui simulasi; gagal harus jelas dan tidak menghasilkan klasifikasi fiktif.
-4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf dapat dicoba pengguna Asuhan Gizi hanya dalam Mode simulasi dengan masukan fiktif sendiri atau kasus uji sintetis yang tersimpan. Masukan klinis dan cetak tidak tersedia untuk draf. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi dan catatan verifikasi klinis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
+4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf dapat dicoba pengguna Asuhan Gizi hanya dalam Mode simulasi dengan masukan fiktif sendiri atau kasus uji sintetis yang tersimpan. Masukan klinis dan cetak tidak tersedia untuk draf. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi pengesahan klinis. Catatan tambahan tidak wajib; referensi versi, hasil uji, akun pemeriksa dan waktu dicatat otomatis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
 5. Setelah publikasi, pengguna akan mendapat versi aktif saat memuat ulang. Perubahan editor menghasilkan versi baru yang terpisah, bukan mengubah versi lama. Riwayat versi dan pengguna tersedia. Nonaktifkan versi aktif untuk menghentikan penggunaan. Jika perlu mengembalikan solusi lama, buka versi lama, ajukan draf baru dari versi itu, uji dan publikasikan sesuai prosedur. Tidak ada penghapusan versi.
 6. Dalam Mode klinis, pengguna memilih kelompok dan metode, memasukkan semua pengukuran numerik/pilihan, lalu hitung atau cetak. Hasil menampilkan metode, versi, nilai, kategori (jika cocok), sumber. Permintaan menggunakan versi yang sudah nonaktif/berubah ditolak sampai daftar metode dimuat ulang. IMT numerik lokal tetap tersedia.
 
+
+## Publikasi massal (mulai v1.4.5)
+
+1. Masuk sebagai admin dengan akses Asuhan Gizi, buka halaman Manajemen Antropometri, lalu panel **Publikasi metode secara massal**.
+2. Klik **Periksa kesiapan publikasi**. Daftar menampilkan semua ID terbaru, versi aktif, cakupan, bibliografi, hasil kasus uji dan alasan terblokir. Pratinjau hanya membaca konfigurasi.
+3. Telaah sumber, rumus, populasi, prosedur, batas, klasifikasi dan kasus uji secara independen sesuai SOP institusi. Pilih satu atau beberapa draf yang sudah disahkan; **Pilih semua yang memenuhi syarat teknis** hanya memilih kandidat teknis, bukan memberikan pengesahan klinis. Maksimal 100 metode per aksi (37 dapat dipilih sekaligus bila semuanya memenuhi syarat).
+4. Catatan tambahan kolektif opsional, tanpa informasi pasien/rahasia. Centang konfirmasi pengesahan seluruh pilihan lalu klik **Publikasikan metode terpilih** sekali. Server menguji ulang setiap versi terpilih dan memeriksa bahwa draf terbaru maupun versi aktif masih sama dengan pratinjau. Bila satu tidak memenuhi syarat, seluruh pilihan ditolak; tidak ada publikasi parsial.
+5. Satu transaksi menyimpan event PUBLISH terpisah per metode beserta UID dan username terpercaya, timestamp UTC (ditampilkan WITA), ID sumber yang terkait definisi versi, dan jumlah uji lulus. Audit aktivitas umum mencatat satu aksi publikasi massal. Referensi lengkap tetap pada draf versi masing-masing.
+6. Jika metode telah terpublikasi, khusus simulasi, contoh latihan, sumber bertanda [PERLU DILENGKAPI], kasus uji kurang/gagal atau definisi tidak valid, metode ditolak dari pilihan sesuai keadaan versi. Versi aktif lama tetap tersedia bila draf terbaru belum layak. Jangan menghapus penanda sekadar agar metode dapat dipublikasikan; tinjau bukti klinis, selesaikan perbaikan dan simpan draf baru sesuai prosedur.
+7. Publikasi satu metode melalui editor tidak lagi membutuhkan catatan teks wajib; persetujuan klinis tetap wajib. Penonaktifan tetap membutuhkan alasan. Periksa riwayat sebelum mengulang jika penyimpanan tidak terkonfirmasi.
+
+Pengujian ulang kasus tersimpan bersifat **aritmetika**, bukan validasi penelitian atau validasi klinis otomatis. Seluruh metode yang valid secara struktur tetap dapat diakses dalam Mode simulasi dengan data sintetis. Tidak ada migrasi database atau perubahan izin.
 
 ## 5. Impor paket metode dan referensi
 1. Dari Manajemen Pengguna, buka Kelola Antropometri. Pada panel Impor paket metode & referensi pilih berkas JSON. Gunakan Unduh contoh format JSON untuk struktur latihan, atau Ekspor metode ke JSON dari editor untuk memperoleh contoh definisi sendiri.

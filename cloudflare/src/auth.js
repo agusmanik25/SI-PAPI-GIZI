@@ -23,6 +23,7 @@ function claimsFor(idToken,project,now){
 }
 export function profileFromFields(f){
   const p={name:f?.name?.stringValue,role:f?.role?.stringValue,active:f?.active?.booleanValue,accessNcp:f?.accessNcp?.booleanValue,accessApp2:f?.accessApp2?.booleanValue,accessAsuhan:f?.accessAsuhan?.booleanValue===true,accessSuhu:f?.accessSuhu?.booleanValue===true};
+  for(const k of ['readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])if(f?.[k]?.booleanValue===true)p[k]=true;
   if(p.active!==true||!['admin','user'].includes(p.role)||typeof p.name!=='string'||!p.name.trim())throw new Problem(403,'Akun tidak aktif atau profil tidak tersedia.');
   return p;
 }
@@ -52,15 +53,18 @@ async function hmacKey(secret){
   if(typeof secret!=='string'||!/^[a-fA-F0-9]{64}$/.test(secret))throw new Problem(503,'Kunci sesi Cloudflare belum siap.');
   return crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g),x=>parseInt(x,16)),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
 }
-export async function issueCookie(identity,secret,now=Math.floor(Date.now()/1000)){
-  if(now-identity.claims.auth_time>300)throw new Problem(401,'Silakan keluar dan masuk kembali untuk membuat sesi.');
-  const exp=Math.min(now+1800,identity.claims.exp);
+export async function issueCookie(identity,secret,now=Math.floor(Date.now()/1000),options){
+  const {auth_time,iat,exp:tokenExp}=identity.claims;
+  // New clients request an explicit persistence mode. Legacy clients keep the original policy.
+  const lifetime=options?.remember===true?7*86400:options?.remember===false?8*3600:300;
+  if(!Number.isInteger(auth_time)||auth_time>now+30||now-auth_time>=lifetime|| (options&&(!Number.isInteger(iat)||now-iat>300||iat>now+30)))throw new Problem(401,'Masa login berakhir. Silakan masuk kembali.');
+  const exp=Math.min(now+1800,tokenExp,options?auth_time+lifetime:tokenExp);
   if(exp<=now)throw invalid();
   const payload=encode64(enc.encode(JSON.stringify({token:identity.token,exp})));
   const sig=encode64(new Uint8Array(await crypto.subtle.sign('HMAC',await hmacKey(secret),enc.encode(payload))));
   const value=payload+'.'+sig;
   if(value.length>3800)throw new Problem(503,'Sesi terlalu besar untuk browser.');
-  return COOKIE+'='+value+'; Path=/; Max-Age='+(exp-now)+'; Secure; HttpOnly; SameSite=Lax';
+  return COOKIE+'='+value+'; Path=/'+(options?.remember===false?'':'; Max-Age='+(exp-now))+'; Secure; HttpOnly; SameSite=Lax';
 }
 export const clearCookie=()=>COOKIE+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax';
 export async function readCookie(raw,secret,now=Math.floor(Date.now()/1000)){

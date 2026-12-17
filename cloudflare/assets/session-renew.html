@@ -1,0 +1,27 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Pembaruan sesi</title></head><body><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+const auth=getAuth(initializeApp({
+  apiKey: "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
+  authDomain: "si-papigizi.firebaseapp.com",
+  projectId: "si-papigizi",
+  storageBucket: "si-papigizi.firebasestorage.app",
+  messagingSenderId: "550202621527",
+  appId: "1:550202621527:web:b490d2dff3c1ec27a12d12"
+}));
+let active=false;
+window.addEventListener('message',async e=>{
+ if(e.origin!==location.origin||e.source!==parent||parent===window||e.data?.type!=='sipapi-renew'||typeof e.data.uid!=='string'||typeof e.data.requestId!=='string'||active)return;
+ active=true;let ok=false;
+ try{
+  await auth.authStateReady();const user=auth.currentUser;
+  if(user?.uid!==e.data.uid)throw Error('Akun berbeda');
+  let remember=false;try{remember=localStorage.getItem('sipapi.remember')==='true'&&sessionStorage.getItem('sipapi.sessionOnly')!=='true';}catch{}
+  const token=await user.getIdToken(true);
+  if(auth.currentUser?.uid!==e.data.uid)throw Error('Akun berbeda');
+  const r=await fetch('/api/session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,remember,expectedUid:e.data.uid})});
+  ok=r.ok&&(await r.json()).uid===e.data.uid;
+ }catch{}finally{active=false;parent.postMessage({type:'sipapi-renew-result',requestId:e.data.requestId,ok},location.origin);}
+});
+parent.postMessage({type:'sipapi-renew-ready'},location.origin);
+</script></body></html>

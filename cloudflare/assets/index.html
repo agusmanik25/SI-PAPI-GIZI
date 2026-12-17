@@ -111,8 +111,27 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 :where(#sipapi-nav){border-bottom:1px solid #d9e5e8}
 :where(button,input,select,textarea,a):focus-visible{outline:3px solid #65cfce;outline-offset:2px}
 @media(max-width:600px){:where(input,select,textarea){font-size:16px!important}:where(button,.btn){min-height:44px}:where(#sipapi-nav){max-width:100%;overflow-x:auto}:where(.table-responsive,.tablewrap){overflow-x:auto;max-width:100%}}
-#anthroMenu{margin-top:26px}.anthro-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.anthro-shortcut{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:14px;padding:17px;cursor:pointer;font:inherit;min-height:100px}.anthro-shortcut:hover:not(:disabled){border-color:var(--green);background:#f0faf9}.anthro-shortcut strong{font-size:16px}.anthro-shortcut small{color:var(--muted);line-height:1.4}.anthro-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.anthro-heading h2{margin:0}
+#anthroMenu{border-top-color:#527da3}#anthroMenu .icon{background:#e9f1fa;color:#38668b}#dashboardMessage:empty{display:none}#dashboardMessage:not(:empty){margin:0 0 16px}.anthro-quick{width:100%;border-top:1px solid var(--line);padding-top:10px}.anthro-quick summary{cursor:pointer;color:var(--dark);font-weight:700;padding:7px 0}.anthro-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.anthro-shortcut{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:10px;cursor:pointer;font:inherit;font-size:13px;font-weight:650;text-align:left;min-height:44px}.anthro-shortcut:hover:not(:disabled){border-color:var(--green);background:#f0faf9}@media(max-width:420px){.anthro-shortcuts{grid-template-columns:1fr}.tab-btn{padding:10px 12px}}
 </style>
+<style>
+:root[data-sipapi-theme="dark"]{color-scheme:dark;--bg:#112227;--surface:#1b3339;--panel:#1b3339;--card:#1b3339;--white:#1b3339;--text:#e5f1f0;--ink:#e5f1f0;--muted:#b2c7ca;--line:#476269;--border:#476269;--accent:#6bd5c5}
+[data-sipapi-theme="dark"] body{background:#112227!important;color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(.panel,.tile,.card,.app-card,.admin-box,.dialog,.appbar,.navbar,.topbar,.header,.login-card,.hero,.banner,.diagnosis-box,.table-wrap,.section-tabs,.login-panel,.login,.top){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(h1,h2,h3,h4,label,strong,.hint,.user,.text-muted,.subtitle,.description,.muted,.brand,.links a,th,td){color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(input,select,textarea,option,table,th,td,.btn.secondary,.btn-outline-secondary,.btn.logout,.table-btn){background:#203b42!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.notice,.alert,.msg,.status-area){color:#e5f1f0!important;background:#263e43!important;border:1px solid #476269}
+[data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
+[data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+#sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
+@media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
+@media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
+</style>
+<script>
+(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
+document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
+})();
+</script>
 </head>
 <body>
 <div class="shell">
@@ -123,30 +142,32 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <section class="login" aria-labelledby="login-title">
 <h2 id="login-title">Masuk ke akun Anda</h2><p>Gunakan username dan password yang diberikan administrator. Email lama masih dapat digunakan selama migrasi.</p>
 <div class="notice" id="setupNotice">Memeriksa konfigurasi Firebase…</div>
-<form id="loginForm"><div class="field"><label for="email">Username</label><input type="text" id="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Masukkan username" required disabled></div><div class="field"><label for="password">Password</label><div class="password"><input type="password" id="password" autocomplete="current-password" placeholder="Masukkan password" required disabled><button type="button" id="togglePassword" aria-label="Tampilkan password" disabled>Lihat</button></div></div><div class="help-row"><button type="button" class="text-btn" id="reset" disabled>Lupa password?</button></div><button class="btn full" type="submit" id="submit" disabled>Masuk</button><div class="msg" id="message" role="status" aria-live="polite"></div></form>
+<form id="loginForm"><div class="field"><label for="email">Username</label><input type="text" id="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Masukkan username" required disabled></div><div class="field"><label for="password">Password</label><div class="password"><input type="password" id="password" autocomplete="current-password" placeholder="Masukkan password" required disabled><button type="button" id="togglePassword" aria-label="Tampilkan password" disabled>Lihat</button></div></div><div class="help-row"><button type="button" class="text-btn" id="reset" disabled>Lupa password?</button></div><label class="check-field"><input type="checkbox" id="rememberDevice" disabled> Ingat saya selama 7 hari (perangkat pribadi saja)</label><button class="btn full" type="submit" id="submit" disabled>Masuk</button><button class="btn full logout" style="margin-top:10px" type="button" id="googleLogin" disabled>Masuk dengan Google</button><div class="msg" id="message" role="status" aria-live="polite"></div></form>
 <div class="footnote">Belum memiliki akun? Hubungi administrator.</div>
 </section>
 </main>
 <main id="dashboard" class="dashboard" hidden>
 <div class="greeting"><div><span id="role" class="role"></span><h1>Selamat datang, <span id="userName"></span></h1><p id="userUnit"></p></div><button type="button" class="btn logout" id="logout">Keluar</button></div>
-<div id="sectionTabs" class="section-tabs" hidden><button id="tabApps" class="tab-btn selected" type="button" aria-pressed="true">Aplikasi</button><button id="tabUsers" class="tab-btn" type="button" aria-pressed="false">Manajemen Pengguna</button></div>
+<div id="sectionTabs" class="section-tabs" hidden><button id="tabApps" class="tab-btn selected" type="button" aria-pressed="true">Aplikasi</button><button id="tabUsers" class="tab-btn" type="button" aria-pressed="false" hidden>Manajemen Pengguna</button><button id="tabDashboard" class="tab-btn" type="button" hidden disabled>Dashboard</button></div>
+<div id="dashboardMessage" class="msg" role="status" aria-live="polite"></div>
 <section id="appSection">
 <h2>Pilih aplikasi</h2><div class="app-grid">
 <article class="app-card"><div class="icon" aria-hidden="true">▤</div><h2>NCP Care Pro Team gizIdes</h2><p>Proses Asuhan Gizi Terstandar (PAGT).</p><div class="status" id="ncpStatus"></div><button type="button" class="btn" id="ncpBtn" disabled>Buka aplikasi</button></article>
-<article class="app-card"><div class="icon" aria-hidden="true">◫</div><h2>Status Gizi Neonatus dan Balita</h2><p>Pencatatan dan pemantauan pertumbuhan.</p><div class="status" id="app2Status"></div><button type="button" class="btn" id="app2Btn" disabled>Buka aplikasi</button></article>
+<article class="app-card"><div class="icon" aria-hidden="true">◫</div><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><p>Pencatatan dan pemantauan pertumbuhan.</p><div class="status" id="app2Status"></div><button type="button" class="btn" id="app2Btn" disabled>Buka aplikasi</button></article>
 <article class="app-card"><div class="icon" aria-hidden="true">▥</div><h2>Asuhan Gizi Dewasa</h2><p>Asesmen, diagnosis eNCPT dan PES, perhitungan kebutuhan, serta riwayat asuhan.</p><div class="status" id="asuhanStatus"></div><button type="button" class="btn" id="asuhanBtn" disabled>Buka aplikasi</button></article>
 <article class="app-card"><div class="icon" aria-hidden="true">°C</div><h2>Pencatatan dan Grafik Suhu</h2><p>Pemantauan suhu peralatan, pencatatan petugas, grafik dan riwayat.</p><div class="status" id="suhuStatus"></div><button type="button" class="btn" id="suhuBtn" disabled>Buka aplikasi</button></article>
+<article id="anthroMenu" class="app-card" hidden aria-labelledby="anthroMenuTitle">
+<div class="icon" aria-hidden="true">↕</div><h2 id="anthroMenuTitle">Kalkulator Antropometri &amp; Status Gizi</h2><p>IMT, estimasi berat dan tinggi badan, penilaian status gizi, serta katalog rumus dan referensi.</p>
+<div class="status" id="anthroStatus">Akses diberikan</div><button type="button" class="btn" id="anthroAllBtn" disabled>Buka aplikasi</button>
+<details class="anthro-quick"><summary>Pintasan perhitungan</summary><div class="anthro-shortcuts">
+<button type="button" class="anthro-shortcut" id="anthroImtBtn" disabled>Perhitungan IMT</button>
+<button type="button" class="anthro-shortcut" id="anthroBbBtn" disabled>Estimasi berat badan</button>
+<button type="button" class="anthro-shortcut" id="anthroTbBtn" disabled>Estimasi tinggi badan</button>
+<button type="button" class="anthro-shortcut" id="anthroGiziBtn" disabled>Penilaian status gizi</button>
+</div><p>Mode klinis hanya untuk metode terpublikasi; metode lain tersedia dalam simulasi sintetis.</p></details>
+</article>
 </div>
-<section id="anthroMenu" hidden aria-labelledby="anthroMenuTitle">
-<div class="anthro-heading"><h2 id="anthroMenuTitle">Kalkulator Antropometri &amp; Status Gizi</h2><button type="button" class="btn" id="anthroAllBtn" disabled>Buka kalkulator</button></div>
-<div class="anthro-shortcuts">
-<button type="button" class="anthro-shortcut" id="anthroImtBtn" disabled><strong>Perhitungan IMT</strong><small>IMT numerik dan metode IMT terdaftar</small></button>
-<button type="button" class="anthro-shortcut" id="anthroBbBtn" disabled><strong>Estimasi berat badan</strong><small>Metode estimasi BB</small></button>
-<button type="button" class="anthro-shortcut" id="anthroTbBtn" disabled><strong>Estimasi tinggi badan</strong><small>Metode estimasi tinggi atau panjang badan</small></button>
-<button type="button" class="anthro-shortcut" id="anthroGiziBtn" disabled><strong>Penilaian status gizi</strong><small>Rasio dan metode penilaian terdaftar</small></button>
-</div><p>Mode klinis hanya untuk metode terpublikasi; buka Mode simulasi untuk kasus uji sintetis semua metode.</p>
-</section>
-<p class="warning">Lingkungan uji. Gunakan data fiktif hingga pengamanan, perhitungan klinis dan prosedur instansi telah diverifikasi.</p><div id="dashboardMessage" class="msg" role="status" aria-live="polite"></div>
+<p class="warning">Lingkungan uji. Gunakan data fiktif hingga pengamanan, perhitungan klinis dan prosedur instansi telah diverifikasi.</p>
 </section>
 <section id="adminSection" hidden>
 <div class="manage-head"><div><h2>Manajemen Pengguna</h2><p>Kelola profil, status akun, dan akses aplikasi.</p></div><button type="button" class="btn" id="addUser" disabled>+ Tambah pengguna</button></div>
@@ -155,7 +176,7 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <div id="adminBanner" class="admin-banner" hidden></div>
 <div class="admin-box"><div class="filters"><input id="userSearch" type="search" placeholder="Cari nama, username, email, atau unit..." aria-label="Cari pengguna"><select id="userFilter" aria-label="Filter status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select><button type="button" class="table-btn" id="refreshUsers">Muat ulang</button></div>
 <div class="table-wrap"><table class="users-table"><thead><tr><th>Pengguna</th><th>Unit kerja</th><th>Role</th><th>Status</th><th>Akses aplikasi</th><th>Tindakan</th></tr></thead><tbody id="userRows"></tbody></table></div><p class="admin-status" id="adminStatus" role="status">Memuat pengguna…</p></div>
-<p class="admin-note">Nonaktifkan akun untuk memblokir akses ke portal. Untuk menonaktifkan Firebase Authentication sepenuhnya atau mengubah email login, gunakan Firebase Console. Hak akses diperiksa ulang oleh server pada setiap permintaan aplikasi. Setelah membuat pengguna, pilih Username untuk menetapkan nama login. Email Firebase tetap diperlukan untuk pemulihan password.</p>
+<div class="admin-box"><h3>Riwayat login berhasil</h3><button type="button" class="table-btn" id="loginHistoryBtn">Muat riwayat login</button><p id="loginHistoryStatus" role="status"></p><div class="table-wrap"><table class="users-table"><thead><tr><th>Nama</th><th>Waktu WITA</th><th>Metode</th><th>Status</th></tr></thead><tbody id="loginHistoryRows"></tbody></table></div></div><p class="admin-note">Nonaktifkan akun untuk memblokir akses ke portal. Untuk menonaktifkan Firebase Authentication sepenuhnya atau mengubah email login, gunakan Firebase Console. Hak akses diperiksa ulang oleh server pada setiap permintaan aplikasi. Setelah membuat pengguna, pilih Username untuk menetapkan nama login. Email Firebase tetap diperlukan untuk pemulihan password.</p>
 </section>
 <dialog id="userDialog" class="dialog"><div class="dialog-head"><h2 id="dialogTitle">Tambah pengguna</h2><button id="closeDialog" type="button" class="xbtn" aria-label="Tutup formulir">×</button></div><form id="userForm">
 <div class="field" id="modeWrap"><label for="provisionMode">Cara menambahkan</label><select id="provisionMode"><option value="new">Buat akun email baru</option><option value="existing">Hubungkan akun Firebase yang sudah ada</option></select><small>Akun tanpa profil aktif tidak dapat masuk ke portal.</small></div>
@@ -165,9 +186,9 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <div class="field"><label for="editName">Nama lengkap</label><input id="editName" required maxlength="120" placeholder="Nama petugas"></div>
 <div class="field-grid"><div class="field"><label for="editUnit">Unit kerja</label><input id="editUnit" maxlength="120" required placeholder="Instalasi Gizi"></div><div class="field"><label for="editRole">Hak pengguna</label><select id="editRole"><option value="user">User</option><option value="admin">Administrator</option></select></div></div>
 <label class="check-field"><input id="editActive" type="checkbox" checked> Akun aktif</label><strong>Hak akses aplikasi</strong>
-<label class="check-field"><input id="editNcp" type="checkbox" checked> NCP Care Pro Team gizIdes</label><label class="check-field"><input id="editApp2" type="checkbox"> Status Gizi Neonatus dan Balita</label>
+<label class="check-field"><input id="editNcp" type="checkbox" checked> NCP Care Pro Team gizIdes</label><label class="check-field"><input id="editApp2" type="checkbox"> Pemantauan Status Gizi Neonatus dan Balita</label>
 <label class="check-field"><input id="editAsuhan" type="checkbox"> Asuhan Gizi Dewasa</label><label class="check-field"><input id="editSuhu" type="checkbox"> Pencatatan dan Grafik Suhu</label>
-<div class="msg" id="userFormMessage" role="status"></div><div class="dialog-actions"><button type="button" class="btn logout" id="cancelUser">Batal</button><button type="submit" class="btn" id="saveUser">Simpan pengguna</button></div>
+<strong>Mode akses baca-saja (tanpa penyimpanan)</strong><label class="check-field"><input type="checkbox" id="readOnlyAsuhan"> Asuhan dewasa dan administrasi antropometri</label><label class="check-field"><input type="checkbox" id="readOnlySuhu"> Pencatatan suhu dan master suhu</label><label class="check-field"><input type="checkbox" id="readOnlyApp2"> Pemantauan neonatus dan balita</label><div class="msg" id="userFormMessage" role="status"></div><div class="dialog-actions"><button type="button" class="btn logout" id="cancelUser">Batal</button><button type="submit" class="btn" id="saveUser">Simpan pengguna</button></div>
 </form></dialog>
 <dialog id="aliasDialog" class="dialog">
 <div class="dialog-head"><h2>Atur username</h2><button id="closeAlias" type="button" class="xbtn" aria-label="Tutup">×</button></div>
@@ -195,7 +216,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 const APP_PATHS={accessNcp:'/apps/ncp',accessApp2:'/apps/status-gizi',accessAsuhan:'/apps/instalasi?page=asuhan',accessSuhu:'/apps/instalasi?page=suhu_form'};
 async function backend(path,method='GET',body={}){
   const res=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(method==='POST'?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-  if(!res.ok) throw new Error(res.status===401?'Sesi berakhir. Keluar dan masuk kembali.':'Server tidak dapat memverifikasi akses.');
+  if(!res.ok){const e=new Error(res.status===401?'Sesi berakhir. Masuk kembali.':'Server tidak dapat memverifikasi akses.');e.status=res.status;throw e;}
   return res.json();
 }
 async function usernameApi(path,body){
@@ -204,16 +225,17 @@ async function usernameApi(path,body){
   if(!r.ok){const e=new Error(d.error||'Layanan username tidak tersedia.');e.status=r.status;throw e;}
   return d;
 }
-async function ensureSession(user){
-  try {const s=await backend('/api/session'); if(s.uid===user.uid)return;await backend('/api/logout','POST');}catch{}
+const rememberPreference=()=>{try{return localStorage.getItem('sipapi.remember')==='true'&&sessionStorage.getItem('sipapi.sessionOnly')!=='true';}catch{return false;}};
+async function ensureSession(user,force=false){
+  if(!force)try {const s=await backend('/api/session'); if(s.uid===user.uid)return;await backend('/api/logout','POST');}catch{}
   if(auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
-  const idToken=await user.getIdToken();
-  const result=await backend('/api/session','POST',{idToken});
+  const idToken=await user.getIdToken(true);
+  const result=await backend('/api/session','POST',{idToken,remember:rememberPreference(),expectedUid:user.uid});
   if(result.uid!==user.uid||auth.currentUser?.uid!==user.uid){await backend('/api/logout','POST');throw new Error('Akun berubah.');}
 }
 
 const get = id => document.getElementById(id);
-const form = get('loginForm'), fields = ['email','password','togglePassword','reset','submit'].map(get);
+const form = get('loginForm'), fields = ['email','password','togglePassword','reset','submit','rememberDevice','googleLogin'].map(get);
 const notice = get('setupNotice');
 let auth, db, profile = null, currentListener = null, generation = 0, logoutInProgress = false, pendingUsernameUid = null;
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
@@ -227,10 +249,12 @@ const ANTHRO_LINKS=[
  ['anthroGiziBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=gizi']
 ];
 const NEW_APPS=[['asuhanBtn','asuhanStatus','accessAsuhan'],['suhuBtn','suhuStatus','accessSuhu']];
-function showNewApps(p,waiting=false){const anthroAllowed=!waiting&&p?.active===true&&p?.accessAsuhan===true;get('anthroMenu').hidden=!anthroAllowed;for(const [id] of ANTHRO_LINKS)get(id).disabled=!anthroAllowed;for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?'Akses diberikan':'Hubungi administrator untuk meminta akses.';}}
+const dashboardAllowed=p=>p?.active===true&&(p.accessAsuhan===true||p.accessSuhu===true||p.accessApp2===true||p.accessNcp===true);
+const appAllowed=(p,permission)=>permission==='dashboard'?dashboardAllowed(p):p?.[permission]===true;
+function showNewApps(p,waiting=false){const dashAllowed=!waiting&&dashboardAllowed(p);get('tabDashboard').hidden=!dashAllowed;get('tabDashboard').disabled=!dashAllowed;const anthroAllowed=!waiting&&p?.active===true&&p?.accessAsuhan===true;get('anthroMenu').hidden=!anthroAllowed;for(const [id] of ANTHRO_LINKS)get(id).disabled=!anthroAllowed;for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?(p[key==='accessSuhu'?'readOnlySuhu':'readOnlyAsuhan']?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.';}}
 function resetDashboard() { showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('ncpBtn').disabled=true; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
-function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
+function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?(p.readOnlyApp2?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
 get('togglePassword').onclick=()=>{const p=get('password'),show=p.type==='password'; p.type=show?'text':'password'; get('togglePassword').textContent=show?'Tutup':'Lihat'; get('togglePassword').setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');};
 const configReady = ['apiKey','authDomain','projectId','appId'].every(k=>typeof firebaseConfig[k]==='string'&&firebaseConfig[k].trim()&&!firebaseConfig[k].startsWith('GANTI_'));
 if(configReady){
@@ -242,15 +266,21 @@ if(configReady){
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js')
     ]);
     const app=initializeApp(firebaseConfig); auth=A.getAuth(app); auth.languageCode='id'; db=F.getFirestore(app);
-    await A.setPersistence(auth,A.browserSessionPersistence);
+    await A.setPersistence(auth,rememberPreference()?A.browserLocalPersistence:A.browserSessionPersistence);
+    async function setLoginPreference(){const remember=get('rememberDevice').checked;await A.setPersistence(auth,remember?A.browserLocalPersistence:A.browserSessionPersistence);try{sessionStorage.setItem('sipapi.sessionOnly',String(!remember));localStorage.setItem('sipapi.remember',String(remember));}catch{}}
+    get('googleLogin').onclick=async()=>{message('');setFormBusy(true);try{await setLoginPreference();const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await A.signInWithPopup(auth,provider);}catch(e){message(e.code==='auth/operation-not-allowed'?'Login Google belum diaktifkan oleh administrator Firebase.':e.code==='auth/account-exists-with-different-credential'?'Gunakan akun yang telah terdaftar, lalu hubungi administrator untuk menghubungkan Google.':'Masuk Google gagal atau dibatalkan. Coba kembali.');}finally{setFormBusy(false);}};
+    let renewing=false;async function refreshPortal(){if(renewing||document.hidden||!auth.currentUser||!profile)return;renewing=true;try{await ensureSession(auth.currentUser,true);}catch(e){if(e.status===401||e.status===403)await deny('Masa sesi habis atau akses berubah. Silakan masuk kembali.');else get('dashboardMessage').textContent='Koneksi terputus. Sesi akan diperiksa kembali.';}finally{renewing=false;}}
+    setInterval(refreshPortal,15*60*1000);document.addEventListener('visibilitychange',refreshPortal);
     notice.hidden=true;
     let users=[], aliases=new Map(), adminLoaded=false, aliasesReady=false, activeTab='apps', editId=null, adminRun=0, saveBusy=false, aliasTarget=null, aliasBusy=false;
     const adminAllowed=()=>auth.currentUser && profileValid(profile) && profile.role==='admin';
-    function closeAdmin(){adminRun++;users=[];aliases.clear();aliasesReady=false;aliasTarget=null;get('aliasDialog').close();get('aliasForm').reset();adminLoaded=false;activeTab='apps';get('sectionTabs').hidden=true;get('adminSection').hidden=true;get('appSection').hidden=false;get('tabApps').classList.add('selected');get('tabApps').setAttribute('aria-pressed','true');get('tabUsers').classList.remove('selected');get('tabUsers').setAttribute('aria-pressed','false');get('userRows').replaceChildren();get('userDialog').close();get('userForm').reset();get('addUser').disabled=true;}
+    function closeAdmin(){get('loginHistoryRows').replaceChildren();get('loginHistoryStatus').textContent='';adminRun++;users=[];aliases.clear();aliasesReady=false;aliasTarget=null;get('aliasDialog').close();get('aliasForm').reset();adminLoaded=false;activeTab='apps';get('sectionTabs').hidden=true;get('tabUsers').hidden=true;get('adminSection').hidden=true;get('appSection').hidden=false;get('tabApps').classList.add('selected');get('tabApps').setAttribute('aria-pressed','true');get('tabUsers').classList.remove('selected');get('tabUsers').setAttribute('aria-pressed','false');get('userRows').replaceChildren();get('userDialog').close();get('userForm').reset();get('addUser').disabled=true;}
     window.portalAdminReset=closeAdmin;
     window.portalAdminSync=()=>{
-      if(!adminAllowed()){closeAdmin();return;}
-      get('sectionTabs').hidden=false;
+      const admin=adminAllowed();
+      if(!admin)closeAdmin();
+      get('tabUsers').hidden=!admin;
+      get('sectionTabs').hidden=!admin&&!dashboardAllowed(profile);
     };
     function selectTab(tab){if(!adminAllowed())return;activeTab=tab;get('appSection').hidden=tab!=='apps';get('adminSection').hidden=tab!=='users';for(const [id,selected] of [['tabApps',tab==='apps'],['tabUsers',tab==='users']]){get(id).classList.toggle('selected',selected);get(id).setAttribute('aria-pressed',String(selected));}if(tab==='users')loadUsers();}
     get('tabApps').onclick=()=>selectTab('apps');get('tabUsers').onclick=()=>selectTab('users');
@@ -264,7 +294,7 @@ if(configReady){
       const filtered=users.filter(u=>[u.name,u.email,u.unit,u.id,aliases.get(u.id)?.username].some(v=>String(v??'').toLowerCase().includes(search))&&(filter==='all'||(filter==='active')===(u.active===true)));
       for(const u of filtered){
         const tr=document.createElement('tr');const c=cell(tr,'');const name=document.createElement('strong');name.textContent=u.name||'(Tanpa nama)';const detail=document.createElement('small');detail.textContent=u.email || (u.id===auth.currentUser?.uid?auth.currentUser.email:'Email tidak dicatat');const aliasLabel=document.createElement('small');aliasLabel.textContent=aliasesReady?(aliases.get(u.id)?.username?'Username: '+aliases.get(u.id).username:'Username belum diatur'):'Username belum termuat';c.append(name,aliasLabel,detail);
-        cell(tr,u.unit||'–','Unit');cell(tr,u.role==='admin'?'Administrator':'User','Role');const state=cell(tr,'','Status');pill(state,u.active===true?'Aktif':'Nonaktif',u.active===true);cell(tr,[u.accessNcp===true?'NCP Care Pro':null,u.accessApp2===true?'Status Gizi Neonatus dan Balita':null,u.accessAsuhan===true?'Asuhan Gizi Dewasa':null,u.accessSuhu===true?'Pencatatan dan Grafik Suhu':null].filter(Boolean).join(', ')||'Tidak ada','Akses');
+        cell(tr,u.unit||'–','Unit');cell(tr,u.role==='admin'?'Administrator':'User','Role');const state=cell(tr,'','Status');pill(state,u.active===true?'Aktif':'Nonaktif',u.active===true);cell(tr,[u.accessNcp===true?'NCP Care Pro':null,u.accessApp2===true?'Pemantauan Status Gizi Neonatus dan Balita'+(u.readOnlyApp2?' (baca-saja)':''):null,u.accessAsuhan===true?'Asuhan Gizi Dewasa'+(u.readOnlyAsuhan?' (baca-saja)':''):null,u.accessSuhu===true?'Pencatatan dan Grafik Suhu'+(u.readOnlySuhu?' (baca-saja)':''):null].filter(Boolean).join(', ')||'Tidak ada','Akses');
         const actions=cell(tr,'');actions.className='table-actions';const aliasBtn=document.createElement('button');aliasBtn.type='button';aliasBtn.className='table-btn';aliasBtn.textContent='Username';aliasBtn.disabled=!aliasesReady;aliasBtn.onclick=()=>openAlias(u);actions.append(aliasBtn);if(u.id===auth.currentUser?.uid){const own=document.createElement('small');own.textContent='Akun Anda';actions.append(own);}else{const edit=document.createElement('button');edit.type='button';edit.className='table-btn';edit.textContent='Edit';edit.onclick=()=>openUser(u);const toggle=document.createElement('button');toggle.type='button';toggle.className='table-btn';toggle.textContent=u.active===true?'Nonaktifkan':'Aktifkan';toggle.onclick=()=>toggleUser(u);actions.append(edit,toggle);}
         rows.append(tr);
       }
@@ -297,6 +327,7 @@ if(configReady){
       }catch(e){get('aliasMessage').textContent=e.message||'Username gagal disimpan. Muat ulang daftar.';}
       finally{aliasBusy=false;get('saveAlias').disabled=false;}
     };
+    get('loginHistoryBtn').onclick=async()=>{const run=adminRun;get('loginHistoryRows').replaceChildren();get('loginHistoryStatus').textContent='Memuat…';try{await ensureSession(auth.currentUser);const r=await backend('/api/admin/login-history','POST',{});if(!adminAllowed()||run!==adminRun)return;for(const x of r.rows){const tr=document.createElement('tr');for(const v of [x.name,new Intl.DateTimeFormat('id-ID',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Makassar'}).format(x.at),x.provider,x.status])cell(tr,v);get('loginHistoryRows').append(tr);}get('loginHistoryStatus').textContent=r.rows.length+' login berhasil, maksimum 500 dalam 30 hari.';}catch(e){if(adminAllowed()&&run===adminRun)get('loginHistoryStatus').textContent=e.message;}};
     get('userSearch').oninput=renderUsers;get('userFilter').onchange=renderUsers;get('refreshUsers').onclick=loadUsers;
     function formMsg(t,ok=false){get('userFormMessage').textContent=t;get('userFormMessage').classList.toggle('ok',ok);}
     function changeMode(){const editing=!!editId,existing=get('provisionMode').value==='existing';get('modeWrap').hidden=editing;get('uidWrap').hidden=editing||!existing;get('newPasswordWrap').hidden=editing||existing;get('newUid').required=!editing&&existing;get('userEmail').required=!editing;get('newPassword').required=!editing&&!existing;get('userEmail').readOnly=editing;}
@@ -304,7 +335,7 @@ if(configReady){
     function openUser(u=null){
       if(!adminAllowed()||!adminLoaded||saveBusy)return;
       if(u&&u.id===auth.currentUser.uid)return;
-      editId=u?.id??null;get('userForm').reset();get('dialogTitle').textContent=u?'Edit pengguna':'Tambah pengguna';get('userEmail').value=u?.email||'';get('editName').value=u?.name||'';get('editUnit').value=u?.unit||'';get('editRole').value=u?.role==='admin'?'admin':'user';get('editActive').checked=u?u.active===true:true;get('editNcp').checked=u?u.accessNcp===true:true;get('editApp2').checked=u?.accessApp2===true;get('editAsuhan').checked=u?.accessAsuhan===true;get('editSuhu').checked=u?.accessSuhu===true;formMsg('');changeMode();get('userDialog').showModal();
+      editId=u?.id??null;get('userForm').reset();get('dialogTitle').textContent=u?'Edit pengguna':'Tambah pengguna';get('userEmail').value=u?.email||'';get('editName').value=u?.name||'';get('editUnit').value=u?.unit||'';get('editRole').value=u?.role==='admin'?'admin':'user';get('editActive').checked=u?u.active===true:true;get('editNcp').checked=u?u.accessNcp===true:true;get('editApp2').checked=u?.accessApp2===true;get('editAsuhan').checked=u?.accessAsuhan===true;get('editSuhu').checked=u?.accessSuhu===true;for(const k of ['readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])get(k).checked=u?.[k]===true;formMsg('');changeMode();get('userDialog').showModal();
     }
     get('addUser').onclick=()=>openUser();
     function closeUser(){if(!saveBusy){get('userDialog').close();get('userForm').reset();editId=null;}}
@@ -321,6 +352,7 @@ if(configReady){
         const adminUid=await recheckAdmin(), name=get('editName').value.trim(),unit=get('editUnit').value.trim(),email=get('userEmail').value.trim(), role=get('editRole').value;
         if(!name||!unit)throw new Error('invalid');
         const data={name,unit,role,active:get('editActive').checked,accessNcp:get('editNcp').checked,accessApp2:get('editApp2').checked,accessAsuhan:get('editAsuhan').checked,accessSuhu:get('editSuhu').checked};
+        for(const k of ['readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])if(get(k).checked||users.find(u=>u.id===editId)?.[k]===true)data[k]=get(k).checked;
         if(editId){if(editId===adminUid)throw new Error('admin');await F.updateDoc(F.doc(db,'users',editId),data);}
         else{
           let uid;
@@ -342,7 +374,7 @@ if(configReady){
       const stamp=++generation;
       if(currentListener){currentListener();currentListener=null;}
       resetDashboard();
-      if(!user){try{await backend('/api/logout','POST');}catch{} if(stamp!==generation)return;page('loginPage');setFormBusy(false);return;}
+      if(!user){if(stamp!==generation)return;page('loginPage');setFormBusy(false);return;}
       if(pendingUsernameUid&&user.uid!==pendingUsernameUid){await deny('Username atau password tidak valid.');return;}
       message('');page('loading');
       try{
@@ -350,21 +382,20 @@ if(configReady){
         const snap=await F.getDocFromServer(reference);
         if(stamp!==generation)return;
         if(!snap.exists()||!profileValid(snap.data())){await deny('Akun belum memiliki profil aktif. Hubungi administrator.');return;}
-        showDashboard(user,snap.data());
-        try{await ensureSession(user);}catch(e){if(stamp===generation)get('dashboardMessage').textContent=e.message;}
+        await ensureSession(user,true);if(stamp!==generation)return;showDashboard(user,snap.data());
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
           if(next.metadata.fromCache){showNewApps(null,true);window.portalAdminReset?.();get('ncpBtn').disabled=true;get('app2Btn').disabled=true;get('ncpStatus').textContent='Menunggu verifikasi server…';get('app2Status').textContent='Menunggu verifikasi server…';return;}
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());
-        },()=>{if(stamp===generation)deny('Akses profil tidak dapat diverifikasi. Silakan masuk kembali.');});
-      }catch{if(stamp===generation)await deny('Database pengguna belum dapat diakses. Periksa konfigurasi atau hubungi administrator.');}
+        },e=>{if(stamp!==generation)return;if(e.code==='permission-denied')deny('Akses profil tidak lagi tersedia. Masuk kembali.');else{resetDashboard();page('loginPage');setFormBusy(false);message('Profil belum dapat diverifikasi. Muat ulang saat koneksi normal.');}});
+      }catch(e){if(stamp!==generation)return;if(e.status===401||e.status===403||e.code==='permission-denied')await deny('Sesi habis atau akses akun tidak lagi tersedia. Masuk kembali.');else{page('loginPage');setFormBusy(false);message('Verifikasi server belum tersedia. Muat ulang setelah koneksi normal.');}}
     });
     form.addEventListener('submit',async e=>{
       e.preventDefault();message('');setFormBusy(true);
       try{
-        const identifier=get('email').value.trim(),password=get('password').value;
+        await setLoginPreference();const identifier=get('email').value.trim(),password=get('password').value;
         let email=identifier;
         if(!identifier.includes('@')){
           const resolved=await usernameApi('/api/login/username',{username:identifier,password});
@@ -385,16 +416,16 @@ if(configReady){
       finally{get('sendReset').disabled=false;}
     };
     get('logout').onclick=async()=>{if(logoutInProgress)return;logoutInProgress=true;get('logout').disabled=true;try{await backend('/api/logout','POST');await A.signOut(auth);message('Anda telah keluar.',true);}catch{get('dashboardMessage').textContent='Gagal keluar. Coba lagi.';}finally{logoutInProgress=false;get('logout').disabled=false;}};
-    for(const [id,permission,path] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu'],...ANTHRO_LINKS]){
+    for(const [id,permission,path] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu'],['tabDashboard','dashboard','/apps/instalasi?page=home'],...ANTHRO_LINKS]){
       get(id).onclick=async()=>{
-        const user=auth.currentUser;if(!user||profile?.[permission]!==true)return;get(id).disabled=true;
+        const user=auth.currentUser;if(!user||!appAllowed(profile,permission))return;get(id).disabled=true;
         get('dashboardMessage').textContent='';
         try{
           const s=await F.getDocFromServer(F.doc(db,'users',user.uid));
-          if(auth.currentUser?.uid!==user.uid||!s.exists()||!profileValid(s.data())||s.data()[permission]!==true)throw new Error('Akses tidak lagi tersedia.');
+          if(auth.currentUser?.uid!==user.uid||!s.exists()||!profileValid(s.data())||!appAllowed(s.data(),permission))throw new Error('Akses tidak lagi tersedia.');
           await ensureSession(user);
           location.assign(path||APP_PATHS[permission]);
-        }catch(e){get('dashboardMessage').textContent=e.message||'Verifikasi server gagal.';get(id).disabled=profile?.[permission]!==true;}
+        }catch(e){get('dashboardMessage').textContent=e.message||'Verifikasi server gagal.';get(id).disabled=!appAllowed(profile,permission);}
       };
     }
 

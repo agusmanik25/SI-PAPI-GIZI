@@ -1,6 +1,6 @@
-import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,deactivateVersion,catalog,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
+import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,previewPublication,publishBatch,deactivateVersion,catalog,formulaCatalog,formulaDetail,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
 import {AppError} from './errors.js';
-import {activeMaster,masterInfo,updateMaster,previewRename,renameMaster,updateLimit,readLimits,readAudit,evaluateTemperature,summarizeTemperature} from './management.js';
+import {activeMaster,masterInfo,updateMaster,previewRename,renameMaster,updateLimit,readLimits,readAudit,evaluateTemperature,summarizeTemperature,schedulesFor,updateSchedule,scheduleStatus} from './management.js';
 // Port of the v2.0.0 business rules. Clinical formulas and column mapping retained.
 // Runs with a request-local snapshot and typed Google Sheets API writes, not Apps Script.
 export function createCore(runtime) {
@@ -284,14 +284,14 @@ function tempMode_() {
   if(!['PER_ROOM','CENTRAL'].includes(mode)) throw new Error('Mode penyimpanan suhu tidak valid.');
   return mode;
 }
-function tempMaster_(ss) {
+function tempMaster_(ss,includeLegacyStaff=false) {
   const skip=prop_('TEMP_MASTER_HAS_HEADER','false').toLowerCase()==='true';
   const rooms=listValues_(ss,'List_Ruangan',skip);
-  const staff=listValues_(ss,'Pencatat_Suhu',skip);
+  const staff=includeLegacyStaff&&ss.getSheetByName('Pencatat_Suhu')?listValues_(ss,'Pencatat_Suhu',skip):[];
   const keys=rooms.map(normRoom_);
   if(new Set(keys).size!==keys.length) throw new Error('Ruangan memiliki nama yang bertabrakan.');
   if(rooms.some(x=>(['list_ruangan','pencatat_suhu','pencatatan_suhu'].includes(normRoom_(x))||/^si_papi_/.test(normRoom_(x))))) throw new Error('Ruangan tidak boleh menggunakan nama sheet konfigurasi.');
-  return {rooms,staff,activeRooms:activeMaster(ss,'suhu','room',skip),activeStaff:activeMaster(ss,'suhu','staff',skip),limits:readLimits(ss)};
+  return {rooms,staff,activeRooms:activeMaster(ss,'suhu','room',skip),limits:readLimits(ss)};
 }
 function normRoom_(s){return String(s).trim().replace(/\s+/g,' ').toLowerCase();}
 function roomSheet_(ss,room) {
@@ -329,13 +329,14 @@ function readTemps_(ss, master, query) {
   const from=query.from?isoDate_(query.from,'Tanggal awal'):'';
   const to=query.to?isoDate_(query.to,'Tanggal akhir'):'';
   if(from&&to&&from>to) throw new Error('Rentang tanggal tidak valid.');
-  const rows=[], warnings=[];
+  const rows=[], warnings=[],staffNames=new Set();
   let total=0,invalid=0;
   function accept(r) {
     if(!r){invalid++;return;}
     if(selected&&r.ruangan!==selected) return;
-    if(selectedStaff&&r.petugas!==selectedStaff)return;
     if(from&&r.tanggal<from || to&&r.tanggal>to) return;
+    if(r.petugas)staffNames.add(r.petugas);
+    if(selectedStaff&&r.petugas!==selectedStaff)return;
     rows.push({...r,statusSuhu:evaluateTemperature(r.suhu,r.ruangan,master.limits)});
   }
   if(tempMode_()==='PER_ROOM') {
@@ -362,32 +363,36 @@ function readTemps_(ss, master, query) {
     });
   }
   rows.sort((a,b)=>b.timestamp.localeCompare(a.timestamp));
-  return {rows:rows,total:total,invalid:invalid,warnings:warnings};
+  return {rows:rows,total:total,invalid:invalid,warnings:warnings,staffNames:[...staffNames]};
 }
 function getAppData() {
-  authorize_('suhu');
+  const actor=authorize_('suhu');
   try{
     const ss=spreadsheet_('suhu'), m=tempMaster_(ss), res=readTemps_(ss,m,{}), dashboard=Object.create(null);
     m.rooms.forEach(room=>dashboard[room]=res.rows.filter(r=>r.ruangan===room).slice(0,15).reverse());
-    return {success:true,ruangan:m.activeRooms,petugas:m.activeStaff,limits:m.limits,dashboard:dashboard,warnings:res.warnings,invalid:res.invalid,mode:tempMode_(),timezone:tz_()};
+    return {success:true,ruangan:m.activeRooms,pencatat:recorderName_(actor),petugas:[recorderName_(actor)],limits:m.limits,dashboard:dashboard,warnings:res.warnings,invalid:res.invalid,mode:tempMode_(),timezone:tz_()};
   }catch(e){return fail_(e);}
 }
 function getSuhuData(query) {
   authorize_('suhu');
   try{
-    const ss=spreadsheet_('suhu'),m=tempMaster_(ss),r=readTemps_(ss,m,query);
-    return {success:true,data:r.rows.slice(0,3000),ruangan:[...new Set(m.rooms.concat(r.rows.map(v=>v.ruangan), query&&query.ruangan?[String(query.ruangan)]:[]))],petugas:[...new Set(m.staff.concat(r.rows.map(v=>v.petugas).filter(Boolean),query?.petugas?[String(query.petugas)]:[]))],limits:m.limits,rekapHarian:summarizeTemperature(r.rows,'day',m.limits),rekapBulanan:summarizeTemperature(r.rows,'month',m.limits),total:r.rows.length,truncated:r.rows.length>3000,warnings:r.warnings,invalid:r.invalid,timezone:tz_()};
+    const ss=spreadsheet_('suhu'),m=tempMaster_(ss,true),r=readTemps_(ss,m,query);
+    return {success:true,data:r.rows.slice(0,3000),ruangan:[...new Set(m.rooms.concat(r.rows.map(v=>v.ruangan), query&&query.ruangan?[String(query.ruangan)]:[]))],petugas:[...new Set(m.staff.concat(r.staffNames,query?.petugas?[String(query.petugas)]:[]))],limits:m.limits,rekapHarian:summarizeTemperature(r.rows,'day',m.limits),rekapBulanan:summarizeTemperature(r.rows,'month',m.limits),total:r.rows.length,truncated:r.rows.length>3000,warnings:r.warnings,invalid:r.invalid,timezone:tz_()};
   }catch(e){return fail_(e);}
+}
+// Identity comes only from the verified profile forwarded by the private write lock.
+function recorderName_(actor) {
+  if(typeof actor.name!=='string')throw new Error('Petugas pencatat tidak valid. Periksa nama akun.');
+  return text_(actor.name,'Petugas pencatat',true,150);
 }
 function saveTemperatureRecord(data) {
   const actor=authorize_('suhu');
   try{
     if(!data||typeof data!=='object'||Array.isArray(data)) throw new Error('Data tidak valid.');
     const ss=spreadsheet_('suhu'),m=tempMaster_(ss);
-    const room=text_(data.ruangan,'Ruangan',true,150),staff=text_(data.petugas,'Petugas',true,150),date=isoDate_(data.tanggal,'Tanggal pencatatan'),clock=timeString_(text_(data.jam,'Jam',true,8)),temp=num_(data.suhu,'Suhu',false),note=text_(data.keterangan,'Keterangan',false,1000);
+    const room=text_(data.ruangan,'Ruangan',true,150),staff=recorderName_(actor),date=isoDate_(data.tanggal,'Tanggal pencatatan'),clock=timeString_(text_(data.jam,'Jam',true,8)),temp=num_(data.suhu,'Suhu',false),note=text_(data.keterangan,'Keterangan',false,1000);
     if(!clock) throw new Error('Jam tidak valid.');
     if(!m.activeRooms.includes(room)) throw new Error('Ruangan tidak terdaftar.');
-    if(!m.activeStaff.includes(staff)) throw new Error('Petugas tidak terdaftar.');
     if(tempMode_()==='PER_ROOM') {
       const sh=roomSheet_(ss,room);
       const hasNote=sh.getLastColumn()>=6 && /keterangan|catatan|tindak\s*lanjut/i.test(sh.getRange(1,6).getDisplayValue());
@@ -416,17 +421,24 @@ function saveTemperatureRecord(data) {
 }
 
 
-function getDashboardData() {
+function getDashboardData(arg={}) {
   const a=authorize_();
-  const result={success:true,totalDewasa:null,totalAsuhanGizi:null,totalSuhu:null,suhuRecords:[],warnings:[]};
+  const period=arg?.period??'all';if(!['all','day','month','year'].includes(period))throw new AppError('Periode tidak valid.');
+  const today=runtime.formatDate(new Date(),'yyyy-MM-dd'),now=runtime.formatDate(new Date(),'HH:mm');
+  const prefix=today.slice(0,period==='day'?10:period==='month'?7:period==='year'?4:0);
+  const inPeriod=d=>d&&d<=today&&d.startsWith(prefix);
+  const result={success:true,period,today,totalDewasa:null,totalAsuhanGizi:null,totalSuhu:null,suhuRecords:[],warnings:[]};
   if(a.asuhan) try {
     const ss=spreadsheet_('asuhan');
     const count=name=>{const sh=ss.getSheetByName(name);return sh?Math.max(0,sh.getLastRow()-1):0;};
     result.totalDewasa=count('Input_Dewasa');result.totalAsuhanGizi=result.totalDewasa;
+    if(period!=='all'){result.totalDewasa=getRiwayatDewasa().data.filter(x=>inPeriod(x.tglAssesment)).length;result.totalAsuhanGizi=result.totalDewasa;}
   }catch(e){result.warnings.push('Ringkasan asuhan: '+err_(e));}
   if(a.suhu) try {
     const ss=spreadsheet_('suhu'), m=tempMaster_(ss),r=readTemps_(ss,m,{});
-    result.totalSuhu=r.total;result.suhuRecords=r.rows.slice(0,10);
+    result.totalSuhu=period==='all'?r.total:r.rows.filter(x=>inPeriod(x.tanggal)).length;result.suhuRecords=r.rows.slice(0,10);
+    result.outside=r.rows.filter(x=>inPeriod(x.tanggal)&&['Di bawah batas','Di atas batas'].includes(x.statusSuhu)).length;
+    result.schedule=scheduleStatus(schedulesFor(ss,m.activeRooms),r.rows,today,now);
     result.warnings=result.warnings.concat(r.warnings);
     if(r.invalid)result.warnings.push(r.invalid+' baris suhu memiliki tanggal/ruangan yang tidak dapat dibaca.');
   }catch(e){result.warnings.push('Ringkasan suhu: '+err_(e));}
@@ -448,7 +460,7 @@ function getConfigurationStatus() {
   }
   if(a.suhu){
   check('Database suhu',()=>{spreadsheet_('suhu');return 'Dapat diakses';});
-  check('Daftar master suhu',()=>{const m=tempMaster_(spreadsheet_('suhu'));if(!m.rooms.length||!m.staff.length)throw new Error('Data ruangan atau petugas kosong.');return m.rooms.length+' ruangan / alat; '+m.staff.length+' petugas';});
+  check('Daftar master suhu',()=>{const m=tempMaster_(spreadsheet_('suhu'));if(!m.rooms.length)throw new Error('Data ruangan kosong.');return m.rooms.length+' ruangan / alat; pencatat mengikuti akun login';});
   check('Format penyimpanan suhu',()=>{const ss=spreadsheet_('suhu'),m=tempMaster_(ss),mode=tempMode_();if(mode==='CENTRAL'){centralSchema_(ss,true);}else m.rooms.forEach(r=>roomSheet_(ss,r));return mode+' – struktur minimum tersedia';});
   }
   return {success:true,checks:checks,timezone:tz_(),checkedAt:new Date().toISOString()};
@@ -483,9 +495,12 @@ function renameReferenceCount_(book,module,type,name){
 function previewMasterRename(arg){try{const {a,module,book,skip}=adminModule_(arg),mode=module==='suhu'?tempMode_():'';const names=previewRename(book,a,arg,skip,mode);return {success:true,references:renameReferenceCount_(book,module,arg.type,names.old),...names};}catch(e){return fail_(e);}}
 function renameMasterAdmin(arg){try{const {a,module,book,skip}=adminModule_(arg),mode=module==='suhu'?tempMode_():'';const names=previewRename(book,a,arg,skip,mode);if(arg.backupConfirmed!==true||!Number.isSafeInteger(arg.expectedReferences)||arg.expectedReferences!==renameReferenceCount_(book,module,arg.type,names.old))throw new Error('Data referensi berubah atau backup belum dikonfirmasi. Periksa ulang sebelum mengganti nama.');const r=renameMaster(book,a,arg,skip,mode);recordEvent_('master_'+arg.type+'_rename',a);return r;}catch(e){return fail_(e);}}
 function setMasterAdmin(arg){try{const {a,module,book,skip}=adminModule_(arg);const r=updateMaster(book,a,arg,skip,module==='suhu'?tempMode_():'');recordEvent_('master_'+arg.type+'_'+arg.action,a);return r;}catch(e){return fail_(e);}}
+function setTemperatureSchedule(arg){try{const {a,book,skip}=adminModule_({...arg,module:'suhu'});const r=updateSchedule(book,a,arg,skip);recordEvent_('jadwal_suhu_update',a);return r;}catch(e){return fail_(e);}}
 function setTemperatureLimit(arg){try{const {a,book,skip}=adminModule_({...arg,module:'suhu'});const r=updateLimit(book,a,arg,skip);recordEvent_('batas_suhu_update',a);return r;}catch(e){return fail_(e);}}
 // Anthro validation errors are AppError messages composed from bounded, validated identifiers.
 function anthroSafe_(fn){try{return fn();}catch(e){if(e instanceof AppError)return {success:false,error:e.message,message:e.message};return fail_(e);}}
+function getAnthroFormulaCatalog(){return anthroSafe_(()=>formulaCatalog(spreadsheet_('asuhan'),authorize_('asuhan')));}
+function getAnthroFormulaDetail(arg){return anthroSafe_(()=>formulaDetail(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
 function getAnthroCatalog(){return anthroSafe_(()=>catalog(spreadsheet_('asuhan'),authorize_('asuhan')));}
 function getAnthroSimulationCatalog(){return anthroSafe_(()=>simulationCatalog(spreadsheet_('asuhan'),authorize_('asuhan')));}
 function runAnthroSimulationCase(arg){return anthroSafe_(()=>runSimulationCase(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
@@ -497,6 +512,8 @@ function previewAnthroImport(arg){return anthroSafe_(()=>previewImport(spreadshe
 function importAnthroDrafts(arg){return anthroSafe_(()=>{const a=authorize_('asuhan'),r=importDrafts(spreadsheet_('asuhan'),a,arg);recordEvent_('antropometri_impor_draf',a);return r;});}
 function simulateAnthro(arg){return anthroSafe_(()=>simulateDraft(authorize_('asuhan'),arg));}
 function saveAnthroDraft(arg){return anthroSafe_(()=>{const a=authorize_('asuhan'),r=saveDraft(spreadsheet_('asuhan'),a,arg);recordEvent_('antropometri_draf',a);return r;});}
+function previewAnthroPublication(){return anthroSafe_(()=>previewPublication(spreadsheet_('asuhan'),authorize_('asuhan')));}
+function publishAnthroBatch(arg){return anthroSafe_(()=>{const a=authorize_('asuhan'),r=publishBatch(spreadsheet_('asuhan'),a,arg);recordEvent_('antropometri_publikasi_massal',a);return r;});}
 function publishAnthro(arg){return anthroSafe_(()=>{const a=authorize_('asuhan'),r=publishVersion(spreadsheet_('asuhan'),a,arg);recordEvent_('antropometri_publikasi',a);return r;});}
 function deactivateAnthro(arg){return anthroSafe_(()=>{const a=authorize_('asuhan'),r=deactivateVersion(spreadsheet_('asuhan'),a,arg);recordEvent_('antropometri_nonaktif',a);return r;});}
 function getAuditHistory(arg){try{const {a,module,book}=adminModule_(arg);return readAudit(book,a,module);}catch(e){return fail_(e);}}
@@ -709,8 +726,8 @@ function getDaftarNCPT() {
 
 function getSessionInfo() {
   const a = authorize_();
-  return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin, today:runtime.formatDate(new Date(),'yyyy-MM-dd'), now:runtime.formatDate(new Date(),'HH:mm'), timezone:tz_()};
+  return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin,...(a.readOnlyAsuhan?{readOnlyAsuhan:true}:{}),...(a.readOnlySuhu?{readOnlySuhu:true}:{}), today:runtime.formatDate(new Date(),'yyyy-MM-dd'), now:runtime.formatDate(new Date(),'HH:mm'), timezone:tz_()};
 }
 
-return Object.freeze({getSessionInfo,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,getAuditHistory,getAnthroCatalog,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,publishAnthro,deactivateAnthro});
+return Object.freeze({getSessionInfo,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,setTemperatureSchedule,getAuditHistory,getAnthroCatalog,getAnthroFormulaCatalog,getAnthroFormulaDetail,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,previewAnthroPublication,publishAnthroBatch,publishAnthro,deactivateAnthro});
 }

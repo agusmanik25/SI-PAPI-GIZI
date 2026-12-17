@@ -4,11 +4,12 @@ import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
 import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
 import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock} from './instalasi/routes.js';
+import {privateExtended} from './instalasi/extended.js';
 import {AppError as InstalasiError} from './instalasi/errors.js';
 export {InstalasiWriteLock};
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
-const API_ACTIONS=['ping','listPatients','searchPatients','getPatient','savePatient'];
-const CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const API_ACTIONS=['ping','listPatients','searchPatients','getPatient','savePatient','summaryMonitoring'];
+const CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const PORTAL_CSP="default-src 'none'; script-src 'unsafe-inline' https://www.gstatic.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com; frame-src https://*.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const common={'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 function secure(res,csp=CSP){
@@ -41,6 +42,11 @@ async function asset(env,origin,path,method){
  if(r.status!==200)throw new Problem(503,'Berkas aplikasi tidak tersedia.');
  return r;
 }
+async function sessionActivity(env,body){
+ if(!env.SHEETS_DB)throw new Problem(503,'Riwayat login belum tersedia.');
+ const o=env.SHEETS_DB.get(env.SHEETS_DB.idFromName('sipapi-login-audit-v1'));
+ return o.fetch('https://internal.invalid/session-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+}
 async function internal(env,body){
  if(!env.SHEETS_DB)throw new Problem(503,'Backend Sheets belum dikonfigurasi.');
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
@@ -53,8 +59,12 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
   const instalasi=/^\/apps\/instalasi\/?$/.test(path);
   try{
    const origin=checkOrigin(req,env);
-   const session=async()=>verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);
+   const session=async()=>{const who=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);const expected=req.headers.get('X-SIPAPI-User');if(expected&&expected!==who.uid)throw new Problem(401,'Akun sesi berubah. Kembali ke portal.');return who;};
    if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return secure(await asset(env,origin,'/index.html',req.method),PORTAL_CSP);
+   if(path==='/session-renew'&&req.method==='GET'){
+    const response=secure(await asset(env,origin,'/session-renew.html','GET'),PORTAL_CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));
+    response.headers.set('X-Frame-Options','SAMEORIGIN');return response;
+   }
    if(path==='/api/login/username'){
     const b=await bodyJson(req,origin);return secure(json(await login(req,b,env)));
    }
@@ -66,8 +76,22 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    if(path==='/api/session'&&req.method==='POST'){
     const b=await bodyJson(req,origin);
     const who=await verify(b.idToken,env);
-    const cookie=await issue(who,env.SESSION_SECRET_V2);
+    if(b.expectedUid!==undefined&&b.expectedUid!==who.uid)throw new Problem(403,'Akun berubah.');
+    if(b.remember!==undefined&&typeof b.remember!=='boolean')throw new Problem(400,'Pilihan sesi tidak valid.');
+    const cookie=await issue(who,env.SESSION_SECRET_V2,undefined,b.remember===undefined?undefined:{remember:b.remember});
+    if(who.claims&&Number.isInteger(who.claims.auth_time))try{await sessionActivity(env,{action:'record',uid:who.uid,name:who.p.name,authTime:who.claims.auth_time,provider:who.claims.firebase?.sign_in_provider});}catch{/* login is not blocked by unavailable audit storage */}
     return secure(json({ok:true,uid:who.uid},200,{'Set-Cookie':cookie}));
+   }
+   if(path==='/api/admin/login-history'){
+    await bodyJson(req,origin);const who=await session();if(who.p.role!=='admin')throw new Problem(403,'Hanya administrator.');
+    return secure(await sessionActivity(env,{action:'list'}));
+   }
+   if(path==='/api/instalasi/draft'){
+    const b=await bodyJson(req,origin,32768),who=await session();
+    if(who.p.accessAsuhan!==true||who.p.readOnlyAsuhan===true)throw new Problem(403,'Akses penyimpanan draf tidak diberikan.');
+    if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Layanan draf tidak tersedia.');
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('adult-draft-v1:'+who.uid));
+    return secure(await obj.fetch('https://internal.invalid/instalasi-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,uid:who.uid})}));
    }
    if(path==='/api/logout'){
     await bodyJson(req,origin);return secure(json({ok:true},200,{'Set-Cookie':clearCookie()}));
@@ -76,13 +100,17 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const {uid}=await session();return secure(json({ok:true,uid}));
    }
    if(app&&['GET','HEAD'].includes(req.method)){
-    const {p}=await session();requireApp(p,app[1]);
-    return secure(await asset(env,origin,'/private/'+app[1]+'.html',req.method));
+    const {p,uid}=await session();requireApp(p,app[1]);
+    const response=await asset(env,origin,'/private/'+app[1]+'.html',req.method);
+    if(req.method==='HEAD')return secure(response);
+    const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    return secure(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
    if(instalasi&&['GET','HEAD'].includes(req.method)){
-    const actor=instalasiActor(await session());
+    const actor=instalasiActor(await session(),{includeMonitoring:true});
     const {response,csp}=instalasiPage(req,actor);
     return secure(response,csp);
    }
@@ -97,12 +125,13 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    if(path==='/api/pasien'){
     const b=await bodyJson(req,origin);const who=await session();requireApp(who.p,'status-gizi');
     if(!API_ACTIONS.includes(b.action)||!Array.isArray(b.args))throw new Problem(400,'Operasi tidak dikenal.');
+    if(b.action==='savePatient'&&who.p.readOnlyApp2===true)throw new Problem(403,'Akun hanya dapat melihat data pemantauan.');
     const actor=b.action==='savePatient'?await resolveActor(who.uid,env):undefined;
     return secure(await internal(env,{action:b.action,args:b.args,actor}));
    }
    if(path==='/api/admin/lock'){
     const b=await bodyJson(req,origin);const {p}=await session();requireApp(p,'status-gizi');
-    if(p.role!=='admin')throw new Problem(403,'Hanya administrator.');
+    if(p.role!=='admin'||(b.action==='clear'&&p.readOnlyApp2===true))throw new Problem(403,'Hanya administrator dengan akses tulis.');
     if(!['status','clear'].includes(b.action))throw new Problem(400,'Operasi tidak dikenal.');
     return secure(await internal(env,{action:b.action==='status'?'lockStatus':'lockClear',id:b.id,confirmation:b.confirmation}));
    }
@@ -135,6 +164,7 @@ export class SheetsDatabase {
  }
  async alarm(){await usernameAlarm(this.ctx.storage);}
  async fetch(req){
+  if(new URL(req.url).pathname==='/session-audit')return privateExtended(this.ctx.storage,req,'login');
   if(['/username-registry','/username-rate'].includes(new URL(req.url).pathname))return usernameInternal(this.ctx.storage,req);
   try{
    if(req.method!=='POST'||new URL(req.url).pathname!=='/rpc')throw new Problem(404,'Operasi tidak tersedia.');

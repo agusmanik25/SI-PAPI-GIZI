@@ -170,7 +170,7 @@
                 <div class="d-flex gap-2">
                   <button type="submit" class="btn btn-dark w-75 fw-bold py-2" id="btnDewasa" disabled>Hitung & Simpan</button>
                   <button type="button" class="btn btn-outline-secondary w-25 fw-bold py-2" data-ui-click="clear-adult">Bersihkan</button>
-                </div>
+                </div><div class="d-flex gap-2 mt-2" style="flex-wrap:wrap"><button type="button" class="btn btn-outline-secondary" id="draftSave">Simpan draf</button><button type="button" class="btn btn-outline-secondary" id="draftLoad">Muat draf</button><button type="button" class="btn btn-outline-secondary" id="draftDelete">Hapus draf</button></div><small>Draf pribadi sementara, bukan asesmen final; kedaluwarsa setelah 24 jam.</small>
               </form>
             </div>
           </div>
@@ -259,18 +259,18 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
   let masterNCPT = [];
   const namaBulanIndo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
-  let serverToday='', refsReady=false, pendingDewasa=false, savingDewasa=false;
+  let readOnlyAdult=false;let serverToday='', refsReady=false, pendingDewasa=false, savingDewasa=false;
   let roomLoaded=false, staffLoaded=false;
   function globalStatus(msg,error=true){const n=document.getElementById('globalStatus');n.textContent=msg||'';n.className='status-area'+(error?' error':'');}
   function formStatus(type,msg,error=false){const n=document.getElementById('status'+type);n.textContent=msg||'';n.className='status-area mb-2'+(error?' error':'');}
   function updateButtons(){
-    document.getElementById('btnDewasa').disabled=!refsReady||pendingDewasa||savingDewasa;
-    document.getElementById('formDewasa').querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(b=>b.disabled=savingDewasa);
+    document.getElementById('btnDewasa').disabled=readOnlyAdult||!refsReady||pendingDewasa||savingDewasa||draftBusy;
+    document.getElementById('formDewasa').querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(b=>b.disabled=savingDewasa||draftBusy);for(const id of ['draftSave','draftLoad','draftDelete'])document.getElementById(id).disabled=readOnlyAdult||!refsReady||savingDewasa||pendingDewasa||draftBusy;
   }
   function refReady(){refsReady=roomLoaded&&staffLoaded&&!!serverToday;updateButtons();}
   function reportFailure(e){globalStatus(e&&e.message||'Gagal menghubungi server.');}
   function rowCells(tb,vals){const tr=tb.insertRow();vals.forEach(v=>{const td=tr.insertCell();td.textContent=v==null||v===''?'—':String(v);});}
-  api.run.withSuccessHandler(info=>{serverToday=info.today;document.getElementById('tglAssesment').value=serverToday;refReady();}).withFailureHandler(reportFailure).getSessionInfo();
+  api.run.withSuccessHandler(info=>{readOnlyAdult=info.readOnlyAsuhan===true;serverToday=info.today;document.getElementById('tglAssesment').value=serverToday;refReady();}).withFailureHandler(reportFailure).getSessionInfo();
 
   window.addEventListener('load', function() {
     loadRiwayatDewasa();
@@ -332,6 +332,35 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
   }
 
   let lookupDewasa=0, lastRMDewasa='';
+  var draftBusy=false,draftVersion='';
+  const draftFields=['ruanganDewasa','noRMDewasa','namaDewasa','tglLahirDewasa','jkDewasa','tglMasukRS','tglAssesment','bbDewasa','tbDewasa','metodeBMR','aktivitasDewasa','faktorStres','biokimiaDewasa','fisikKlinisDewasa','dietDewasa','nutrisionisDewasa'];
+  const draftDiagnosis=['.diagnosis-problem','.diagnosis-connector','.diagnosis-etiology','.diagnosis-sign-connector','.diagnosis-sign'];
+  async function draftApi(action,body={}){const res=await fetch('/api/instalasi/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({action,...body})});const data=await res.json();if(!res.ok)throw Error(data.error||'Draf tidak tersedia.');return data;}
+  async function manageDraft(action){
+   if(draftBusy||readOnlyAdult||savingDewasa||pendingDewasa||!refsReady)return;
+   draftBusy=true;updateButtons();
+   try{
+    const existing=await draftApi('get');
+    if(action==='load'){
+     if(!existing.draft){formStatus('Dewasa','Belum ada draf aktif.');draftVersion='';return;}
+     if(!confirm('Muat draf pribadi dan ganti isian saat ini?'))return;
+     clearFormDewasa();for(const id of draftFields)document.getElementById(id).value=existing.draft.fields[id]??'';
+     for(let i=1;i<existing.draft.diagnoses.length;i++)tambahBarisDiagnosis();
+     const rows=document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');existing.draft.diagnoses.forEach((row,i)=>row.forEach((v,j)=>rows[i].querySelector(draftDiagnosis[j]).value=v));
+     lastRMDewasa=document.getElementById('noRMDewasa').value.trim();draftVersion=existing.version;formStatus('Dewasa','Draf dimuat. Periksa ulang semua isian sebelum menyimpan asesmen.');
+    }else if(action==='delete'){
+     if(!existing.draft){formStatus('Dewasa','Tidak ada draf aktif.');return;}
+     if(!confirm('Hapus draf pribadi? Asesmen final tidak terpengaruh.'))return;
+     await draftApi('delete',{expectedVersion:existing.version});draftVersion='';formStatus('Dewasa','Draf dihapus.');
+    }else{
+     if(existing.draft&&existing.version!==draftVersion&&!confirm('Draf lain tersimpan. Ganti dengan isian saat ini?'))return;
+     const draft={fields:Object.fromEntries(draftFields.map(id=>[id,document.getElementById(id).value])),diagnoses:[...document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row')].map(row=>draftDiagnosis.map(sel=>row.querySelector(sel).value))};
+     const result=await draftApi('save',{draft,expectedVersion:existing.version||''});draftVersion=result.version;formStatus('Dewasa','Draf tersimpan selama 24 jam. Belum menjadi asesmen final.');
+    }
+   }catch(e){formStatus('Dewasa',e.message,true);}finally{draftBusy=false;updateButtons();}
+  }
+  for(const [id,action] of [['draftSave','save'],['draftLoad','load'],['draftDelete','delete']])document.getElementById(id).addEventListener('click',()=>manageDraft(action));
+
   document.getElementById('noRMDewasa').addEventListener('input',function(){
     ++lookupDewasa;pendingDewasa=false;updateButtons();
     if(lastRMDewasa&&lastRMDewasa!==this.value.trim()){const value=this.value;clearFormDewasa();this.value=value;lastRMDewasa='';}
@@ -412,7 +441,7 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
 
   document.getElementById('formDewasa').addEventListener('submit', function(e) {
     e.preventDefault();
-    if(savingDewasa||pendingDewasa||!refsReady)return;
+    if(readOnlyAdult||savingDewasa||pendingDewasa||!refsReady||draftBusy)return;
     const diagnosisRows = document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');
     let listDiagnosis = [];
     diagnosisRows.forEach(row => {
@@ -491,7 +520,7 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
     const invalid=from&&to&&from>to;const tb=E('tbodyRiwayatDewasa');tb.replaceChildren();
     filteredAdult=historyReady&&!invalid?rawRiwayatDewasa.filter(i=>(sel==='ALL'||getYearMonthKey(i.tglAssesment)===sel)&&(!qRM||String(i.noRM).toLowerCase().includes(qRM))&&(!qName||String(i.nama).toLowerCase().includes(qName))&&(!room||i.ruangan===room)&&(!staff||i.nutrisionis===staff)&&(!(from||to)||(/^\d{4}-\d{2}-\d{2}$/.test(i.tglAssesment)&&(!from||i.tglAssesment>=from)&&(!to||i.tglAssesment<=to)))):[];
     E('adultExcel').disabled=!historyReady||!filteredAdult.length||!!invalid;
-    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Cetak';b.addEventListener('click',()=>printReport('adultPrint','SI-PAPI GIZI — Riwayat asesmen dewasa','Rahasia pasien • Ringkasan berdasarkan data tersimpan; hasil perhitungan yang tidak tersimpan tidak ditampilkan',['Komponen','Hasil'],historyHeaders.map((h,j)=>[h,historyRow(i)[j]])));tb.rows[tb.rows.length-1].insertCell().append(b);}
+    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Cetak';b.addEventListener('click',()=>printReport('adultPrint','SI-PAPI GIZI — Riwayat asesmen dewasa','Rahasia pasien • Ringkasan berdasarkan data tersimpan; hasil perhitungan yang tidak tersimpan tidak ditampilkan',['Komponen','Hasil'],historyHeaders.map((h,j)=>[h,historyRow(i)[j]])));const act=tb.rows[tb.rows.length-1].insertCell();act.append(b);if(!readOnlyAdult&&i.noRM&&i.noRM!=='-'){const follow=document.createElement('button');follow.type='button';follow.className='btn btn-outline-secondary btn-sm';follow.textContent='Asesmen lanjutan';follow.onclick=()=>{if(!refsReady||savingDewasa||draftBusy||!confirm('Mulai asesmen baru untuk No. RM ini? Isian yang belum disimpan akan diganti.'))return;clearFormDewasa();E('noRMDewasa').value=String(i.noRM);E('noRMDewasa').dispatchEvent(new Event('blur'));E('formDewasa').scrollIntoView({block:'start'});};act.append(follow);}}
     if(!filteredAdult.length){const td=tb.insertRow().insertCell();td.colSpan=14;td.textContent=historyLoading?'Memuat…':invalid?'Tanggal awal melebihi tanggal akhir.':historyReady?'Tidak ada data sesuai filter.':'Riwayat belum tersedia.';}
     E('adultSummary').textContent=invalid?'Rentang tanggal tidak valid.':historyReady?filteredAdult.length+' dari '+rawRiwayatDewasa.length+' asesmen • '+[...counts].map(([k,v])=>k+': '+v).join(' | '):historyLoading?'Memuat riwayat…':'Riwayat belum tersedia.';
   }

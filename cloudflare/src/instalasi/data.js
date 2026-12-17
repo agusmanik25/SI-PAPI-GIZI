@@ -3,16 +3,16 @@ import {SnapshotBook} from './sheets.js';
 import {GoogleSheetsClient} from './google.js';
 import {createCore} from './core.js';
 import {ANTHRO_SHEET} from './anthropometry.js';
-import {MASTER_CONFIG,TEMP_CONFIG,AUDIT_SHEET,appendAudit} from './management.js';
+import {MASTER_CONFIG,TEMP_CONFIG,SCHEDULE_CONFIG,AUDIT_SHEET,appendAudit} from './management.js';
 
 export const API=Object.freeze({
- getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:0},getConfigurationStatus:{role:'admin',args:0},
+ getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:1,optional:true},getConfigurationStatus:{role:'admin',args:0},
  getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
  cariPasienDewasaByRM:{role:'asuhan',args:1},
  hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
  getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
- getMasterAdmin:{role:'admin',args:1,moduleArg:true},previewMasterRename:{role:'admin',args:1,moduleArg:true},renameMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setTemperatureLimit:{role:'admin',args:1,module:'suhu',write:true},getAuditHistory:{role:'admin',args:1,moduleArg:true},
- getAnthroCatalog:{role:'asuhan',args:0},getAnthroSimulationCatalog:{role:'asuhan',args:0},runAnthroSimulationCase:{role:'asuhan',args:1},runAnthroSimulationInput:{role:'asuhan',module:'asuhan',args:1},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
+ getMasterAdmin:{role:'admin',args:1,moduleArg:true},previewMasterRename:{role:'admin',args:1,moduleArg:true},renameMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setTemperatureSchedule:{role:'admin',args:1,module:'suhu',write:true},setTemperatureLimit:{role:'admin',args:1,module:'suhu',write:true},getAuditHistory:{role:'admin',args:1,moduleArg:true},
+ getAnthroCatalog:{role:'asuhan',args:0},getAnthroFormulaCatalog:{role:'asuhan',module:'asuhan',args:0},getAnthroFormulaDetail:{role:'asuhan',module:'asuhan',args:1},getAnthroSimulationCatalog:{role:'asuhan',args:0},runAnthroSimulationCase:{role:'asuhan',args:1},runAnthroSimulationInput:{role:'asuhan',module:'asuhan',args:1},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},previewAnthroPublication:{role:'admin',module:'asuhan',args:0},publishAnthroBatch:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
 });
 export function authorizeMethod(method,args,actor){
   if(!Object.hasOwn(API,method))throw new AppError('Fungsi tidak ditemukan.',404);
@@ -21,11 +21,12 @@ export function authorizeMethod(method,args,actor){
   if(!Array.isArray(args)||args.length>spec.args||(!spec.optional&&args.length!==spec.args))throw new AppError('Parameter tidak valid.');
   const module=spec.moduleArg?args[0]?.module:spec.module;
   if((spec.moduleArg||spec.module)&&(!['asuhan','suhu'].includes(module)||actor[module]!==true))throw new AppError('Akses ditolak. Hak modul diperlukan.',403);
+  if(spec.write&&((module==='asuhan'||spec.role==='asuhan')&&actor.readOnlyAsuhan===true||(module==='suhu'||spec.role==='suhu')&&actor.readOnlySuhu===true))throw new AppError('Akses ditolak. Akun hanya dapat membaca modul ini.',403);
   return spec;
 }
 const masters=['Ruangan','Nama_Nutrisionis'];
 const adult='Input_Dewasa';
-const tempMaster=['List_Ruangan','Pencatat_Suhu'];
+const tempMaster=['List_Ruangan'];
 const norm=s=>String(s).trim().replace(/\s+/g,' ').toLowerCase();
 function config(env,name,fallback=''){return String(env[name]??fallback).trim();}
 function validateTimezone(tz){
@@ -49,7 +50,7 @@ function asuhanNames(method,arg,env){
    case 'setMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
    case 'previewMasterRename':case 'renameMasterAdmin':return arg?.module==='asuhan'?[...masters,adult,MASTER_CONFIG]:null;
    case 'getAuditHistory':return arg?.module==='asuhan'?[AUDIT_SHEET]:null;
-   case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'getAnthroSimulationCatalog':case 'runAnthroSimulationCase':case 'runAnthroSimulationInput':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
+   case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'getAnthroFormulaCatalog':case 'getAnthroFormulaDetail':case 'getAnthroSimulationCatalog':case 'runAnthroSimulationCase':case 'runAnthroSimulationInput':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'previewAnthroPublication':case 'publishAnthroBatch':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
    case 'getDashboardData':return [adult];
    case 'getConfigurationStatus':return [...masters,adult,MASTER_CONFIG,ANTHRO_SHEET];
    default:return null;
@@ -67,8 +68,10 @@ async function bookFor(client,env,module,write,tz){
 }
 async function loadSuhu(client,env,book,method,arg){
   if(method==='getAuditHistory'){await book.load(client,[AUDIT_SHEET]);return;}
-  const adminOnly=['getMasterAdmin','setMasterAdmin','setTemperatureLimit'].includes(method);
-  await book.load(client,[...tempMaster,MASTER_CONFIG,TEMP_CONFIG]);
+  const adminOnly=['getMasterAdmin','setMasterAdmin','setTemperatureSchedule','setTemperatureLimit'].includes(method);
+  // Legacy staff master is for historical filters and master administration only.
+  const legacy=method==='getSuhuData'||['getMasterAdmin','setMasterAdmin','previewMasterRename','renameMasterAdmin'].includes(method);
+  await book.load(client,[...tempMaster,...(legacy?['Pencatat_Suhu']:[]),MASTER_CONFIG,TEMP_CONFIG,...(['getDashboardData','getMasterAdmin','setTemperatureSchedule','renameMasterAdmin'].includes(method)?[SCHEDULE_CONFIG]:[])]);
   if(API[method]?.write)await book.load(client,[AUDIT_SHEET],{headerOnly:true});
   if(adminOnly)return;
   const mode=config(env,'TEMP_STORAGE_MODE','PER_ROOM').toUpperCase();
@@ -92,7 +95,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   const books=new Map(),failures=new Map(),events=[];
   const combined=method==='getDashboardData'||method==='getConfigurationStatus';
   const asuhan=actor.asuhan?asuhanNames(method,args[0],env):null;
-  const suhu=actor.suhu&&(combined||['getAppData','getSuhuData','saveTemperatureRecord','setTemperatureLimit'].includes(method)||(['getMasterAdmin','setMasterAdmin','getAuditHistory','previewMasterRename','renameMasterAdmin'].includes(method)&&args[0]?.module==='suhu'));
+  const suhu=actor.suhu&&(combined||['getAppData','getSuhuData','saveTemperatureRecord','setTemperatureSchedule','setTemperatureLimit'].includes(method)||(['getMasterAdmin','setMasterAdmin','getAuditHistory','previewMasterRename','renameMasterAdmin'].includes(method)&&args[0]?.module==='suhu'));
   const stage=async(module,fn)=>{
     let phase='metadata atau zona waktu';
     try{const book=await bookFor(clientInstance,env,module,write,tz);phase='pembacaan tab';await fn(book);books.set(module,book);}

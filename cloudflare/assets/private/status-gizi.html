@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kalkulator Gizi Neonatus</title>
+<title>Pemantauan Status Gizi Neonatus dan Balita</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#5d6b7c;--ac:#1f6fb2;--bd:#dde3ea;--ok:#e8f3ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151b;--card:#18202a;--tx:#e8edf2;--mu:#98a6b5;--ac:#6db3f2;--bd:#2a3542;--ok:#1b2b22}}
@@ -73,13 +73,51 @@ button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3p
 :where(button,input,select,textarea,a):focus-visible{outline:3px solid #65cfce;outline-offset:2px}
 @media(max-width:600px){:where(input,select,textarea){font-size:16px!important}:where(button,.btn){min-height:44px}:where(#sipapi-nav){max-width:100%;overflow-x:auto}:where(.table-responsive,.tablewrap){overflow-x:auto;max-width:100%}}
 </style>
-</head><body><div id="sipapi-nav" style="position:sticky;top:0;z-index:99999;background:#146b58;color:white;padding:10px 14px;font:600 14px system-ui;display:flex;align-items:center;justify-content:space-between;gap:10px"><a href="/" style="color:white;text-decoration:underline">← Portal SI-PAPI GIZI</a><span>Lingkungan uji · data fiktif</span></div>
+<style>
+:root[data-sipapi-theme="dark"]{color-scheme:dark;--bg:#112227;--surface:#1b3339;--panel:#1b3339;--card:#1b3339;--white:#1b3339;--text:#e5f1f0;--ink:#e5f1f0;--muted:#b2c7ca;--line:#476269;--border:#476269;--accent:#6bd5c5}
+[data-sipapi-theme="dark"] body{background:#112227!important;color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(.panel,.tile,.card,.app-card,.admin-box,.dialog,.appbar,.navbar,.topbar,.header,.login-card,.hero,.banner,.diagnosis-box,.table-wrap,.section-tabs,.login-panel,.login,.top){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(h1,h2,h3,h4,label,strong,.hint,.user,.text-muted,.subtitle,.description,.muted,.brand,.links a,th,td){color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(input,select,textarea,option,table,th,td,.btn.secondary,.btn-outline-secondary,.btn.logout,.table-btn){background:#203b42!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.notice,.alert,.msg,.status-area){color:#e5f1f0!important;background:#263e43!important;border:1px solid #476269}
+[data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
+[data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+#sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
+@media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
+@media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
+</style>
+<script>
+(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
+document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
+})();
+</script>
+</head><body><script>
+(()=>{const meta=document.querySelector('meta[name="sipapi-user"]');const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
+let pending=null;
+window.sipapiRenewSession=()=>{
+ if(pending)return pending;
+ pending=new Promise(resolve=>{
+  const frame=document.createElement('iframe');frame.hidden=true;frame.title='Pembaruan sesi';frame.src='/session-renew';
+  const requestId=crypto.randomUUID();let timer,done=false;
+  function finish(ok){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();resolve(ok);}
+  function receive(e){if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.type==='sipapi-renew-ready')frame.contentWindow.postMessage({type:'sipapi-renew',uid,requestId},location.origin);else if(e.data?.type==='sipapi-renew-result'&&e.data.requestId===requestId)finish(e.data.ok===true);}
+  window.addEventListener('message',receive);timer=setTimeout(()=>finish(false),15000);document.body.append(frame);
+ }).finally(()=>pending=null);return pending;
+};
+let last=Date.now();
+async function verify(){if(document.hidden)return;try{const r=await fetch('/api/session',{cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':uid}});if(r.ok){const data=await r.json();if(data.uid!==uid){location.replace('/');return;}}else if(r.status!==401&&r.status!==403)return;else{if(!await window.sipapiRenewSession()){location.replace('/');return;}last=Date.now();return;}
+if(Date.now()-last>=15*60*1000){if(await window.sipapiRenewSession())last=Date.now();}
+}catch{/* never replay a write; retry when online */}}
+setInterval(verify,60000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);
+})();
+</script><div id="sipapi-nav" style="position:sticky;top:0;z-index:99999;background:#146b58;color:white;padding:10px 14px;font:600 14px system-ui;display:flex;align-items:center;justify-content:space-between;gap:10px"><a href="/" style="color:white;text-decoration:underline">← Portal SI-PAPI GIZI</a><span>Lingkungan uji · data fiktif</span></div>
 <script>
 (function(){
  let stopped=false;
  function leave(){if(stopped)return;stopped=true;document.body.style.visibility='hidden';location.replace('/');}
  async function verify(){
-  try{const r=await fetch('/api/check/status-gizi',{cache:'no-store',credentials:'same-origin'});if(!r.ok)leave();}
+  if(document.hidden)return;try{const r=await fetch('/api/check/status-gizi',{cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||''}});if(r.status===401){if(!await window.sipapiRenewSession?.())leave();}else if(!r.ok)leave();}
   catch(e){leave();}
  }
  window.addEventListener('pageshow',e=>{if(e.persisted){document.body.style.visibility='hidden';location.reload();}});
@@ -88,7 +126,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3p
  setInterval(()=>{if(!document.hidden)verify();},30000);
 })();
 </script>
-<h1>Kalkulator Gizi Neonatus</h1>
+<h1>Pemantauan Status Gizi Neonatus dan Balita</h1>
 <div class="n" id="cn" style="margin:-4px 0 10px"></div>
 <div class="c"><h2>Data bayi</h2><label>Cari pasien (nama atau No. RM)</label><div style="display:flex;gap:8px"><input type="text" id="qs" placeholder="Ketik nama atau No. RM" autocomplete="off" style="flex:1"><button type="button" style="margin-top:0;width:auto;padding:0 20px;touch-action:manipulation" onclick="searchPt()">Cari</button></div><div id="sr" style="margin:4px 0 10px"></div><label>Pasien tersimpan</label><select id="pl"><option value="">— pilih —</option></select><div class="g" style="margin:8px 0 10px"><button style="margin-top:0" onclick="loadPt()">Muat data</button><button style="margin-top:0;background:var(--mu)" onclick="newPt()">Pasien baru</button></div><div class="g">
 <div><label>Nama bayi</label><input type="text" id="nm" placeholder="Nama" autocomplete="off"></div><div><label>No. rekam medis</label><input type="text" id="rm" placeholder="mis. 123456" autocomplete="off"></div>
@@ -235,8 +273,8 @@ const a=[f('BB',c.w),f('PB',c.l),f('LK',c.h),f('BB/PB',c.wl)].filter(Boolean);
 return a.length?'z-score ('+(c.xc>=0?'WHO':'Fenton')+'): '+a.join(' · '):'z-score: belum tersedia'}
 function ptData(){const o={};PF.forEach(k=>o[k]=$(k).value);return o}
 function srv(name,args,ok,fail){
- fetch('/api/pasien',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:name,args})})
- .then(async r=>{const j=await r.json();if(!r.ok){if(r.status===401||r.status===403){document.body.style.visibility='hidden';location.replace('/');}throw new Error(j.error||'Permintaan tidak berhasil.');}return j.result;})
+ fetch('/api/pasien',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':window.sipapiExpectedUid||''},body:JSON.stringify({action:name,args})})
+ .then(async r=>{const j=await r.json();if(!r.ok){if(r.status===401){if(await window.sipapiRenewSession?.())throw new Error('Sesi diperbarui. Coba kembali; periksa riwayat sebelum mengulang penyimpanan.');document.body.style.visibility='hidden';location.replace('/');}throw new Error(j.error||'Permintaan tidak berhasil.');}return j.result;})
  .then(ok).catch(e=>{if(fail)fail(e);});
 }
 function savePt(manual){

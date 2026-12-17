@@ -1,0 +1,19 @@
+<style>
+:root[data-sipapi-theme="dark"]{color-scheme:dark;--bg:#112227;--surface:#1b3339;--panel:#1b3339;--card:#1b3339;--white:#1b3339;--text:#e5f1f0;--ink:#e5f1f0;--muted:#b2c7ca;--line:#476269;--border:#476269;--accent:#6bd5c5}
+[data-sipapi-theme="dark"] body{background:#112227!important;color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(.panel,.tile,.card,.app-card,.admin-box,.dialog,.appbar,.navbar,.topbar,.header,.login-card,.hero,.banner,.diagnosis-box,.table-wrap,.section-tabs,.login-panel,.login,.top){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(h1,h2,h3,h4,label,strong,.hint,.user,.text-muted,.subtitle,.description,.muted,.brand,.links a,th,td){color:#e5f1f0!important}
+[data-sipapi-theme="dark"] :where(input,select,textarea,option,table,th,td,.btn.secondary,.btn-outline-secondary,.btn.logout,.table-btn){background:#203b42!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.notice,.alert,.msg,.status-area){color:#e5f1f0!important;background:#263e43!important;border:1px solid #476269}
+[data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
+[data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+#sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
+@media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
+@media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
+</style>
+<script>
+(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
+document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
+})();
+</script>

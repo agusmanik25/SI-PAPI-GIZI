@@ -42,8 +42,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('32 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,32);
+test('37 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,37);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -63,7 +63,7 @@ test('per-room temperature, actual zero, blank, negative and filter',async()=>{
  const {client,call,events}=setup();
  const d=await call('getSuhuData',[{}],temperature);assert.equal(d.data.length,2);assert.equal(d.data[0].suhu,null);assert.equal(d.data[1].suhu,0);
  assert.equal((await call('saveTemperatureRecord',[rec],temperature)).success,true);
- const r=client.rows('TEMP_SPREADSHEET_ID','Chiller 1').at(-1);assert.equal(r[3],-4.2);assert.equal(r[0],3);
+ const r=client.rows('TEMP_SPREADSHEET_ID','Chiller 1').at(-1);assert.equal(r[3],-4.2);assert.equal(r[0],3);assert.equal(r[4],temperature.name);
  assert.equal((await call('getSuhuData',[{from:'2026-12-17'}])).data.length,1);
  assert.equal((await call('getAppData')).dashboard['Chiller 1'].length,3);
  assert.equal(events.length,1);assert.ok(!events[0].includes(rec.keterangan));
@@ -71,7 +71,7 @@ test('per-room temperature, actual zero, blank, negative and filter',async()=>{
 });
 test('invalid temperature rejected and text is never a formula',async()=>{
  const {client,call}=setup();
- for(const x of [{ruangan:'List_Ruangan'},{petugas:'Unknown'},{tanggal:'2026-02-30'},{jam:'25:00'},{suhu:'2abc'},{suhu:''},{suhu:'=1+1'}])assert.equal((await call('saveTemperatureRecord',[{...rec,...x}])).success,false);
+ for(const x of [{ruangan:'List_Ruangan'},{tanggal:'2026-02-30'},{jam:'25:00'},{suhu:'2abc'},{suhu:''},{suhu:'=1+1'}])assert.equal((await call('saveTemperatureRecord',[{...rec,...x}])).success,false);
  assert.equal(client.writes.length,0);
  assert.equal((await call('saveTemperatureRecord',[{...rec,suhu:0,keterangan:'=1+1'}])).success,true);
  assert.deepEqual(client.writes[0].requests[0].appendCells.rows[0].values[5],{userEnteredValue:{stringValue:'=1+1'}});
@@ -80,7 +80,7 @@ test('central temperature storage and filtering',async()=>{
  const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:'CENTRAL'});
  assert.equal((await call('getSuhuData',[{}])).data[0].suhu,-3);
  assert.equal((await call('saveTemperatureRecord',[rec])).success,true);
- const r=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu').at(-1);assert.equal(r[0],'2026-12-17 07:10');assert.equal(r[3],'Demo Petugas');
+ const r=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu').at(-1);assert.equal(r[0],'2026-12-17 07:10');assert.equal(r[3],admin.name);
  assert.equal((await call('getSuhuData',[{ruangan:'Chiller 1',from:'2026-12-17',to:'2026-12-17'}])).data.length,1);
 });
 test('retired child APIs denied even for admins; no child reads or writes',async()=>{
@@ -172,8 +172,8 @@ test('temperature limits configured, inclusive threshold, warning, zero, summari
  assert.equal((await call('setTemperatureLimit',[{room:'Chiller 1',min:-4,max:0,active:true}])).success,true);
  assert.equal((await call('getSuhuData',[{}])).data[1].statusSuhu,'Dalam batas');
  const w=await call('saveTemperatureRecord',[rec],temperature);assert.equal(w.data.statusSuhu,'Di bawah batas');
- const r=await call('getSuhuData',[{petugas:'Demo Petugas'}],temperature);
- assert.equal(r.data.length,3);assert.equal(r.rekapBulanan.rows[0].jumlah,3);assert.equal(r.rekapBulanan.rows[0].valid,2);assert.equal(r.rekapBulanan.rows[0].min,-4.2);assert.equal(r.rekapBulanan.rows[0].max,0);assert.equal(r.rekapBulanan.rows[0].mean,-2.1);assert.equal(r.rekapBulanan.rows[0].luarBatas,1);
+ const r=await call('getSuhuData',[{}],temperature);
+ assert.equal(r.data.length,3);assert.equal((await call('getSuhuData',[{petugas:'Demo Petugas'}],temperature)).data.length,2);assert.equal((await call('getSuhuData',[{petugas:temperature.name}],temperature)).data.length,1);assert.equal(r.rekapBulanan.rows[0].jumlah,3);assert.equal(r.rekapBulanan.rows[0].valid,2);assert.equal(r.rekapBulanan.rows[0].min,-4.2);assert.equal(r.rekapBulanan.rows[0].max,0);assert.equal(r.rekapBulanan.rows[0].mean,-2.1);assert.equal(r.rekapBulanan.rows[0].luarBatas,1);
  assert.equal((await call('getSuhuData',[{petugas:'Missing'}])).data.length,0);
  const writes=client.writes.length;assert.equal((await call('setTemperatureLimit',[{room:'Chiller 1',min:10,max:0,active:true}])).success,false);assert.equal(client.writes.length,writes);
  assert.equal((await call('setTemperatureLimit',[{room:'Chiller 1',active:false}])).success,true);
@@ -190,8 +190,8 @@ test('master lifecycle preserves historical readings, adds room in one batch, gu
  assert.equal((await change('room','add','Freezer Uji')).success,true);
  assert.deepEqual(client.rows('TEMP_SPREADSHEET_ID','Freezer Uji')[0],room);assert.equal((await call('saveTemperatureRecord',[{...rec,ruangan:'Freezer Uji'}])).success,true);
  assert.deepEqual(client.rows('TEMP_SPREADSHEET_ID','Chiller 1'),before);
- assert.equal((await change('staff','deactivate','Demo Petugas')).success,true);assert.equal((await call('saveTemperatureRecord',[rec])).success,false);
- assert.equal((await call('getSuhuData',[{petugas:'Demo Petugas'}])).data.length,3);
+ assert.equal((await change('staff','deactivate','Demo Petugas')).success,true);assert.equal((await call('saveTemperatureRecord',[rec])).success,true);
+ assert.equal((await call('getSuhuData',[{petugas:'Demo Petugas'}])).data.length,2);
 });
 test('audit only confirmed writes, bound to actual actor, no clinical or temperature content',async()=>{
  const {client,call}=setup();
@@ -545,4 +545,230 @@ test('v144 manual simulation uses the same exact table and numeric validation en
  const r2=await call('runAnthroSimulationInput',[{...arg,input:{x:8,kelompok:'A'}}],clinical);assert.equal(r2.results[0].value,16);
  const active=await call('calculateAnthro',[{methodId:key,version:1,input:arg.input}],clinical);assert.equal(active.results[0].value,32);
  assert.equal((await call('getAnthroCatalog',[],clinical)).methods[0].version,1);assert.equal(client.writes.length,before);
+});
+
+test('v145 batch preview is read-only and both new RPCs require explicit admin and Asuhan rights',async()=>{
+ const {call,client}=setup();
+ for(const actor of [clinical,temperature,{...admin,asuhan:false},{...admin,admin:false}]){
+  await assert.rejects(()=>call('previewAnthroPublication',[],actor),{status:403});
+  await assert.rejects(()=>call('publishAnthroBatch',[{}],actor),{status:403});
+ }
+ assert.equal(client.reads.length,0);assert.equal(client.writes.length,0);
+ const preview=await call('previewAnthroPublication');
+ assert.deepEqual(preview.methods,[]);assert.equal(preview.maxBatch,100);
+ assert.equal(client.writes.length,0);
+ assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&(!x.names||x.names.every(n=>n==='SI_PAPI_ANTRO_METODE'))));
+});
+
+const batchSelection=p=>p.methods.filter(m=>m.eligible).map(({methodId,version,active})=>({methodId,version,active}));
+test('v145 publishes 37 eligible synthetic fixtures in one atomic write, with server actor, timestamp, source and arithmetic audit; no note required',async()=>{
+ const {client,call,events}=setup();
+ for(let i=0;i<37;i++){
+  const d=anthroDef();d.name='Fixture '+i;
+  const r=await call('saveAnthroDraft',[{methodId:'uji_batch_'+i,expectedLatest:0,definition:d}]);assert.ok(r.success,r.error);
+ }
+ const prior=client.writes.length,beforeEvents=events.length;
+ const p=await call('previewAnthroPublication');
+ assert.equal(p.methods.length,37);assert(p.methods.every(m=>m.eligible&&m.tests.every(t=>t.passed)&&m.sources[0].id==='s1'));
+ assert.equal(client.writes.length,prior);assert.equal(events.length,beforeEvents);
+ const selected=batchSelection(p);
+ assert.equal((await call('publishAnthroBatch',[{selected,confirmed:false}])).success,false);
+ const r=await call('publishAnthroBatch',[{selected,confirmed:true}]);assert.ok(r.success,r.error);assert.equal(r.count,37);
+ assert.equal(client.writes.length,prior+1);assert.equal(events.length,beforeEvents+1);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','SI_PAPI_ANTRO_METODE');
+ const published=rows.filter(row=>row[2]==='PUBLISH');
+ assert.equal(published.length,37);
+ assert(published.every(row=>row[4]===admin.uid&&row[5]===admin.username&&!Number.isNaN(Date.parse(row[3]))&&row[7].includes('Referensi versi: s1')&&row[7].includes('2/2 lulus')&&row[7].includes('massal')));
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods.length,37);
+ const audit=await call('getAuditHistory',[{module:'asuhan'}]);
+ assert.equal(audit.rows[0].action,'antropometri_publikasi_massal');
+ assert.ok(!JSON.stringify(audit.rows[0]).includes('Fixture'));
+ assert.equal((await call('publishAnthroBatch',[{selected,confirmed:true}])).success,false);
+ assert.equal(client.writes.length,prior+1);
+ assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&(!x.names||x.names.every(n=>['SI_PAPI_ANTRO_METODE','SI_PAPI_AUDIT'].includes(n)))));
+});
+test('v145 blocks incomplete, training, demo, insufficient, failed and historically published versions; mixed selection writes nothing',async()=>{
+ const {client,call,events}=setup();
+ const fixtures={
+  ready:anthroDef(),pending:anthroDef(),training:anthroDef(),demo:anthroDef(),few:anthroDef(),failed:anthroDef(),historic:anthroDef(),active:anthroDef()
+ };
+ fixtures.pending.sources[0].author='[PERLU DILENGKAPI] Tim uji';
+ fixtures.training.name='[SIMULASI] Fixture';
+ fixtures.demo.sources.push({id:'latihan',title:'Contoh aritmetika internal (bukan buku klinis)',author:'Demo',location:'Latihan',url:''});
+ fixtures.few.tests=fixtures.few.tests.slice(0,1);
+ fixtures.failed.tests[0].expected.hasil.value=999;
+ for(const [methodId,definition] of Object.entries(fixtures))assert.ok((await call('saveAnthroDraft',[{methodId,expectedLatest:0,definition}])).success);
+ for(const methodId of ['historic','active'])assert.ok((await call('publishAnthro',[{methodId,version:1,confirmed:true}])).success);
+ assert.ok((await call('deactivateAnthro',[{methodId:'historic',version:1,reason:'Uji'}])).success);
+ const before=client.writes.length,beforeEvents=events.length,p=await call('previewAnthroPublication');
+ assert.deepEqual(p.methods.filter(m=>m.eligible).map(m=>m.methodId),['ready']);
+ for(const m of p.methods.filter(m=>!m.eligible)){
+  const selected=[...batchSelection(p),{methodId:m.methodId,version:m.version,active:m.active}];
+  assert.equal((await call('publishAnthroBatch',[{selected,confirmed:true}])).success,false,m.methodId);
+  assert.ok(m.blockers.length);
+ }
+ assert.equal(client.writes.length,before);assert.equal(events.length,beforeEvents);
+ const r=await call('publishAnthroBatch',[{selected:batchSelection(p),confirmed:true,note:'Catatan kolektif'}]);assert.ok(r.success,r.error);
+ assert.equal(client.writes.length,before+1);
+ const cat=(await call('getAnthroCatalog',[],clinical)).methods;
+ assert.deepEqual(cat.map(m=>m.id).sort(),['active','ready']);
+ const row=client.rows('ASUHAN_SPREADSHEET_ID','SI_PAPI_ANTRO_METODE').findLast(row=>row[2]==='PUBLISH'&&row[0]==='ready');
+ assert.match(row[7],/Catatan tambahan: Catatan kolektif/);
+ const sim=await call('getAnthroSimulationCatalog',[],clinical);assert.equal(sim.methods.length,8);
+});
+test('v145 stale version, stale active pointer, duplicates, forged actor and oversized selection are fail-closed',async()=>{
+ const {client,call}=setup();
+ const save=(methodId,expectedLatest)=>call('saveAnthroDraft',[{methodId,expectedLatest,definition:anthroDef()}]);
+ for(const key of ['first','second'])assert.ok((await save(key,0)).success);
+ assert.ok((await call('publishAnthro',[{methodId:'first',version:1,confirmed:true,reason:''}])).success);
+ assert.ok((await save('first',1)).success);
+ const selected=batchSelection(await call('previewAnthroPublication'));
+ assert.equal(selected.find(x=>x.methodId==='first').active,1);
+ assert.ok((await call('deactivateAnthro',[{methodId:'first',version:1,reason:'Uji'}])).success);
+ const before=client.writes.length;
+ const stale=await call('publishAnthroBatch',[{selected,confirmed:true}]);assert.equal(stale.success,false);assert.match(stale.error,/berubah/);
+ assert.equal(client.writes.length,before);
+ const selected2=batchSelection(await call('previewAnthroPublication'));
+ assert.ok((await save('second',1)).success);
+ const now=client.writes.length;
+ for(const args of [{selected:selected2,confirmed:true},{selected:[],confirmed:true},{selected:Array(101).fill(selected2[0]),confirmed:true},{selected:[selected2[0],selected2[0]],confirmed:true},{selected:selected2,confirmed:true,username:'forged'},{selected:selected2,confirmed:true,note:'x'.repeat(401)},{selected:selected2,confirmed:'true'},{selected:[{...selected2[0],uid:'forged'}],confirmed:true}]){
+  assert.equal((await call('publishAnthroBatch',[args])).success,false);
+ }
+ assert.equal(client.writes.length,now);
+ const p=await call('previewAnthroPublication');assert.ok((await call('publishAnthroBatch',[{selected:batchSelection(p),confirmed:true}])).success);
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods.map(m=>m.version),[2,2]);
+});
+test('v145 batch commit failure returns no confirmed success or audit event',async()=>{
+ const {client,call,events}=setup();
+ assert.ok((await call('saveAnthroDraft',[{methodId:'failed_commit',expectedLatest:0,definition:anthroDef()}])).success);
+ const p=await call('previewAnthroPublication'),before=client.writes.length,beforeEvents=events.length;
+ client.fail=true;
+ await assert.rejects(()=>call('publishAnthroBatch',[{selected:batchSelection(p),confirmed:true}]),/tidak dapat dikonfirmasi/);
+ assert.equal(client.writes.length,before);assert.equal(events.length,beforeEvents);
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods.length,0);
+});
+
+test('v145 formula catalog read rights require Asuhan only and never query patient or audit tabs',async()=>{
+ const {call,client}=setup();
+ for(const actor of [temperature,{...admin,asuhan:false}]){
+  await assert.rejects(()=>call('getAnthroFormulaCatalog',[],actor),{status:403});
+  await assert.rejects(()=>call('getAnthroFormulaDetail',[{methodId:'formula',version:1}],actor),{status:403});
+ }
+ assert.equal(client.reads.length,0);assert.equal(client.writes.length,0);
+ const d=anthroDef();d.name='Rumus untuk telaah';d.sources[0].url='https://example.invalid/reference';d.fields.push({id:'usia',label:'Usia',type:'number',unit:'tahun',min:18,max:75.8});
+ d.tests.forEach(t=>{t.input.usia=40;});
+ assert.ok((await call('saveAnthroDraft',[{methodId:'formula',expectedLatest:0,definition:d}])).success);
+ client.reads=[];const writes=client.writes.length;
+ const list=await call('getAnthroFormulaCatalog',[],clinical);assert.equal(list.methodCount,1);assert.equal(list.methods[0].status,'draft');
+ assert.equal(list.methods[0].clinicalAvailable,false);assert.deepEqual(list.methods[0].ageRange,{min:18,max:75});
+ const r=await call('getAnthroFormulaDetail',[{methodId:'formula',version:1}],clinical);
+ assert.ok(r.success,r.error);assert.equal(r.method.status,'draft');assert.equal(r.reference.outputs[0].expression,d.outputs[0].expression);
+ assert.deepEqual(r.reference.tables,d.tables);assert.deepEqual(r.reference.classifications,d.classifications);assert.deepEqual(r.reference.eligibility,d.eligibility);
+ assert.equal(r.reference.fields.find(f=>f.id==='usia').max,75.8);assert.deepEqual(r.reference.sources,d.sources);
+ for(const forbidden of ['tests','events','author','uid','reason','input','expected'])assert.ok(!Object.hasOwn(r.reference,forbidden)&&!Object.hasOwn(r.method,forbidden));
+ assert.equal((await call('getAnthroFormulaDetail',[{methodId:'formula',version:1,nama:'RAHASIA'}],clinical)).success,false);
+ assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&(!x.names||x.names.every(n=>n==='SI_PAPI_ANTRO_METODE'))));
+ assert.equal(client.writes.length,writes);
+});
+test('v145 formula catalog differentiates active and latest draft, rejects historical versions after pointer changes',async()=>{
+ const {call,client}=setup();
+ const d=anthroDef(),methodId='evolving';
+ assert.ok((await call('saveAnthroDraft',[{methodId,expectedLatest:0,definition:d}])).success);
+ assert.ok((await call('publishAnthro',[{methodId,version:1,confirmed:true}])).success);
+ const newer=structuredClone(d);newer.name='Draf revisi';newer.sources[0].title='[PERLU DILENGKAPI] Sumber uji';
+ assert.ok((await call('saveAnthroDraft',[{methodId,expectedLatest:1,definition:newer}])).success);
+ const p=await call('getAnthroFormulaCatalog',[],clinical);
+ assert.equal(p.methodCount,1);assert.equal(p.methods.length,2);
+ const active=p.methods.find(m=>m.version===1),latest=p.methods.find(m=>m.version===2);
+ assert.equal(active.status,'active');assert.equal(active.clinicalAvailable,true);assert.equal(active.isLatest,false);
+ assert.equal(latest.status,'source_pending');assert.equal(latest.clinicalAvailable,false);assert.equal(latest.active,1);
+ const r1=await call('getAnthroFormulaDetail',[{methodId,version:1}],clinical),r2=await call('getAnthroFormulaDetail',[{methodId,version:2}],clinical);
+ assert.equal(r1.reference.sources[0].title,d.sources[0].title);
+ assert.equal(r2.reference.sources[0].title,newer.sources[0].title);
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods[0].version,1);
+ assert.ok((await call('deactivateAnthro',[{methodId,version:1,reason:'Uji'}])).success);
+ const writes=client.writes.length;
+ assert.equal((await call('getAnthroFormulaDetail',[{methodId,version:1}],clinical)).success,false);
+ assert.equal((await call('getAnthroFormulaCatalog',[],clinical)).methods.length,1);
+ assert.equal(client.writes.length,writes);
+});
+test('v145 catalog status distinguishes simulation, blocked, inactive and invalid definitions without giving active permission',async()=>{
+ const {client,call}=setup();
+ const defs={training:anthroDef(),few:anthroDef(),bad:anthroDef(),retired:anthroDef(),invalid:anthroDef()};
+ defs.training.name='[SIMULASI] Fixture';defs.few.tests=[];defs.bad.tests[0].expected.hasil.value=999;
+ for(const [methodId,definition] of Object.entries(defs))assert.ok((await call('saveAnthroDraft',[{methodId,expectedLatest:0,definition}])).success);
+ assert.ok((await call('publishAnthro',[{methodId:'retired',version:1,confirmed:true}])).success);
+ assert.ok((await call('deactivateAnthro',[{methodId:'retired',version:1,reason:'Uji'}])).success);
+ // Simulate corruption outside the application. Fail closed and keep remaining entries browsable.
+ const row=client.rows('ASUHAN_SPREADSHEET_ID','SI_PAPI_ANTRO_METODE').find(r=>r[0]==='invalid');
+ const broken=JSON.parse(row[6]);broken.outputs[0].expression='alert(1)';row[6]=JSON.stringify(broken);
+ const writes=client.writes.length;
+ const list=await call('getAnthroFormulaCatalog',[],clinical);
+ assert.equal(list.methodCount,5);assert(list.methods.every(m=>!m.clinicalAvailable));
+ assert.deepEqual(Object.fromEntries(list.methods.map(m=>[m.id,m.status])),{training:'simulation_only',few:'blocked',bad:'blocked',retired:'inactive',invalid:'invalid'});
+ assert.equal((await call('getAnthroFormulaDetail',[{methodId:'invalid',version:1}],clinical)).success,false);
+ assert.ok((await call('getAnthroFormulaDetail',[{methodId:'training',version:1}],clinical)).success);
+ assert.equal(client.writes.length,writes);
+});
+
+test('temperature recorder is the verified profile name, not a selectable or forged request name, in both storage formats',async()=>{
+ for(const mode of ['PER_ROOM','CENTRAL']){
+  const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:mode});
+  const name='Petugas Baru Uji',actor={...temperature,name};
+  const target=mode==='PER_ROOM'?'Chiller 1':'Pencatatan_Suhu',col=mode==='PER_ROOM'?4:3;
+  const original=structuredClone(client.rows('TEMP_SPREADSHEET_ID',target));
+  const before=await call('getAppData',[],actor);assert.equal(before.pencatat,name);assert.deepEqual(before.petugas,[name]);
+  const {petugas,...newRec}=rec;
+  for(const input of [newRec,{...rec,petugas:'Nama Orang Lain',name:'Palsu',username:'palsu',uid:'palsu'},{...rec,petugas:{fake:true}}]){
+   const r=await call('saveTemperatureRecord',[input],actor);assert.equal(r.success,true);assert.equal(r.data.petugas,name);assert.equal(client.rows('TEMP_SPREADSHEET_ID',target).at(-1)[col],name);
+  }
+  assert.deepEqual(client.rows('TEMP_SPREADSHEET_ID',target).slice(0,original.length),original);
+  assert.ok(client.reads.every(x=>!x.names?.includes('Pencatat_Suhu')));
+  const report=await call('getSuhuData',[{petugas:name}],actor);assert.equal(report.total,3);assert.ok(report.petugas.includes('Demo Petugas'));
+  const audit=await call('getAuditHistory',[{module:'suhu'}]);assert.equal(audit.total,3);assert.ok(audit.rows.every(x=>x.username===actor.username));
+ }
+});
+test('temperature works without legacy staff master; admin room and limits, history and diagnostics still available',async()=>{
+ for(const mode of ['PER_ROOM','CENTRAL']){
+  const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:mode});
+  client.store.get(ENV.TEMP_SPREADSHEET_ID).delete('Pencatat_Suhu');
+  const a=await call('getAppData',[],temperature);assert.equal(a.success,true);assert.deepEqual(a.ruangan,['Chiller 1']);assert.equal(a.pencatat,temperature.name);
+  assert.equal((await call('saveTemperatureRecord',[rec],temperature)).success,true);
+  const m=await call('getMasterAdmin',[{module:'suhu'}]);assert.equal(m.success,true);assert.equal(m.staffMasterAvailable,false);assert.deepEqual(m.staff,[]);
+  const r=await call('getSuhuData',[{}]);assert.ok(r.petugas.includes('Demo Petugas'));assert.ok(r.petugas.includes(temperature.name));
+  assert.equal((await call('setTemperatureLimit',[{room:'Chiller 1',min:0,max:8,active:true}])).success,true);
+  assert.ok((await call('getConfigurationStatus')).checks.filter(x=>/suhu/i.test(x.label)).every(x=>x.ok));
+ }
+});
+test('recorder profile changes apply only to new rows; names stay literal and report filter lists other historical recorders',async()=>{
+ const {client,call}=setup();
+ const a={...temperature,name:'Nama Lama'},b={...temperature,name:'=Nama Baru'};
+ for(const actor of [a,b])assert.equal((await call('saveTemperatureRecord',[rec],actor)).success,true);
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');assert.equal(rows.at(-2)[4],a.name);assert.equal(rows.at(-1)[4],b.name);
+ const saved=client.writes.at(-1).requests[0].appendCells.rows[0].values[4];assert.deepEqual(saved,{userEnteredValue:{stringValue:b.name}});
+ const filtered=await call('getSuhuData',[{petugas:a.name,ruangan:'Chiller 1'}]);assert.equal(filtered.total,1);assert.ok(filtered.petugas.includes(b.name));assert.ok(filtered.petugas.includes('Demo Petugas'));
+ const n=client.writes.length;
+ for(const name of ['',null,' '.repeat(5),'x'.repeat(151)])assert.equal((await call('saveTemperatureRecord',[rec],{...temperature,name})).success,false);
+ assert.equal(client.writes.length,n);
+});
+
+test('v145 schedule is role-scoped, defaults to 3 WITA slots, and persists configured times atomically',async()=>{
+ const {call,client}=setup();
+ const r=await call('getMasterAdmin',[{module:'suhu'}]);
+ assert.deepEqual(r.schedules[0].times,['06:00','14:00','22:00']);
+ await assert.rejects(call('setTemperatureSchedule',[{room:'Chiller 1',times:['06:00']}],temperature),/Akses ditolak/);
+ await assert.rejects(call('setTemperatureSchedule',[{room:'Chiller 1',times:['06:00']}],{...admin,readOnlySuhu:true}),/Akses ditolak/);
+ for(const times of [[],['25:00'],['06:00','06:00']])assert.equal((await call('setTemperatureSchedule',[{room:'Chiller 1',times}])).success,false);
+ assert.equal(client.writes.length,0);
+ assert.equal((await call('setTemperatureSchedule',[{room:'Chiller 1',times:['18:00','08:00']}])).success,true);
+ assert.equal(client.writes.length,1);
+ assert.deepEqual((await call('getMasterAdmin',[{module:'suhu'}])).schedules[0].times,['08:00','18:00']);
+ assert.equal((await call('getDashboardData',[{period:'month'}],temperature)).schedule.length,2);
+});
+test('v145 readonly denies writes with explicit role and module rights but preserves reads',async()=>{
+ const {call,client}=setup();
+ await assert.rejects(call('hitungGiziDewasa',[adult],{...clinical,readOnlyAsuhan:true}),/Akses ditolak/);
+ await assert.rejects(call('saveTemperatureRecord',[rec],{...temperature,readOnlySuhu:true}),/Akses ditolak/);
+ assert.equal((await call('getSuhuData',[{}],{...temperature,readOnlySuhu:true})).success,true);
+ assert.equal(client.writes.length,0);
 });

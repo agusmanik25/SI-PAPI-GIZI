@@ -1,6 +1,9 @@
 import {AppError} from './errors.js';
 export const MASTER_CONFIG='SI_PAPI_MASTER_STATUS';
 export const TEMP_CONFIG='SI_PAPI_SUHU_LIMITS';
+export const SCHEDULE_CONFIG='SI_PAPI_SUHU_JADWAL';
+export const DEFAULT_TIMES=Object.freeze(['06:00','14:00','22:00']);
+const scheduleHead=['Ruangan','Jadwal WITA','Waktu UTC','UID','Username'];
 export const AUDIT_SHEET='SI_PAPI_AUDIT';
 const masterHead=['Jenis','Nama','Aktif','Waktu UTC','UID','Username'];
 const tempHead=['Ruangan','Minimum C','Maksimum C','Aktif','Waktu UTC','UID','Username'];
@@ -46,7 +49,10 @@ function entries(book,module,type,skip){
 }
 export function activeMaster(book,module,type,skip){return entries(book,module,type,skip).filter(x=>x.active).map(x=>x.name);}
 export function masterInfo(book,actor,module,skip){
- confined(actor,module);return {success:true,module,rooms:entries(book,module,'room',skip),staff:entries(book,module,'staff',skip),limits:module==='suhu'?readLimits(book):[]};
+ confined(actor,module);
+ const legacy=module==='suhu'?book.getSheetByName(configs.suhu.staff):null;
+ const staffMasterAvailable=module!=='suhu'||!!(legacy&&(!skip||legacy.getLastRow()>=1));
+ return {success:true,module,rooms:entries(book,module,'room',skip),staff:staffMasterAvailable?entries(book,module,'staff',skip):[],staffMasterAvailable,limits:module==='suhu'?readLimits(book):[],schedules:module==='suhu'?schedulesFor(book,activeMaster(book,module,'room',skip)):[]};
 }
 export function readLimits(book){
  const limits=new Map();
@@ -105,6 +111,7 @@ export function renameMaster(book,actor,arg,skip,mode){
  updateMaster(book,actor,{module:arg.module,type:arg.type,name:next,action:'add'},skip,mode);
  updateMaster(book,actor,{module:arg.module,type:arg.type,name:old,action:'deactivate'},skip,mode);
  if(prior)updateLimit(book,actor,{room:next,min:prior.min,max:prior.max,active:true},skip);
+ if(arg.module==='suhu'&&arg.type==='room'){const prev=schedulesFor(book,[old])[0];if(prev.custom)updateSchedule(book,actor,{room:next,times:prev.times},skip);}
  return {success:true,message:'Nama baru aktif untuk pencatatan berikutnya. Nama lama dan riwayat tetap dipertahankan.'};
 }
 export function updateLimit(book,actor,arg,skip){
@@ -141,4 +148,32 @@ export function summarizeTemperature(rows,period,limits){
  }
  const all=[...grouped.values()].sort((a,b)=>b.periode.localeCompare(a.periode)||a.ruangan.localeCompare(b.ruangan));
  return {total:all.length,truncated:all.length>3000,rows:all.slice(0,3000).map(({sum,...r})=>({...r,mean:r.valid?Number((sum/r.valid).toFixed(3)):null}))};
+}
+
+function normalizedTimes(times){
+ if(!Array.isArray(times)||times.length<1||times.length>6||times.some(t=>typeof t!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||new Set(times).size!==times.length)fail('Isi 1–6 jam berbeda dalam format HH:mm.');
+ return [...times].sort();
+}
+export function schedulesFor(book,rooms){
+ const map=new Map();
+ for(const [room,times] of snapshotRows(book,SCHEDULE_CONFIG,scheduleHead)){
+  if(typeof room!=='string'||typeof times!=='string')fail('Konfigurasi jadwal tidak valid.',503);
+  map.set(norm(room),normalizedTimes(times.split(',')));
+ }
+ return rooms.map(room=>({room,times:map.get(norm(room))||[...DEFAULT_TIMES],custom:map.has(norm(room))}));
+}
+export function updateSchedule(book,actor,arg,skip){
+ confined(actor,'suhu');
+ const room=nameValue(arg.room);
+ if(!activeMaster(book,'suhu','room',skip).includes(room))fail('Ruangan aktif tidak ditemukan.');
+ const times=normalizedTimes(arg.times);
+ append(book,SCHEDULE_CONFIG,scheduleHead,[room,times.join(','),new Date().toISOString(),actor.uid,actor.username]);
+ return {success:true,message:'Jadwal WITA disimpan.'};
+}
+export function scheduleStatus(schedules,rows,today,now){
+ return schedules.flatMap(({room,times})=>times.map((time,i)=>{
+  const end=times[i+1]||'24:00';
+  const recorded=rows.some(r=>r.ruangan===room&&r.tanggal===today&&typeof r.suhu==='number'&&Number.isFinite(r.suhu)&&r.jam>=time&&r.jam<end&&r.jam<=now);
+  return {room,time,end,status:recorded?'Sudah dicatat':now<time?'Belum waktunya':now>=end?'Terlewat':'Belum dicatat'};
+ }));
 }

@@ -294,16 +294,74 @@ export function importDrafts(book,a,arg){
  return {success:true,methods:showPlan(plan),message:plan.entries.length+' metode disimpan sebagai draf. Tidak ada metode yang dipublikasikan.'};
 }
 export function simulateDraft(a,arg){admin(a);object(arg,'Parameter simulasi tidak valid.');const compiled=validateDefinition(arg.definition);return {success:true,results:calculateDefinition(compiled,arg.input),tests:testAll(compiled)};}
-export function publishVersion(book,a,arg){admin(a);object(arg,'Parameter publikasi tidak valid.');const {m,v}=methodAt(book,arg.methodId,arg.version);
+// Publication remains an explicit clinical approval of an immutable stored version.
+const MAX_PUBLICATION_BATCH=100;
+function publicationChecks(m,compiled){
+ const {d}=compiled;
+ const tests=testAll(compiled);
+ const blockers=[];
+ if(m.versions.get(m.latest)?.publishedAt)blockers.push(m.active===m.latest?'Versi terbaru sudah aktif.':'Versi terbaru pernah dipublikasikan; buat draf baru.');
+ if(pendingSources(d))blockers.push('Referensi masih ditandai perlu dilengkapi. Perbaiki sumber dan simpan draf baru sebelum publikasi.');
+ if(demoSources(d))blockers.push('Contoh latihan tidak dapat dipublikasikan. Ganti dengan sumber referensi dan metode yang telah disahkan.');
+ if(trainingOnly(d))blockers.push('Metode khusus simulasi tidak dapat dipublikasikan. Tinjau cakupan dan sumber klinis, lalu simpan definisi baru yang disahkan.');
+ if(!enoughTests(d))blockers.push('Minimal dua kasus uji berbeda diperlukan.');
+ if(tests.some(t=>!t.passed))blockers.push('Seluruh kasus uji harus lulus sebelum publikasi.');
+ return {tests,blockers,eligible:blockers.length===0};
+}
+function publicationEntry(m){
+ const v=m.versions.get(m.latest);
+ const base={methodId:m.id,version:m.latest,active:m.active,name:v.definition.name,category:methodCategory(v.definition)};
+ try{
+  const compiled=validateDefinition(v.definition),{d}=compiled;
+  return {...base,group:d.group,scope:d.scope,notes:d.notes,sources:d.sources,...publicationChecks(m,compiled)};
+ }catch(e){
+  if(!(e instanceof AppError))throw e;
+  return {...base,sources:[],tests:[],blockers:['Definisi tersimpan tidak valid. Periksa editor dan simpan draf baru.'],eligible:false};
+ }
+}
+export function previewPublication(book,a){
+ admin(a);
+ const methods=[...registry(book).methods.values()].map(publicationEntry);
+ return {success:true,methods,maxBatch:MAX_PUBLICATION_BATCH};
+}
+function approvalNote(compiled,tests,note,batch){
+ // Identity and timestamp are already server-generated columns in PUBLISH events.
+ // Source IDs resolve to the same immutable version's full bibliographic records.
+ const ids=compiled.d.sources.map(x=>x.id).join(', ');
+ return (batch?'Pengesahan klinis massal':'Pengesahan klinis')+' dikonfirmasi administrator. Referensi versi: '+ids+'. Uji aritmetika: '+tests.length+'/'+tests.length+' lulus.'+(note?' Catatan tambahan: '+note:'');
+}
+export function publishVersion(book,a,arg){
+ admin(a);object(arg,'Parameter publikasi tidak valid.');const {m,v}=methodAt(book,arg.methodId,arg.version);
  check(arg.version===m.latest&&!v.publishedAt,'Hanya draf versi terbaru yang belum dipublikasikan yang dapat diaktifkan.');
- check(arg.confirmed===true,'Konfirmasi validasi klinis diperlukan.');const reason=str(arg.reason,400,'Catatan verifikasi klinis wajib diisi.');
- const compiled=validateDefinition(v.definition);
- check(!pendingSources(compiled.d),'Referensi masih ditandai perlu dilengkapi. Perbaiki sumber dan simpan draf baru sebelum publikasi.');
- check(!demoSources(compiled.d),'Contoh latihan tidak dapat dipublikasikan. Ganti dengan sumber referensi dan metode yang telah disahkan.');
- check(!trainingOnly(compiled.d),'Metode khusus simulasi tidak dapat dipublikasikan. Tinjau cakupan dan sumber klinis, lalu simpan definisi baru yang disahkan.');
- check(enoughTests(compiled.d),'Minimal dua kasus uji berbeda diperlukan.');
- const tests=testAll(compiled);check(tests.every(t=>t.passed),'Seluruh kasus uji harus lulus sebelum publikasi.');
- appendEvent(book,a,m.id,arg.version,'PUBLISH','',reason);return {success:true,message:'Versi '+arg.version+' dipublikasikan. Versi sebelumnya tetap tersimpan.'};
+ check(arg.confirmed===true,'Konfirmasi validasi klinis diperlukan.');
+ const note=str(own(arg,'reason')?arg.reason:'',400,'Catatan tambahan tidak valid (maksimal 400 karakter).',true);
+ const compiled=validateDefinition(v.definition),plan=publicationChecks(m,compiled);
+ check(plan.eligible,plan.blockers[0]||'Metode belum memenuhi syarat publikasi.');
+ appendEvent(book,a,m.id,arg.version,'PUBLISH','',approvalNote(compiled,plan.tests,note,false));
+ return {success:true,message:'Versi '+arg.version+' dipublikasikan. Versi sebelumnya tetap tersimpan.'};
+}
+export function publishBatch(book,a,arg){
+ admin(a);object(arg,'Parameter publikasi massal tidak valid.');
+ check(Object.keys(arg).every(k=>['selected','confirmed','note'].includes(k)),'Parameter publikasi massal tidak dikenal.');
+ check(arg.confirmed===true,'Konfirmasi pengesahan klinis semua metode terpilih diperlukan.');
+ const note=str(own(arg,'note')?arg.note:'',400,'Catatan tambahan tidak valid (maksimal 400 karakter).',true);
+ const selected=arr(arg.selected,MAX_PUBLICATION_BATCH,'Pilih 1–'+MAX_PUBLICATION_BATCH+' metode.',1);
+ const {methods}=registry(book),seen=new Set(),plan=[];
+ for(const row of selected){
+  object(row,'Pilihan publikasi tidak valid.');
+  check(Object.keys(row).length===3&&['methodId','version','active'].every(k=>own(row,k)),'Pilihan harus memuat ID, versi draf dan versi aktif dari pratinjau.');
+  const key=id(row.methodId);
+  check(!seen.has(key),'ID metode ganda dalam pilihan publikasi.');seen.add(key);
+  check(Number.isSafeInteger(row.version)&&row.version>=1&&(row.active===null||Number.isSafeInteger(row.active)&&row.active>=1&&row.active<=row.version),'Versi pratinjau tidak valid.');
+  const m=methods.get(key);
+  check(m&&m.latest===row.version&&m.active===row.active,'Versi '+key+' berubah atau tidak ditemukan. Periksa kembali pratinjau.');
+  const compiled=validateDefinition(m.versions.get(m.latest).definition),p=publicationChecks(m,compiled);
+  check(p.eligible,key+': '+p.blockers[0]);
+  plan.push({m,compiled,tests:p.tests});
+ }
+ // Validate the entire selection before staging any writes, then commit together via the existing lock and single spreadsheet batch.
+ for(const {m,compiled,tests} of plan)appendEvent(book,a,m.id,m.latest,'PUBLISH','',approvalNote(compiled,tests,note,true));
+ return {success:true,count:plan.length,methods:plan.map(({m})=>({methodId:m.id,version:m.latest})),message:plan.length+' metode dipublikasikan. Versi sebelumnya tetap tersimpan.'};
 }
 export function deactivateVersion(book,a,arg){admin(a);object(arg,'Parameter nonaktif tidak valid.');const {m}=methodAt(book,arg.methodId,arg.version);check(m.active===arg.version,'Versi aktif telah berubah. Muat ulang daftar.');
  const reason=str(arg.reason,400,'Alasan penonaktifan wajib diisi.');appendEvent(book,a,m.id,arg.version,'DEACTIVATE','',reason);return {success:true,message:'Metode dinonaktifkan. Seluruh versi tetap tersimpan.'};
@@ -365,4 +423,45 @@ export function runSimulationInput(book,a,arg){
  const results=calculateDefinition(compiled,input);
  const inputs=d.fields.map(f=>({label:f.label,unit:f.unit,value:input[f.id]}));
  return {success:true,mode:'simulation',synthetic:true,method:{id:m.id,version:m.latest,name:d.name},inputs,results};
+}
+
+// Read-only reference catalog: current draft and currently active version only.
+// The catalog exposes definitions, not patient inputs, admin identities, audit events or stored test inputs.
+function formulaMetadata(m,version){
+ const v=m.versions.get(version),base={id:m.id,version,latest:m.latest,active:m.active,
+  isLatest:version===m.latest,isActive:version===m.active,name:v.definition.name,category:methodCategory(v.definition)};
+ try{
+  const compiled=validateDefinition(v.definition),{d}=compiled;
+  const checks=testAll(compiled),passed=checks.filter(t=>t.passed).length,enough=enoughTests(d);
+  const clinicalAvailable=version===m.active&&!reviewRequired(d)&&enough&&passed===checks.length;
+  const status=clinicalAvailable?'active':trainingOnly(d)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':
+   version===m.active?'blocked':v.publishedAt?'inactive':!enough||passed!==checks.length?'blocked':'draft';
+  return {compiled,meta:{...base,group:d.group,sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),clinicalAvailable,
+   status,testCount:checks.length,testsPassed:passed,enoughTests:enough,publishedAt:v.publishedAt??null,
+   sourceNames:d.sources.map(s=>s.title+' — '+s.author)}};
+ }catch(e){
+  if(!(e instanceof AppError))throw e;
+  return {compiled:null,meta:{...base,group:'',sexOptions:[],ageRange:null,clinicalAvailable:false,status:'invalid',
+   testCount:0,testsPassed:0,enoughTests:false,publishedAt:v.publishedAt??null,sourceNames:[]}};
+ }
+}
+export function formulaCatalog(book,a){
+ clinical(a);
+ const methods=[];
+ for(const m of registry(book).methods.values()){
+  methods.push(formulaMetadata(m,m.latest).meta);
+  if(m.active!==null&&m.active!==m.latest)methods.push(formulaMetadata(m,m.active).meta);
+ }
+ return {success:true,methods,methodCount:new Set(methods.map(m=>m.id)).size};
+}
+export function formulaDetail(book,a,arg){
+ clinical(a);object(arg,'Parameter katalog rumus tidak valid.');
+ check(Object.keys(arg).length===2&&own(arg,'methodId')&&own(arg,'version'),'Katalog hanya menerima ID metode dan versi.');
+ const {m}=methodAt(book,arg.methodId,arg.version);
+ check(arg.version===m.latest||arg.version===m.active,'Versi katalog telah berubah. Muat ulang katalog rumus.');
+ const {meta,compiled}=formulaMetadata(m,arg.version);
+ check(compiled,'Definisi metode tidak valid. Hubungi administrator.');
+ const {d}=compiled;
+ // Full formulas and exact lookup tables are needed to interpret ref() and select encodings.
+ return {success:true,method:meta,reference:{scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,tables:d.tables,outputs:d.outputs,classifications:d.classifications}};
 }

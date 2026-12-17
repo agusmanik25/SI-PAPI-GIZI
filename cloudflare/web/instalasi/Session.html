@@ -1,0 +1,20 @@
+<script>
+(()=>{const meta=document.querySelector('meta[name="sipapi-user"]');const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
+let pending=null;
+window.sipapiRenewSession=()=>{
+ if(pending)return pending;
+ pending=new Promise(resolve=>{
+  const frame=document.createElement('iframe');frame.hidden=true;frame.title='Pembaruan sesi';frame.src='/session-renew';
+  const requestId=crypto.randomUUID();let timer,done=false;
+  function finish(ok){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();resolve(ok);}
+  function receive(e){if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.type==='sipapi-renew-ready')frame.contentWindow.postMessage({type:'sipapi-renew',uid,requestId},location.origin);else if(e.data?.type==='sipapi-renew-result'&&e.data.requestId===requestId)finish(e.data.ok===true);}
+  window.addEventListener('message',receive);timer=setTimeout(()=>finish(false),15000);document.body.append(frame);
+ }).finally(()=>pending=null);return pending;
+};
+let last=Date.now();
+async function verify(){if(document.hidden)return;try{const r=await fetch('/api/session',{cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':uid}});if(r.ok){const data=await r.json();if(data.uid!==uid){location.replace('/');return;}}else if(r.status!==401&&r.status!==403)return;else{if(!await window.sipapiRenewSession()){location.replace('/');return;}last=Date.now();return;}
+if(Date.now()-last>=15*60*1000){if(await window.sipapiRenewSession())last=Date.now();}
+}catch{/* never replay a write; retry when online */}}
+setInterval(verify,60000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);
+})();
+</script>

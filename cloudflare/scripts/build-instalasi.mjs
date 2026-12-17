@@ -8,6 +8,7 @@ function expand(name,stack=[]){
 const pages={};
 for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
   let html=expand(name);
+  if(route!=='denied')html=html.replace('</head>','<meta name="sipapi-user" content="<!--SESSION_UID-->"></head>').replace(/<body(?:\s[^>]*)?>/i,m=>m+readPage('Session')+readPage('Appearance')+'<span hidden id="reportActor"><!--USER_NAME--></span>');
   // Source role markers are never nested.
   if((html.match(/<!--ROLE:/g)||[]).length!==(html.match(/<!--\/ROLE-->/g)||[]).length)throw Error('Unbalanced role marker');
   if(/<\?|\bgoogle\.script\.run\b|\son(?:click|change|submit|load|blur)\s*=/i.test(html))throw Error('Unsupported template or event attribute in '+name);

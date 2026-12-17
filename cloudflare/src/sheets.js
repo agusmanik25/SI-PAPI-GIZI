@@ -156,9 +156,17 @@ function makeSheets({transport,lock}) {
     if(['ping','listPatients'].includes(action)&&args.length!==0) invalid();
     if(action==='searchPatients'&&(args.length!==1||typeof args[0]!=='string'||args[0].length>120)) invalid();
     if(action==='getPatient'&&(args.length!==2||args.some(x=>typeof x!=='string'||x.length>120)||!key(args[0]))) invalid();
+    if(action==='summaryMonitoring'&&(!Array.isArray(args)||args.length!==1||!['day','month','year'].includes(args[0]?.period)))invalid();
     const data=await snapshot();
     if(action==='ping') return {name:data.title,ver:'sipapi-1.2.1'};
     if(action==='getPatient') return serialize(findRecord(data.p,data.m,key(args[0]),key(args[1])));
+    if(action==='summaryMonitoring'){
+      const {period}=args[0],parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])),today=parts.year+'-'+parts.month+'-'+parts.day,prefix=today.slice(0,period==='day'?10:period==='month'?7:4);
+      const patients=new Set(data.p.map(x=>JSON.stringify([key(x.cells[0]),key(x.cells[18])])));
+      const seen=new Set(),series=new Map();let measurements=0;
+      for(const {cells:r} of data.m){const d=date(r[2]),id=JSON.stringify([key(r[0]),key(r[6])]);if(goodDate(d)&&d.startsWith(prefix)&&d<=today&&patients.has(id)){seen.add(id);measurements++;const k=period==='year'?d.slice(0,7):d;series.set(k,(series.get(k)||0)+1);}}
+      return {success:true,patients:patients.size,patientsInPeriod:seen.size,measurements,period,prefix,series:[...series].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count}))};
+    }
     const list=data.p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
     if(action==='listPatients') return list.slice(0,500).map(r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])}));
     if(action==='searchPatients') {
