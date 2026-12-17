@@ -1,7 +1,7 @@
-# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.0
+# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.1
 
 ## Akses dan cakupan
-Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat memakai metode yang sudah terpublikasi. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
+Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat mencoba seluruh metode dalam Mode simulasi dan memakai metode yang memenuhi syarat publikasi dalam Mode klinis. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
 
 Metode menyimpan master pengukuran, kelompok/cakupan, sumber, tabel referensi, rumus, klasifikasi, dan kasus uji sebagai satu versi yang mandiri. Salin versi sebagai metode baru untuk menggunakan kembali struktur atau referensi. Referensi tidak menjadi tabel global yang dapat berubah dan berdampak pada perhitungan versi lain. Perubahan tidak membutuhkan edit GitHub atau deployment ulang, sepanjang rumus didukung mesin ini. Tidak ada klasifikasi klinis baru bawaan.
 
@@ -27,9 +27,9 @@ Formula menggunakan ID input angka, nilai numerik dan ID hasil rumus sebelumnya.
 1. Isi editor, pilih Siapkan simulasi, masukkan data numerik/pilihan sintetis dan jalankan simulasi.
 2. Isi nilai yang diharapkan dari pembacaan sumber/perhitungan independen, toleransi absolut yang disetujui (maks. 5% atau 0,000001), dan kategori yang diharapkan. Simpan kasus uji ke editor.
 3. Gunakan minimal dua input berbeda. Pasangkan kasus uji batas bawah/atas, satuan, kelompok dan setiap cabang rumus serta klasifikasi yang relevan. Uji kasus di luar cakupan secara manual melalui simulasi; gagal harus jelas dan tidak menghasilkan klasifikasi fiktif.
-4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf belum dapat diakses pengguna. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi dan catatan verifikasi klinis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
+4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf dapat dicoba pengguna Asuhan Gizi hanya dalam Mode simulasi dengan kasus uji sintetis yang tersimpan. Masukan klinis dan cetak tidak tersedia untuk draf. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi dan catatan verifikasi klinis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
 5. Setelah publikasi, pengguna akan mendapat versi aktif saat memuat ulang. Perubahan editor menghasilkan versi baru yang terpisah, bukan mengubah versi lama. Riwayat versi dan pengguna tersedia. Nonaktifkan versi aktif untuk menghentikan penggunaan. Jika perlu mengembalikan solusi lama, buka versi lama, ajukan draf baru dari versi itu, uji dan publikasikan sesuai prosedur. Tidak ada penghapusan versi.
-6. Pengguna memilih kelompok dan metode, memasukkan semua pengukuran numerik/pilihan, lalu hitung atau cetak. Hasil menampilkan metode, versi, nilai, kategori (jika cocok), sumber. Permintaan menggunakan versi yang sudah nonaktif/berubah ditolak sampai daftar metode dimuat ulang. IMT numerik lokal tetap tersedia.
+6. Dalam Mode klinis, pengguna memilih kelompok dan metode, memasukkan semua pengukuran numerik/pilihan, lalu hitung atau cetak. Hasil menampilkan metode, versi, nilai, kategori (jika cocok), sumber. Permintaan menggunakan versi yang sudah nonaktif/berubah ditolak sampai daftar metode dimuat ulang. IMT numerik lokal tetap tersedia.
 
 
 ## 5. Impor paket metode dan referensi
@@ -38,7 +38,7 @@ Formula menggunakan ID input angka, nilai numerik dan ID hasil rumus sebelumnya.
 3. Klik Periksa isi paket. Server memvalidasi struktur pengukuran, ekspresi matematika terbatas, tabel, sumber dan kategori; menampilkan hasil kasus uji, versi terbaru/aktif serta versi draf berikutnya. Pratinjau tidak menulis database. ID ganda dan definisi yang tidak valid menggagalkan seluruh paket.
 4. Jika ID telah tersedia, centang izin versi draf baru secara eksplisit; versi aktif dan data historis tetap utuh. Perubahan versi aktif/terbaru sejak pratinjau membuat impor ditolak; periksa kembali.
 5. Klik Impor semua sebagai draf dan konfirmasi. Semua draf disimpan dalam satu batch atomik bersama satu audit impor. Tidak ada metode yang dipublikasikan otomatis; jika hasil tidak terkonfirmasi, cek daftar versi sebelum mengulang.
-6. Buka tiap draf, periksa sumber, populasi, formula, batas input, hasil dan kasus uji. Referensi dengan label [PERLU DILENGKAPI] memblokir publikasi. Isi identitas sumber yang benar, buat versi draf baru dan ikuti proses verifikasi klinis. Label tersebut adalah pagar teknis, bukan pengganti verifikasi referensi independen.
+6. Buka tiap draf, periksa sumber, populasi, formula, batas input, hasil dan kasus uji. Referensi dengan label [PERLU DILENGKAPI] memblokir publikasi. Isi identitas sumber yang benar, buat versi draf baru dan ikuti proses verifikasi klinis. Nama berawalan [SIMULASI], opsi konfirmasi Ya - simulasi, dan contoh latihan juga memblokir publikasi. Pagar teknis tersebut bukan pengganti verifikasi referensi independen.
 7. Paket-Draf-Antropometri-AZURA.json yang disertakan dalam ZIP berisi empat varian dari dua metode (bukan seluruh isi buku). Hasil uji aritmetika sintetis bukan validasi klinis. Sumber buku belum memiliki identitas penulis/tahun lengkap; sebelas metode lainnya belum dikemas karena informasi sumber, cakupan atau rumus memerlukan verifikasi. Jangan gunakan pada pasien sebelum proses verifikasi institusi tuntas.
 
 ## Contoh struktur untuk latihan (NON-KLINIS, jangan publikasikan)

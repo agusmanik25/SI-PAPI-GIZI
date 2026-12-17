@@ -210,13 +210,18 @@ function parseImport(raw){
 }
 const pendingSources=d=>d.sources.some(s=>[s.title,s.author,s.location].some(v=>v.includes('[PERLU DILENGKAPI]')));
 const demoSources=d=>d.sources.some(s=>s.id==='latihan'&&s.title==='Contoh aritmetika internal (bukan buku klinis)');
+// Explicit training-only declarations in imported AZURA definitions survive source edits.
+const trainingOnly=d=>/^\[SIMULASI\]/i.test(d.name)||d.fields.some(f=>f.type==='select'&&f.options.some(v=>/^Ya - simulasi$/i.test(v)));
+const reviewRequired=d=>pendingSources(d)||demoSources(d)||trainingOnly(d);
+const enoughTests=d=>d.tests.length>=2&&new Set(d.tests.map(t=>JSON.stringify(t.input))).size>=2;
+const eligibleClinical=compiled=>!reviewRequired(compiled.d)&&enoughTests(compiled.d)&&testAll(compiled).every(t=>t.passed);
 function planImport(book,raw){
  const pack=parseImport(raw),existing=registry(book).methods;
  return {title:pack.title,notes:pack.notes,entries:pack.methods.map(({methodId,compiled})=>{
   const m=existing.get(methodId),latest=m?.latest??0;
   const tests=testAll(compiled),d=compiled.d;
   return {methodId,compiled,latest,active:m?.active??null,version:latest+1,name:d.name,group:d.group,tests,
-   reviewRequired:pendingSources(d)||demoSources(d),sourceCount:d.sources.length,outputCount:d.outputs.length,classificationCount:d.classifications.length};
+   reviewRequired:reviewRequired(d),sourceCount:d.sources.length,outputCount:d.outputs.length,classificationCount:d.classifications.length};
  })};
 }
 const showPlan=x=>x.entries.map(({compiled,...e})=>e);
@@ -250,16 +255,54 @@ export function publishVersion(book,a,arg){admin(a);object(arg,'Parameter publik
  const compiled=validateDefinition(v.definition);
  check(!pendingSources(compiled.d),'Referensi masih ditandai perlu dilengkapi. Perbaiki sumber dan simpan draf baru sebelum publikasi.');
  check(!demoSources(compiled.d),'Contoh latihan tidak dapat dipublikasikan. Ganti dengan sumber referensi dan metode yang telah disahkan.');
- check(compiled.d.tests.length>=2&&new Set(compiled.d.tests.map(t=>JSON.stringify(t.input))).size>=2,'Minimal dua kasus uji berbeda diperlukan.');
+ check(!trainingOnly(compiled.d),'Metode khusus simulasi tidak dapat dipublikasikan. Tinjau cakupan dan sumber klinis, lalu simpan definisi baru yang disahkan.');
+ check(enoughTests(compiled.d),'Minimal dua kasus uji berbeda diperlukan.');
  const tests=testAll(compiled);check(tests.every(t=>t.passed),'Seluruh kasus uji harus lulus sebelum publikasi.');
  appendEvent(book,a,m.id,arg.version,'PUBLISH','',reason);return {success:true,message:'Versi '+arg.version+' dipublikasikan. Versi sebelumnya tetap tersimpan.'};
 }
 export function deactivateVersion(book,a,arg){admin(a);object(arg,'Parameter nonaktif tidak valid.');const {m}=methodAt(book,arg.methodId,arg.version);check(m.active===arg.version,'Versi aktif telah berubah. Muat ulang daftar.');
  const reason=str(arg.reason,400,'Alasan penonaktifan wajib diisi.');appendEvent(book,a,m.id,arg.version,'DEACTIVATE','',reason);return {success:true,message:'Metode dinonaktifkan. Seluruh versi tetap tersimpan.'};
 }
-export function catalog(book,a){clinical(a);return {success:true,methods:[...registry(book).methods.values()].filter(m=>m.active!==null).map(m=>{const v=m.versions.get(m.active),{d}=validateDefinition(v.definition);return {id:m.id,version:m.active,name:d.name,group:d.group,scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt};})};}
+export function catalog(book,a){
+ clinical(a);const methods=[];
+ for(const m of registry(book).methods.values()){
+  if(m.active===null)continue;
+  const v=m.versions.get(m.active),compiled=validateDefinition(v.definition),{d}=compiled;
+  if(!eligibleClinical(compiled))continue;
+  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
+ }
+ return {success:true,methods};
+}
 export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter perhitungan tidak valid.');const {m,v}=methodAt(book,arg.methodId,arg.version);
  check(m.active===arg.version,'Metode atau versi sudah berubah. Muat ulang daftar sebelum menghitung.');
- const compiled=validateDefinition(v.definition),results=calculateDefinition(compiled,arg.input);
+ const compiled=validateDefinition(v.definition);
+ check(eligibleClinical(compiled),'Versi ini tidak memenuhi syarat publikasi klinis. Hubungi administrator.');
+ const results=calculateDefinition(compiled,arg.input);
  return {success:true,method:{id:m.id,version:m.active,name:compiled.d.name,group:compiled.d.group,scope:compiled.d.scope,sources:compiled.d.sources,publishedAt:v.publishedAt},results};
+}
+// Simulation is separate from clinical calculation. Only stored synthetic test cases are accepted.
+export function simulationCatalog(book,a){
+ clinical(a);const methods=[];
+ for(const m of registry(book).methods.values()){
+  const v=m.versions.get(m.latest),compiled=validateDefinition(v.definition),{d}=compiled;
+  const active=m.active===null?null:eligibleClinical(m.active===m.latest?compiled:validateDefinition(m.versions.get(m.active).definition))?m.active:null;
+  const blocked=reviewRequired(d);
+  const status=/^\[SIMULASI\]/i.test(d.name)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':trainingOnly(d)?'simulation_only':active===m.latest?'active':m.active===m.latest?'blocked':v.publishedAt?'inactive':'draft';
+  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
+ }
+ return {success:true,mode:'simulation',methods};
+}
+export function runSimulationCase(book,a,arg){
+ clinical(a);object(arg,'Parameter simulasi tidak valid.');
+ check(Object.keys(arg).length===3&&['methodId','version','caseIndex'].every(k=>own(arg,k)),'Simulasi hanya menerima metode, versi, dan nomor kasus uji tersimpan.');
+ const {m,v}=methodAt(book,arg.methodId,arg.version);
+ check(m.latest===arg.version,'Versi simulasi telah berubah. Muat ulang daftar metode.');
+ const compiled=validateDefinition(v.definition),{d}=compiled;
+ check(Number.isSafeInteger(arg.caseIndex)&&arg.caseIndex>=0&&arg.caseIndex<d.tests.length,'Kasus uji sintetis tidak ditemukan.');
+ const t=d.tests[arg.caseIndex];
+ const inputs=d.fields.map(f=>({label:f.label,unit:f.unit,value:t.input[f.id]}));
+ let results;
+ try{results=calculateDefinition(compiled,t.input).map(x=>({...x,expected:t.expected[x.id].value,tolerance:t.expected[x.id].tolerance,expectedCategory:t.expected[x.id].category,passed:Math.abs(x.value-t.expected[x.id].value)<=t.expected[x.id].tolerance&&(!compiled.classifiers.has(x.id)||x.category===t.expected[x.id].category)}));}
+ catch{return {success:true,mode:'simulation',method:{id:m.id,version:m.latest,name:d.name},caseIndex:arg.caseIndex,inputs,results:[],passed:false,calculationFailed:true};}
+ return {success:true,mode:'simulation',method:{id:m.id,version:m.latest,name:d.name},caseIndex:arg.caseIndex,inputs,results,passed:results.every(x=>x.passed),calculationFailed:false};
 }

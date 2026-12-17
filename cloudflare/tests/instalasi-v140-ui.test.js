@@ -23,3 +23,12 @@ test('xlsx stored ZIP entries have inline strings, numeric temperature and escap
  assert.equal(files.size,5);const xml=files.get('xl/worksheets/sheet1.xml');
  assert.match(xml,/t="inlineStr".*000123/);assert.match(xml,/=1\+1 &amp; &lt;Uji&gt;/);assert.match(xml,/<v>-4\.2<\/v>/);assert.ok(!xml.includes('<f>'));assert.equal(dv.getUint32(i,true),0x02014b50);
 });
+test('v141 anthropometry page separates clinical print and synthetic simulation for clinical users',()=>{
+ const html=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');
+ assert.match(html,/id="clinicalTab" aria-pressed="true"/);assert.match(html,/id="simulationMode" hidden/);
+ assert.match(html,/KHUSUS SIMULASI — BUKAN UNTUK PASIEN/);assert.match(html,/id="simFilter"/);
+ assert.match(html,/run\('runAnthroSimulationCase',\{methodId:m.id,version:m.version,caseIndex\}\)/);
+ assert.match(html,/if\(mode!=='clinical'\|\|!lastResult\|\|!current\)return;/);
+ assert.match(html,/@media print\{#simulationMode,#anthroModes\{display:none!important\}/);
+ assert.ok(!html.includes('page=antropometri_admin'));
+});

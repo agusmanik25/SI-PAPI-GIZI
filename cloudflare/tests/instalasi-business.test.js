@@ -42,8 +42,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('29 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,29);
+test('31 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,31);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -347,4 +347,76 @@ test('anthro failed confirmation/commit does not return successful import or cre
  const p=await call('previewAnthroImport',[{package:pack}]);client.fail=true;
  await assert.rejects(()=>call('importAnthroDrafts',[{package:pack,expected:importExpected(p),confirmed:true,allowExisting:false}]),/tidak dapat dikonfirmasi/);
  assert.equal(client.writes.length,0);assert.deepEqual((await call('getAnthroAdmin')).methods,[]);assert.equal((await call('getAuditHistory',[{module:'asuhan'}])).total,0);
+});
+
+test('v141 simulation catalog and preset RPC require Asuhan; no access to patient sheets or writes',async()=>{
+ const {call,client}=setup();
+ for(const [method,args] of [['getAnthroSimulationCatalog',[]],['runAnthroSimulationCase',[{}]]]){
+  for(const actor of [temperature,{...admin,asuhan:false},{uid:'',asuhan:true}])await assert.rejects(()=>call(method,args,actor),{status:403});
+ }
+ assert.equal(client.reads.length,0);
+ assert.deepEqual((await call('getAnthroSimulationCatalog',[],clinical)).methods,[]);
+ await call('saveAnthroDraft',[{methodId:'sim_uji',expectedLatest:0,definition:anthroDef()}]);
+ client.reads.length=0;client.writes.length=0;
+ const cat=await call('getAnthroSimulationCatalog',[],clinical);
+ assert.equal(cat.mode,'simulation');assert.equal(cat.methods.length,1);
+ assert.equal(cat.methods[0].status,'draft');assert.equal(cat.methods[0].caseCount,2);assert.equal(cat.methods[0].activeVersion,null);
+ for(const key of ['definition','tests','tables','author','uid','events'])assert.ok(!Object.hasOwn(cat.methods[0],key));
+ const args={methodId:'sim_uji',version:1,caseIndex:0};
+ const result=await call('runAnthroSimulationCase',[args],clinical);
+ assert.equal(result.mode,'simulation');assert.equal(result.passed,true);assert.equal(result.results[0].value,10);assert.equal(result.results[0].expected,10);
+ for(const a of [{...args,input:{x:8,kelompok:'A'}},{...args,definition:anthroDef()},{...args,caseIndex:-1},{...args,caseIndex:2},{...args,caseIndex:'0'},{...args,version:99}])assert.equal((await call('runAnthroSimulationCase',[a],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{methodId:'sim_uji',version:1,input:{x:5,kelompok:'A'}}],clinical)).success,false);
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
+ assert.equal(client.writes.length,0);assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&(!x.names||x.names.every(n=>n==='SI_PAPI_ANTRO_METODE'))));
+});
+test('v141 keeps older published clinical version while simulating latest draft; stale simulation denied',async()=>{
+ const {call}=setup(),key='sim_versi';
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:anthroDef()}]);
+ const publish={methodId:key,version:1,confirmed:true,reason:'Uji sintetis'};
+ assert.equal((await call('publishAnthro',[publish])).success,true);
+ let m=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];assert.equal(m.status,'active');assert.equal(m.activeVersion,1);
+ const d=anthroDef();d.sources[0].location='[PERLU DILENGKAPI]';
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:d}]);
+ m=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];assert.equal(m.status,'source_pending');assert.equal(m.version,2);assert.equal(m.activeVersion,1);
+ assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:1,caseIndex:0}],clinical)).success,false);
+ assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:2,caseIndex:0}],clinical)).passed,true);
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods[0].version,1);
+ assert.equal((await call('calculateAnthro',[{methodId:key,version:1,input:{x:5,kelompok:'A'}}],clinical)).success,true);
+ assert.equal((await call('publishAnthro',[{...publish,version:2}])).success,false);
+ assert.equal((await call('deactivateAnthro',[{methodId:key,version:1,reason:'Uji'}])).success,true);
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
+ assert.equal((await call('getAnthroSimulationCatalog',[],clinical)).methods[0].activeVersion,null);
+});
+test('v141 training-only remains blocked even when bibliography marker removed',async()=>{
+ const {call,client}=setup();
+ for(const [key,modify] of [
+  ['sim_name',d=>d.name='[SIMULASI] Metode uji'],
+  ['sim_option',d=>d.fields.push({id:'konfirmasi',label:'Khusus sintetis',unit:'',type:'select',options:['Ya - simulasi']})],
+ ]){
+  const d=anthroDef();modify(d);
+  if(key==='sim_option')d.tests.forEach(t=>t.input.konfirmasi='Ya - simulasi');
+  assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:d}])).success,true);
+  const p=await call('publishAnthro',[{methodId:key,version:1,confirmed:true,reason:'Uji sintetis'}]);assert.equal(p.success,false);assert.match(p.error,/khusus simulasi/i);
+  // Old/manual PUBLISH event must not bypass clinical guard.
+  client.rows('ASUHAN_SPREADSHEET_ID','SI_PAPI_ANTRO_METODE').push([key,1,'PUBLISH',new Date().toISOString(),'legacy','legacy','','Uji lama']);
+  assert.equal((await call('calculateAnthro',[{methodId:key,version:1,input:d.tests[0].input}],clinical)).success,false);
+ }
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
+ const cat=await call('getAnthroSimulationCatalog',[],clinical);assert.ok(cat.methods.every(m=>m.status==='simulation_only'&&m.activeVersion===null));
+});
+test('v141 absent cases, failed expectations and calculation errors stay nonclinical',async()=>{
+ const {call}=setup();
+ for(const [key,modify] of [
+  ['no_cases',d=>d.tests=[]],
+  ['mismatch',d=>d.tests[0].expected.hasil.value=99],
+  ['bad_domain',d=>d.outputs[0].expression='1/(x-x)'],
+ ]){
+  const d=anthroDef();modify(d);assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:d}])).success,true);
+  const r=await call('runAnthroSimulationCase',[{methodId:key,version:1,caseIndex:0}],clinical);
+  if(key==='no_cases')assert.equal(r.success,false);else{assert.equal(r.success,true);assert.equal(r.passed,false);assert.equal(r.calculationFailed,key==='bad_domain');}
+  assert.equal((await call('publishAnthro',[{methodId:key,version:1,confirmed:true,reason:'Uji'}])).success,false);
+ }
+ assert.equal((await call('getAnthroSimulationCatalog',[],clinical)).methods.find(m=>m.id==='no_cases').caseCount,0);
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
 });
