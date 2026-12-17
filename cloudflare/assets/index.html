@@ -106,6 +106,12 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
   }
 }
 </style>
+<style id="sipapi-v140-unified" media="screen">
+:root{--green:#087c83;--dark:#086269;--ink:#16383f;--muted:#526b73;--line:#d9e5e8;--bg:#f2f7f8}
+:where(#sipapi-nav){border-bottom:1px solid #d9e5e8}
+:where(button,input,select,textarea,a):focus-visible{outline:3px solid #65cfce;outline-offset:2px}
+@media(max-width:600px){:where(input,select,textarea){font-size:16px!important}:where(button,.btn){min-height:44px}:where(#sipapi-nav){max-width:100%;overflow-x:auto}:where(.table-responsive,.tablewrap){overflow-x:auto;max-width:100%}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -135,6 +141,7 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <section id="adminSection" hidden>
 <div class="manage-head"><div><h2>Manajemen Pengguna</h2><p>Kelola profil, status akun, dan akses aplikasi.</p></div><button type="button" class="btn" id="addUser" disabled>+ Tambah pengguna</button></div>
 <div class="stats"><div class="stat"><strong id="statAll">–</strong><span>Total pengguna</span></div><div class="stat"><strong id="statActive">–</strong><span>Aktif</span></div><div class="stat"><strong id="statInactive">–</strong><span>Nonaktif</span></div></div>
+<div id="manageInstalasi" hidden class="manage-head"><div><h3>Pengaturan Instalasi Gizi</h3><p>Master ruangan dan petugas, batas standar suhu, riwayat aktivitas.</p></div><a class="btn" href="/apps/instalasi?page=admin">Kelola master dan batas suhu</a><a class="btn" id="manageAnthro" hidden href="/apps/instalasi?page=antropometri_admin">Kelola antropometri</a></div>
 <div id="adminBanner" class="admin-banner" hidden></div>
 <div class="admin-box"><div class="filters"><input id="userSearch" type="search" placeholder="Cari nama, username, email, atau unit..." aria-label="Cari pengguna"><select id="userFilter" aria-label="Filter status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select><button type="button" class="table-btn" id="refreshUsers">Muat ulang</button></div>
 <div class="table-wrap"><table class="users-table"><thead><tr><th>Pengguna</th><th>Unit kerja</th><th>Role</th><th>Status</th><th>Akses aplikasi</th><th>Tindakan</th></tr></thead><tbody id="userRows"></tbody></table></div><p class="admin-status" id="adminStatus" role="status">Memuat pengguna…</p></div>
@@ -206,7 +213,7 @@ const NEW_APPS=[['asuhanBtn','asuhanStatus','accessAsuhan'],['suhuBtn','suhuStat
 function showNewApps(p,waiting=false){for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?'Akses diberikan':'Hubungi administrator untuk meminta akses.';}}
 function resetDashboard() { showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('ncpBtn').disabled=true; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
-function showDashboard(user,p) { profile=p; showNewApps(p); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
+function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
 get('togglePassword').onclick=()=>{const p=get('password'),show=p.type==='password'; p.type=show?'text':'password'; get('togglePassword').textContent=show?'Tutup':'Lihat'; get('togglePassword').setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');};
 const configReady = ['apiKey','authDomain','projectId','appId'].every(k=>typeof firebaseConfig[k]==='string'&&firebaseConfig[k].trim()&&!firebaseConfig[k].startsWith('GANTI_'));
 if(configReady){

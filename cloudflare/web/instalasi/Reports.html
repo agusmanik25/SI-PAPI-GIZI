@@ -1,0 +1,32 @@
+<style>
+.report-print{display:none}
+@media print{body.printing > :not(.report-print.active){display:none!important}body.printing .report-print.active{display:block!important;position:static;width:100%;padding:10mm;background:white;color:#111;font:11pt system-ui}body.printing .report-print.active table{width:100%;border-collapse:collapse;font-size:9pt}body.printing .report-print.active td,body.printing .report-print.active th{border:1px solid #aaa;padding:4px;text-align:left;overflow-wrap:anywhere}body.printing .report-print.active tr{break-inside:avoid}body.printing .report-print.active h2{margin:0 0 8px}body.printing .report-print.active p{color:#222}body.printing .report-print.active thead{display:table-header-group}}
+</style>
+<script>
+// Minimal local OOXML writer. Inline strings are never spreadsheet formulas.
+function makeXlsx(rows){
+ const enc=new TextEncoder(),xml=v=>String(v??'').replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const head='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
+ const sheet=head+'<worksheet xmlns="'+ns+'"><sheetData>'+rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const id=col(j)+(i+1);return typeof v==='number'&&Number.isFinite(v)?'<c r="'+id+'"><v>'+v+'</v></c>':'<c r="'+id+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}).join('')+'</row>').join('')+'</sheetData></worksheet>';
+ const files={
+  '[Content_Types].xml':head+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+  '_rels/.rels':head+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  'xl/workbook.xml':head+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':head+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml':sheet};
+ const crc=data=>{let c=0xffffffff;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+ const parts=[],dir=[];let offset=0,size=0;
+ for(const [path,content] of Object.entries(files)){
+  const name=enc.encode(path),data=enc.encode(content),sum=crc(data);
+  const h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,sum,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);
+  const c=new Uint8Array(46),w=new DataView(c.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint32(16,sum,true);w.setUint32(20,data.length,true);w.setUint32(24,data.length,true);w.setUint16(28,name.length,true);w.setUint32(42,offset,true);
+  parts.push(h,name,data);dir.push(c,name);offset+=h.length+name.length+data.length;size+=c.length+name.length;
+ }
+ const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,Object.keys(files).length,true);e.setUint16(10,Object.keys(files).length,true);e.setUint32(12,size,true);e.setUint32(16,offset,true);
+ const out=new Uint8Array(offset+size+22);let pos=0;for(const p of [...parts,...dir,end]){out.set(p,pos);pos+=p.length;}return out;
+}
+function downloadXlsx(name,rows){const url=URL.createObjectURL(new Blob([makeXlsx(rows)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=name+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function witaDateTime(value=new Date()){const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Makassar',dateStyle:'medium',timeStyle:'short'}).format(d)+' WITA';}
+function printReport(id,title,description,headers,rows){const el=document.getElementById(id);el.replaceChildren();const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=description+' | Dicetak '+witaDateTime();const t=document.createElement('table'),thead=t.createTHead(),tr=thead.insertRow();headers.forEach(s=>{const th=document.createElement('th');th.textContent=s;tr.append(th);});const tb=t.createTBody();for(const row of rows){const r=tb.insertRow();row.forEach(v=>{r.insertCell().textContent=v==null||v===''?'—':String(v);});}el.append(h,p,t);el.classList.add('active');document.body.classList.add('printing');try{window.print();}finally{document.body.classList.remove('printing');el.classList.remove('active');el.replaceChildren();}}
+</script>

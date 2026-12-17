@@ -2,19 +2,25 @@ import {AppError} from './errors.js';
 import {SnapshotBook} from './sheets.js';
 import {GoogleSheetsClient} from './google.js';
 import {createCore} from './core.js';
+import {ANTHRO_SHEET} from './anthropometry.js';
+import {MASTER_CONFIG,TEMP_CONFIG,AUDIT_SHEET,appendAudit} from './management.js';
 
 export const API=Object.freeze({
  getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:0},getConfigurationStatus:{role:'admin',args:0},
  getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
  cariPasienDewasaByRM:{role:'asuhan',args:1},
  hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
- getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true}
+ getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
+ getMasterAdmin:{role:'admin',args:1,moduleArg:true},previewMasterRename:{role:'admin',args:1,moduleArg:true},renameMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setTemperatureLimit:{role:'admin',args:1,module:'suhu',write:true},getAuditHistory:{role:'admin',args:1,moduleArg:true},
+ getAnthroCatalog:{role:'asuhan',args:0},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
 });
 export function authorizeMethod(method,args,actor){
   if(!Object.hasOwn(API,method))throw new AppError('Fungsi tidak ditemukan.',404);
   const spec=API[method];
   if(!actor?.uid||(!actor.asuhan&&!actor.suhu)|| (spec.role!=='any'&&!actor[spec.role]))throw new AppError('Akses ditolak.',403);
   if(!Array.isArray(args)||args.length>spec.args||(!spec.optional&&args.length!==spec.args))throw new AppError('Parameter tidak valid.');
+  const module=spec.moduleArg?args[0]?.module:spec.module;
+  if((spec.moduleArg||spec.module)&&(!['asuhan','suhu'].includes(module)||actor[module]!==true))throw new AppError('Akses ditolak. Hak modul diperlukan.',403);
   return spec;
 }
 const masters=['Ruangan','Nama_Nutrisionis'];
@@ -32,21 +38,27 @@ export function formatDate(date,tz,format){
 }
 function asuhanNames(method,arg,env){
   switch(method){
-   case 'getDaftarRuangan':return ['Ruangan'];
-   case 'getDaftarNutrisionis':return ['Nama_Nutrisionis'];
+   case 'getDaftarRuangan':return ['Ruangan',MASTER_CONFIG];
+   case 'getDaftarNutrisionis':return ['Nama_Nutrisionis',MASTER_CONFIG];
 
    case 'getRiwayatDewasa':case 'cariPasienDewasaByRM':return [adult];
    case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','false').toLowerCase()==='true'?[adult]:null;
 
-   case 'hitungGiziDewasa':return [...masters,adult];
+   case 'hitungGiziDewasa':return [...masters,adult,MASTER_CONFIG];
+   case 'getMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
+   case 'setMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
+   case 'previewMasterRename':case 'renameMasterAdmin':return arg?.module==='asuhan'?[...masters,adult,MASTER_CONFIG]:null;
+   case 'getAuditHistory':return arg?.module==='asuhan'?[AUDIT_SHEET]:null;
+   case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
    case 'getDashboardData':return [adult];
-   case 'getConfigurationStatus':return [...masters,adult];
+   case 'getConfigurationStatus':return [...masters,adult,MASTER_CONFIG,ANTHRO_SHEET];
    default:return null;
   }
 }
 async function bookFor(client,env,module,write,tz){
   const id=config(env,module==='suhu'?'TEMP_SPREADSHEET_ID':'ASUHAN_SPREADSHEET_ID');
   if(!id)throw new AppError('Konfigurasi database '+module+' belum tersedia.',503);
+  if(id===config(env,module==='suhu'?'ASUHAN_SPREADSHEET_ID':'TEMP_SPREADSHEET_ID'))throw new AppError('Konfigurasi database asuhan dan suhu harus menggunakan spreadsheet yang berbeda.',503);
   if(id===config(env,'FORBIDDEN_SHEET_ID'))throw new AppError('Database modul Instalasi harus dipisahkan dari database Status Gizi.',503);
   const metadata=await client.metadata(id);
   const book=new SnapshotBook(id,metadata,write);
@@ -54,7 +66,11 @@ async function bookFor(client,env,module,write,tz){
   return book;
 }
 async function loadSuhu(client,env,book,method,arg){
-  await book.load(client,tempMaster);
+  if(method==='getAuditHistory'){await book.load(client,[AUDIT_SHEET]);return;}
+  const adminOnly=['getMasterAdmin','setMasterAdmin','setTemperatureLimit'].includes(method);
+  await book.load(client,[...tempMaster,MASTER_CONFIG,TEMP_CONFIG]);
+  if(API[method]?.write)await book.load(client,[AUDIT_SHEET],{headerOnly:true});
+  if(adminOnly)return;
   const mode=config(env,'TEMP_STORAGE_MODE','PER_ROOM').toUpperCase();
   if(mode==='CENTRAL'){await book.load(client,['Pencatatan_Suhu']);return;}
   if(mode!=='PER_ROOM')throw new AppError('Mode penyimpanan suhu tidak valid.');
@@ -64,7 +80,7 @@ async function loadSuhu(client,env,book,method,arg){
   const start=skip?2:1;if(master.getLastRow()<start)return;
   const rooms=master.getRange(start,1,master.getLastRow()-start+1,1).getDisplayValues().map(r=>r[0].trim()).filter(Boolean);
   const selected=(method==='saveTemperatureRecord'||method==='getSuhuData')&&typeof arg?.ruangan==='string'&&arg.ruangan.trim()!==''?arg.ruangan.trim():null;
-  const allowed=(selected?rooms.filter(r=>r===selected):rooms).map(norm).filter(x=>!['list_ruangan','pencatat_suhu','pencatatan_suhu'].includes(x));
+  const allowed=(selected?rooms.filter(r=>r===selected):rooms).map(norm).filter(x=>!['list_ruangan','pencatat_suhu','pencatatan_suhu'].includes(x)&&!/^si_papi_/.test(x));
   const names=book.getSheets().filter(s=>allowed.includes(norm(s.getName()))).map(s=>s.getName());
   await book.load(client,names);
 }
@@ -76,7 +92,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   const books=new Map(),failures=new Map(),events=[];
   const combined=method==='getDashboardData'||method==='getConfigurationStatus';
   const asuhan=actor.asuhan?asuhanNames(method,args[0],env):null;
-  const suhu=actor.suhu&&(combined||['getAppData','getSuhuData','saveTemperatureRecord'].includes(method));
+  const suhu=actor.suhu&&(combined||['getAppData','getSuhuData','saveTemperatureRecord','setTemperatureLimit'].includes(method)||(['getMasterAdmin','setMasterAdmin','getAuditHistory','previewMasterRename','renameMasterAdmin'].includes(method)&&args[0]?.module==='suhu'));
   const stage=async(module,fn)=>{
     let phase='metadata atau zona waktu';
     try{const book=await bookFor(clientInstance,env,module,write,tz);phase='pembacaan tab';await fn(book);books.set(module,book);}
@@ -86,7 +102,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
     }
   };
   // Read only the sheets needed for the permitted endpoint and selected module.
-  if(asuhan)await stage('asuhan',book=>book.load(clientInstance,asuhan));
+  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan);if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
   if(suhu)await stage('suhu',book=>loadSuhu(clientInstance,env,book,method,args[0]));
   const runtime={
     actor,timezone:tz,prop:(name,fallback)=>config(env,name,fallback),
@@ -100,6 +116,8 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   if(write&&result?.success===true){
     const changed=[...books.values()].filter(b=>b.pending.length>0);
     if(changed.length!==1)throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);
+    if(events.length!==1)throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Aksi audit belum tersedia.',503);
+    appendAudit(changed[0],actor,events[0].action);
     try{await changed[0].commit(clientInstance);}
     catch(e){if(e instanceof AppError&&e.status===503)throw e;throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);}
     for(const event of events)logger.info?.(JSON.stringify(event));

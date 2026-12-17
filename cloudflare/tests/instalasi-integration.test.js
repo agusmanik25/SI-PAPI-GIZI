@@ -37,6 +37,9 @@ test('protected new pages: session, explicit rights, wrong page, no public asset
  assert.equal((await u.call('/apps/instalasi?page=asuhan')).status,200);
  assert.equal((await u.call('/apps/instalasi?page=suhu_form')).status,403);
  assert.equal((await u.call('/apps/instalasi?page=suhu_grafik')).status,403);
+ assert.equal((await u.call('/apps/instalasi?page=admin')).status,403);
+ assert.equal((await u.call('/apps/instalasi?page=antropometri_admin')).status,403);
+ const onlySuhuAdmin=setup({role:'admin',accessSuhu:true});assert.equal((await onlySuhuAdmin.call('/apps/instalasi?page=antropometri_admin')).status,403);
  assert.equal((await u.call('/apps/instalasi?page=constructor')).status,404);
  for(const path of ['/private/instalasi.html','/web/instalasi/IndexAsuhan.html','/src/instalasi/core.js','/apps/instalasi/IndexAsuhan.html','/instalasi-write'])assert.equal((await u.call(path)).status,404,path);
  assert.equal(u.assets.length,0);
@@ -133,9 +136,9 @@ test('portal cards only after login, new rights handled in admin UI and rules na
  const rules=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');assert.match(rules,/accessAsuhan is bool/);assert.match(rules,/accessSuhu is bool/);assert.match(rules,/allow update: if isAdmin\(\) && request.auth.uid != uid/);assert.match(rules,/allow delete: if false/);assert.match(rules,/allow read, write: if false/);
  const config=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));assert.equal(config.assets.run_worker_first,true);assert.equal(config.preview_urls,false);assert.deepEqual(config.migrations,[{tag:'v1',new_sqlite_classes:['SheetsDatabase']},{tag:'v2',new_sqlite_classes:['InstalasiWriteLock']}]);
 });
-test('all five new templates compile; portal and module navigation is same-origin only',async()=>{
+test('all eight templates compile; portal and module navigation is same-origin only',async()=>{
  const u=setup({role:'admin',accessAsuhan:true,accessSuhu:true});
- for(const page of ['home','asuhan','suhu_form','suhu_grafik']){
+ for(const page of ['home','asuhan','suhu_form','suhu_grafik','admin','antropometri','antropometri_admin']){
   const r=await u.call('/apps/instalasi?page='+page),h=await r.text();assert.equal(r.status,200,page);
   assert.doesNotMatch(h,/<!--(?:INCLUDE:|ROLE:|\/ROLE|USER_NAME)|\son[a-z]+\s*=\s*["']|google\.script\.run|\/cdn-cgi\/access\/logout|href="\/\?page=/i);
   for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],/nonce="/);new vm.Script(m[2]);}

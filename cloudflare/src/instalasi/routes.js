@@ -31,7 +31,7 @@ export function instalasiEnv(env){
 export function instalasiPage(request,actor){
  const page=String(new URL(request.url).searchParams.get('page')||'home').toLowerCase();
  if(!Object.hasOwn(routes,page))throw new Problem(404,'Halaman tidak ditemukan.');
- const denied=routes[page]&&!actor[routes[page]];
+ const denied=routes[page]&&(routes[page]==='adminAsuhan'?!(actor.admin&&actor.asuhan):!actor[routes[page]]);
  const nonce=encode64(crypto.getRandomValues(new Uint8Array(18)));
  const csp="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
  return {response:new Response(request.method==='HEAD'?null:renderPage(denied?'denied':page,actor,nonce),{status:denied?403:200,headers:{'Content-Type':'text/html; charset=utf-8'}}),csp};

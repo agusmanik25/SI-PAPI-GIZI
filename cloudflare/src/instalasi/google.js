@@ -70,13 +70,13 @@ export class GoogleSheetsClient {
     const query=new URLSearchParams({fields:'properties(timeZone),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount),sheetType))'});
     return this.request(this.validId(id)+'?'+query);
   }
-  async readSheets(id,names){
+  async readSheets(id,names,{headerOnly=false}={}){
     if(!names.length)return [];
     const all=[];
     // Metadata and data fetched by exact user-independent sheet names. No direct arbitrary range RPC.
     for(let i=0;i<names.length;i+=12){
       const query=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,effectiveFormat(numberFormat(type))))))'});
-      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'");
+      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'"+(headerOnly?"!A1:E1":""));
       const res=await this.request(this.validId(id)+'?'+query);
       all.push(...(res.sheets||[]));
     }

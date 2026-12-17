@@ -6,7 +6,7 @@ function expand(name,stack=[]){
   return readPage(name).replace(/<!--INCLUDE:([A-Za-z]+)-->/g,(_,sub)=>expand(sub,[...stack,name]));
 }
 const pages={};
-for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['denied','AccessDenied','Akses terbatas']]){
+for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
   let html=expand(name);
   // Source role markers are never nested.
   if((html.match(/<!--ROLE:/g)||[]).length!==(html.match(/<!--\/ROLE-->/g)||[]).length)throw Error('Unbalanced role marker');

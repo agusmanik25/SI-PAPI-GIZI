@@ -85,10 +85,10 @@ export class SnapshotBook {
   assertWrite(){if(!this.write)throw new AppError('Operasi tulis tidak diizinkan.',403);}
   getSheetByName(name){return this.sheets.get(name)||null;}
   getSheets(){return [...this.sheets.values()];}
-  async load(client,names){
+  async load(client,names,options){
     const need=[...new Set(names)].filter(n=>this.sheets.has(n)&&!this.sheets.get(n).loaded);
     if(!need.length)return;
-    const data=await client.readSheets(this.id,need);
+    const data=await client.readSheets(this.id,need,options);
     const map=new Map(data.map(s=>[s.properties.title,s]));
     for(const n of need){if(!map.has(n))throw new AppError('Snapshot database tidak lengkap.',502);this.sheets.get(n).hydrate(map.get(n));}
   }

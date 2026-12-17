@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Asuhan Gizi Dewasa – SI-PAPI GIZI</title>
-  <!--INCLUDE:AsuhanStyle-->
+  <!--INCLUDE:AsuhanStyle--><!--INCLUDE:Reports-->
 
   <style>
     body { background-color: #f4f6f9; font-family: 'Segoe UI', Arial, sans-serif; }
@@ -40,13 +40,17 @@
     .status-area{white-space:pre-wrap;margin-top:8px;color:#086269}.status-area.error{color:#a52730}
     .navbar .container-fluid{gap:12px}.navbar-brand span:last-child{font-size:clamp(15px,2.2vw,20px)}
     @media(max-width:600px){.chart-container{height:265px}.navbar-brand{width:calc(100% - 66px)}}
+    .status-area:not(:empty){background:#e7f5ed;padding:10px;border-radius:8px}.status-area.error:not(:empty){background:#fbe9e9}
+    .history-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.history-filters label{display:block;font-weight:600;font-size:.85rem;margin-bottom:4px}.history-filters input,.history-filters select,.btn{min-height:44px}
+    .history-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.history-summary{padding:12px;background:#e8f7f6;border-radius:9px;margin-top:12px;font-size:.9rem;overflow-wrap:anywhere}
+    @media(max-width:600px){input,select,textarea{font-size:16px!important}.history-filters{grid-template-columns:1fr}.history-tools button{flex:1 1 auto}.card-body{padding:12px}.navbar .nav-link{padding:12px}.result-item{flex-wrap:wrap;gap:4px}}
   </style>
 </head>
 <body>
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
   <div class="container-fluid px-md-5">
-    <a class="navbar-brand" href="/apps/instalasi?page=home">
+    <a class="navbar-brand" href="/">
       <span class="app-logo brand-mark" aria-hidden="true">+</span>
       <span>Sistem Informasi Instalasi Gizi RSMS</span>
     </a>
@@ -54,8 +58,8 @@
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="nav nav-pills ms-auto my-2 my-lg-0"><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=home">Dashboard</a></li><!--ROLE:suhu--><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=suhu_form">Suhu</a></li><!--/ROLE-->
-      <li class="nav-item"><a class="nav-link text-white" href="/">Portal SI-PAPI</a></li></ul>
+      <ul class="nav nav-pills ms-auto my-2 my-lg-0"><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=home">Dashboard</a></li><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=antropometri">Antropometri</a></li><!--ROLE:suhu--><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=suhu_form">Suhu</a></li><!--/ROLE-->
+      <!--ROLE:admin--><li class="nav-item"><a class="nav-link text-white" href="/apps/instalasi?page=admin">Administrasi</a></li><!--/ROLE--><li class="nav-item"><a class="nav-link text-white" href="/">Portal SI-PAPI</a></li></ul>
     </div>
   </div>
 </nav>
@@ -196,7 +200,7 @@
                     <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Karbo</small><span class="fw-bold text-info" id="dewasaKarbo">-</span> g</div></div>
                   </div>
                 </div>
-                <div class="alert alert-success mt-3 mb-0 py-2 fs-7">✓ Berhasil disimpan ke Google Sheets.</div>
+                <div class="alert alert-success mt-3 mb-2 py-2 fs-7">✓ Berhasil disimpan ke Google Sheets.</div><button type="button" class="btn btn-primary" id="printAdult" disabled>Cetak hasil asesmen tersimpan</button>
               </div>
             </div>
           </div>
@@ -209,16 +213,25 @@
           <div class="card shadow-sm">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
               <h6 class="mb-0">📋 Riwayat Pengisian Data Dewasa</h6>
-              <div class="d-flex align-items-center gap-2">
-                <label class="form-label text-white mb-0 fs-7">Filter Bulan:</label>
-                <select class="form-select form-select-sm" id="filterBulanDewasa" data-ui-change="history-adult" style="width: 180px;"><option value="ALL">Semua Bulan</option></select>
-              </div>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body">
+              <div class="history-filters">
+                <div><label for="searchRM">Cari No. RM</label><input id="searchRM" class="form-control" type="search" autocomplete="off"></div>
+                <div><label for="searchNama">Cari nama pasien</label><input id="searchNama" class="form-control" type="search" autocomplete="off"></div>
+                <div><label for="histRoom">Ruangan</label><select class="form-select" id="histRoom"><option value="">Semua ruangan</option></select></div>
+                <div><label for="histStaff">Nutrisionis</label><select class="form-select" id="histStaff"><option value="">Semua nutrisionis</option></select></div>
+                <div><label for="filterBulanDewasa">Bulan</label><select class="form-select" id="filterBulanDewasa"><option value="ALL">Semua bulan</option></select></div>
+                <div><label for="histFrom">Tanggal awal</label><input id="histFrom" class="form-control" type="date"></div>
+                <div><label for="histTo">Tanggal akhir</label><input id="histTo" class="form-control" type="date"></div>
+              </div>
+              <div class="history-tools"><button type="button" class="btn btn-primary" id="adultExcel" disabled>Ekspor Excel (.xlsx)</button><button type="button" class="btn btn-outline-primary" id="adultReload">Muat ulang riwayat</button></div>
+              <p class="small text-muted mb-1 mt-2">Ekspor hanya data hasil filter; simpan berkas pasien di lokasi yang diizinkan instansi.</p>
+              <div class="history-summary" role="status" id="adultSummary">Memuat riwayat…</div>
+              </div><div class="card-body p-0">
               <div class="table-responsive">
                 <table class="table table-hover table-striped mb-0 fs-7">
-                  <thead class="table-light"><tr><th>Ruangan</th><th>No. RM</th><th>Nama Pasien</th><th>JK</th><th>Tgl Assesment</th><th>BB</th><th>TB</th><th>IMT</th><th>BBI</th><th>Status Gizi</th><th>Diagnosis Gizi (PES)</th><th>Diet</th><th>Nutrisionis</th></tr></thead>
-                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="13" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
+                  <thead class="table-light"><tr><th>Ruangan</th><th>No. RM</th><th>Nama Pasien</th><th>JK</th><th>Tgl Assesment</th><th>BB</th><th>TB</th><th>IMT</th><th>BBI</th><th>Status Gizi</th><th>Diagnosis Gizi (PES)</th><th>Diet</th><th>Nutrisionis</th><th>Cetak</th></tr></thead>
+                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="14" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -230,6 +243,7 @@
   </div>
 </div>
 
+<section class="report-print" id="adultPrint"></section>
 <datalist id="commonEtiologyList">
   <option value="penurunan nafsu makan / anoreksia"><option value="mual dan muntah">
 </datalist>
@@ -241,7 +255,7 @@
 document.querySelector('.navbar-toggler').addEventListener('click',()=>{const nav=document.getElementById('navbarNav');nav.classList.toggle('show');});
 </script>
 <script>
-  let rawRiwayatDewasa = [];
+  let rawRiwayatDewasa = [], filteredAdult=[], adultSaved=null, historyReady=false, historyLoading=false;
   let masterNCPT = [];
   const namaBulanIndo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
@@ -308,6 +322,7 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
   }
 
   function clearFormDewasa() {
+    adultSaved=null;document.getElementById('printAdult').disabled=true;
     ++lookupDewasa;pendingDewasa=false;lastRMDewasa='';updateButtons();document.getElementById('formDewasa').reset();
     const rows=document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');Array.from(rows).slice(1).forEach(row=>row.remove());
     document.getElementById('tglAssesment').value = serverToday;
@@ -433,10 +448,12 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
       nutrisionis: document.getElementById('nutrisionisDewasa').value
     };
 
+    adultSaved=null;document.getElementById('printAdult').disabled=true;
     savingDewasa=true;updateButtons();formStatus('Dewasa','Menyimpan data…');
     api.run.withFailureHandler(e=>{savingDewasa=false;updateButtons();formStatus('Dewasa',(e.message||'Koneksi gagal.')+' Periksa riwayat sebelum mencoba kembali.',true);}).withSuccessHandler(res => {
       savingDewasa=false;updateButtons();if(!res.success){formStatus('Dewasa',res.error||'Gagal menyimpan.',true);return;}
-      formStatus('Dewasa','Data berhasil disimpan.');
+      formStatus('Dewasa','Asesmen berhasil disimpan. Hasil siap dicetak.');
+      adultSaved=res.data;document.getElementById('printAdult').disabled=false;
       if (res.success) {
         document.getElementById('placeholderDewasa').style.display = 'none';
         document.getElementById('resultDewasa').style.display = 'block';
@@ -456,22 +473,35 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
     }).hitungGiziDewasa(formData);
   });
 
+  const E=id=>document.getElementById(id), historyHeaders=['Ruangan','No. RM','Nama pasien','Jenis kelamin','Tanggal asesmen','BB (kg)','TB (cm)','IMT','BBI','Status gizi','Diagnosis gizi (PES)','Diet','Nutrisionis'];
+  function historyRow(i){return [i.ruangan,String(i.noRM??''),i.nama,i.jk,i.tglAssesment,i.bb,i.tb,i.imt,i.bbi,i.statusGizi,i.diagnosisGizi,i.diet,i.nutrisionis];}
+  function filterOptions(id,items,placeholder){const el=E(id),prev=el.value;el.replaceChildren(new Option(placeholder,''));[...new Set(items.filter(Boolean))].sort().forEach(v=>el.append(new Option(v,v)));el.value=[...el.options].some(o=>o.value===prev)?prev:'';}
   function loadRiwayatDewasa() {
-    api.run.withFailureHandler(reportFailure).withSuccessHandler(res => {
-      if(!res.success){globalStatus(res.error||'Riwayat dewasa gagal dimuat.');return;}
-      if (res.success) { rawRiwayatDewasa = res.data; populateFilterBulan('filterBulanDewasa', rawRiwayatDewasa, 'tglAssesment'); renderRiwayatDewasaUI(); }
+    if(historyLoading)return;historyLoading=true;historyReady=false;rawRiwayatDewasa=[];E('adultReload').disabled=true;renderRiwayatDewasaUI();
+    function failure(e){historyLoading=false;historyReady=false;E('adultReload').disabled=false;renderRiwayatDewasaUI();E('adultSummary').textContent=(e.message||'Riwayat gagal dimuat.')+' Gunakan Muat ulang riwayat.';}
+    api.run.withFailureHandler(failure).withSuccessHandler(res=>{
+      if(!res.success){failure(new Error(res.error||'Riwayat gagal dimuat.'));return;}
+      rawRiwayatDewasa=res.data;const previous=E('filterBulanDewasa').value;
+      populateFilterBulan('filterBulanDewasa',rawRiwayatDewasa,'tglAssesment');if([...E('filterBulanDewasa').options].some(o=>o.value===previous))E('filterBulanDewasa').value=previous;
+      filterOptions('histRoom',res.data.map(i=>i.ruangan),'Semua ruangan');filterOptions('histStaff',res.data.map(i=>i.nutrisionis),'Semua nutrisionis');historyReady=true;historyLoading=false;E('adultReload').disabled=false;renderRiwayatDewasaUI();
     }).getRiwayatDewasa();
   }
-
   function renderRiwayatDewasaUI() {
-    const sel = document.getElementById('filterBulanDewasa').value;
-    const tb = document.getElementById('tbodyRiwayatDewasa'); tb.innerHTML = '';
-    const filtered = rawRiwayatDewasa.filter(i => sel === 'ALL' || getYearMonthKey(i.tglAssesment) === sel);
-    if (filtered.length === 0) { tb.innerHTML = '<tr><td colspan="13" class="text-center py-3 text-muted">Tidak ada data.</td></tr>'; return; }
-    filtered.forEach(i => {
-      rowCells(tb,[i.ruangan,i.noRM,i.nama,i.jk,i.tglAssesment,i.bb,i.tb,i.imt,i.bbi,i.statusGizi,i.diagnosisGizi,i.diet,i.nutrisionis]);
-    });
+    const sel=E('filterBulanDewasa').value, qRM=E('searchRM').value.trim().toLowerCase(), qName=E('searchNama').value.trim().toLowerCase(),room=E('histRoom').value,staff=E('histStaff').value,from=E('histFrom').value,to=E('histTo').value;
+    const invalid=from&&to&&from>to;const tb=E('tbodyRiwayatDewasa');tb.replaceChildren();
+    filteredAdult=historyReady&&!invalid?rawRiwayatDewasa.filter(i=>(sel==='ALL'||getYearMonthKey(i.tglAssesment)===sel)&&(!qRM||String(i.noRM).toLowerCase().includes(qRM))&&(!qName||String(i.nama).toLowerCase().includes(qName))&&(!room||i.ruangan===room)&&(!staff||i.nutrisionis===staff)&&(!(from||to)||(/^\d{4}-\d{2}-\d{2}$/.test(i.tglAssesment)&&(!from||i.tglAssesment>=from)&&(!to||i.tglAssesment<=to)))):[];
+    E('adultExcel').disabled=!historyReady||!filteredAdult.length||!!invalid;
+    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Cetak';b.addEventListener('click',()=>printReport('adultPrint','SI-PAPI GIZI — Riwayat asesmen dewasa','Rahasia pasien • Ringkasan berdasarkan data tersimpan; hasil perhitungan yang tidak tersimpan tidak ditampilkan',['Komponen','Hasil'],historyHeaders.map((h,j)=>[h,historyRow(i)[j]])));tb.rows[tb.rows.length-1].insertCell().append(b);}
+    if(!filteredAdult.length){const td=tb.insertRow().insertCell();td.colSpan=14;td.textContent=historyLoading?'Memuat…':invalid?'Tanggal awal melebihi tanggal akhir.':historyReady?'Tidak ada data sesuai filter.':'Riwayat belum tersedia.';}
+    E('adultSummary').textContent=invalid?'Rentang tanggal tidak valid.':historyReady?filteredAdult.length+' dari '+rawRiwayatDewasa.length+' asesmen • '+[...counts].map(([k,v])=>k+': '+v).join(' | '):historyLoading?'Memuat riwayat…':'Riwayat belum tersedia.';
   }
+  for(const id of ['searchRM','searchNama','histRoom','histStaff','filterBulanDewasa','histFrom','histTo'])E(id).addEventListener(id.startsWith('search')?'input':'change',renderRiwayatDewasaUI);
+  E('adultReload').addEventListener('click',loadRiwayatDewasa);
+  E('adultExcel').addEventListener('click',()=>{if(historyReady&&filteredAdult.length)try{downloadXlsx('SI-PAPI-Asuhan-Dewasa',[historyHeaders,...filteredAdult.map(historyRow)]);}catch{E('adultSummary').textContent='Ekspor gagal. Persempit filter dan coba kembali.';}});
+  E('printAdult').addEventListener('click',()=>{if(!adultSaved)return;const r=adultSaved;const fields=[['No. RM',r.noRM],['Nama pasien',r.nama],['Ruangan',r.ruangan],['Jenis kelamin',r.jenisKelamin],['Tanggal lahir',r.tglLahir],['Tanggal masuk RS',r.tglMasukRS],['Tanggal asesmen',r.tglAssesment],['BB (kg)',r.bb],['TB (cm)',r.tb],['IMT',r.imt],['BBI (kg)',r.bbi],['Status gizi',r.statusGizi],['Metode BMR',r.metodeBMR],['Faktor stres',r.faktorStres],['BMR (kkal)',r.bmr],['TDEE (kkal)',r.tdee],['Protein (g)',r.protein],['Lemak (g)',r.lemak],['Karbohidrat (g)',r.karbo],['Air (ml)',r.air],['Biokimia',r.biokimia],['Fisik klinis',r.fisikKlinis],['Diagnosis gizi (PES)',r.diagnosisGizi],['Diet',r.diet],['Nutrisionis',r.nutrisionis]];printReport('adultPrint','SI-PAPI GIZI — Hasil asesmen gizi dewasa','Rahasia pasien • Hasil perlu verifikasi klinis',['Komponen','Hasil'],fields);});
+  // A printed result always belongs to the last confirmed write, never edited input.
+  E('formDewasa').addEventListener('input',()=>{adultSaved=null;E('printAdult').disabled=true;});
+  E('formDewasa').addEventListener('change',()=>{adultSaved=null;E('printAdult').disabled=true;});
 
   function getYearMonthKey(dateStr) {
     if (!dateStr || dateStr === '-') return '';

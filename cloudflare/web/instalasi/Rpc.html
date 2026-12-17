@@ -9,7 +9,7 @@ async function apiCall(name,args) {
     const payload=await res.json();
     if(!res.ok)throw new Error(payload.error||'Operasi gagal.');
     return payload.result;
-  }catch(e){throw new Error(e instanceof Error?e.message:'Gagal menghubungi server.');}
+  }catch(e){throw new Error(e instanceof TypeError?'Koneksi ke server terputus. Periksa jaringan lalu muat ulang. Jika baru menyimpan, periksa riwayat sebelum mengulang.':e instanceof Error?e.message:'Gagal menghubungi server.');}
 }
 function rpcChain(ok,fail){return new Proxy(Object.create(null),{get(_target,key){
   if(key==='withSuccessHandler')return cb=>rpcChain(cb,fail);

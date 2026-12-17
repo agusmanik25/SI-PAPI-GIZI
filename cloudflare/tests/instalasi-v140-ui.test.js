@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {runInNewContext,Script} from 'node:vm';
+import {TextEncoder,TextDecoder} from 'node:util';
+import {renderPage,routes} from '../src/instalasi/ui.js';
+import {readFileSync} from 'node:fs';
+test('all new UI pages render with nonce and valid script syntax; admin controls are role limited',()=>{
+ for(const page of Object.keys(routes)){
+  const html=renderPage(page,{admin:true,asuhan:true,suhu:true,name:'<uji>'},'test-nonce');
+  assert.ok(!html.includes('<!--ROLE:'));assert.ok(/href="\/" class="brand"|class="navbar-brand" href="\/"/.test(html));
+  for(const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],/nonce="test-nonce"/);new Script(m[2]);}
+ }
+ const user=renderPage('home',{admin:false,asuhan:true,suhu:false},'test-nonce');
+ assert.ok(!user.includes('page=admin'));assert.ok(!user.includes('id="check"'));assert.equal(routes.admin,'admin');
+ const admin=renderPage('admin',{admin:true,asuhan:true,suhu:false},'test-nonce');assert.ok(!admin.includes('id="limitsPanel"'));
+});
+test('xlsx stored ZIP entries have inline strings, numeric temperature and escaped XML',()=>{
+ const src=readFileSync(new URL('../web/instalasi/Reports.html',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+ const context={TextEncoder};runInNewContext(src,context);
+ const bytes=context.makeXlsx([['RM','Nama','Suhu'],['000123','=1+1 & <Uji>',-4.2]]);
+ const dv=new DataView(bytes.buffer),decoder=new TextDecoder();const files=new Map();let i=0;
+ while(dv.getUint32(i,true)===0x04034b50){const size=dv.getUint32(i+18,true),nameLen=dv.getUint16(i+26,true),extra=dv.getUint16(i+28,true),name=decoder.decode(bytes.slice(i+30,i+30+nameLen));const start=i+30+nameLen+extra;files.set(name,decoder.decode(bytes.slice(start,start+size)));i=start+size;}
+ assert.equal(files.size,5);const xml=files.get('xl/worksheets/sheet1.xml');
+ assert.match(xml,/t="inlineStr".*000123/);assert.match(xml,/=1\+1 &amp; &lt;Uji&gt;/);assert.match(xml,/<v>-4\.2<\/v>/);assert.ok(!xml.includes('<f>'));assert.equal(dv.getUint32(i,true),0x02014b50);
+});
