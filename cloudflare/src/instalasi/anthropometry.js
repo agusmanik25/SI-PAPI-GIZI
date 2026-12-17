@@ -325,7 +325,7 @@ export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter pe
  const results=calculateDefinition(compiled,arg.input);
  return {success:true,method:{id:m.id,version:m.active,name:compiled.d.name,group:compiled.d.group,category:methodCategory(compiled.d),scope:compiled.d.scope,sources:compiled.d.sources,publishedAt:v.publishedAt},results};
 }
-// Simulation is separate from clinical calculation. Only stored synthetic test cases are accepted.
+// Simulation is separate from clinical calculation; stored and manually entered synthetic cases use separate RPCs.
 export function simulationCatalog(book,a){
  clinical(a);const methods=[];
  for(const m of registry(book).methods.values()){
@@ -333,7 +333,7 @@ export function simulationCatalog(book,a){
   const active=m.active===null?null:eligibleClinical(m.active===m.latest?compiled:validateDefinition(m.versions.get(m.active).definition))?m.active:null;
   const blocked=reviewRequired(d);
   const status=/^\[SIMULASI\]/i.test(d.name)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':trainingOnly(d)?'simulation_only':active===m.latest?'active':m.active===m.latest?'blocked':v.publishedAt?'inactive':'draft';
-  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
+  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
  }
  return {success:true,mode:'simulation',methods};
 }
@@ -350,4 +350,19 @@ export function runSimulationCase(book,a,arg){
  try{results=calculateDefinition(compiled,t.input).map(x=>({...x,expected:t.expected[x.id].value,tolerance:t.expected[x.id].tolerance,expectedCategory:t.expected[x.id].category,passed:Math.abs(x.value-t.expected[x.id].value)<=t.expected[x.id].tolerance&&(!compiled.classifiers.has(x.id)||x.category===t.expected[x.id].category)}));}
  catch{return {success:true,mode:'simulation',method:{id:m.id,version:m.latest,name:d.name},caseIndex:arg.caseIndex,inputs,results:[],passed:false,calculationFailed:true};}
  return {success:true,mode:'simulation',method:{id:m.id,version:m.latest,name:d.name},caseIndex:arg.caseIndex,inputs,results,passed:results.every(x=>x.passed),calculationFailed:false};
+}
+
+// Manually entered synthetic values are not a publication, validation, or clinical result.
+// No patient identifiers, arbitrary formula, expected value, or clinical flags are accepted.
+export function runSimulationInput(book,a,arg){
+ clinical(a);object(arg,'Parameter simulasi tidak valid.');
+ check(Object.keys(arg).length===4&&['methodId','version','input','syntheticConfirmed'].every(k=>own(arg,k)),'Simulasi manual hanya menerima metode, versi, pengukuran dan konfirmasi sintetis.');
+ check(arg.syntheticConfirmed===true,'Konfirmasi bahwa seluruh nilai adalah data sintetis diperlukan.');
+ const {m,v}=methodAt(book,arg.methodId,arg.version);
+ check(m.latest===arg.version,'Versi simulasi telah berubah. Muat ulang daftar metode.');
+ const compiled=validateDefinition(v.definition),{d}=compiled;
+ const input=verifyInputs(arg.input,d.fields);
+ const results=calculateDefinition(compiled,input);
+ const inputs=d.fields.map(f=>({label:f.label,unit:f.unit,value:input[f.id]}));
+ return {success:true,mode:'simulation',synthetic:true,method:{id:m.id,version:m.latest,name:d.name},inputs,results};
 }

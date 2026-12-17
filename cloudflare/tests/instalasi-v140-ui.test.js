@@ -83,3 +83,26 @@ test('v143 calculator separates fully contained age ranges, partial/unknown revi
  assert.match(html,/for\(const id of \['clinicalSelect','clinicalAdvanced','catalogStatus'\]\)/);
  assert.match(html,/run\('runAnthroSimulationCase',\{methodId:m.id,version:m.version,caseIndex\}\)/);
 });
+
+test('v144 manual simulation renders required bounded inputs and confirmation for every field; preset and clinical paths remain separate',()=>{
+ const html=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');
+ assert.match(html,/id="simManualForm"/);assert.match(html,/id="syntheticConfirmed" type="checkbox" required/);
+ assert.match(html,/id="runSimInput" type="submit" class="btn" disabled/);
+ assert.match(html,/run\('runAnthroSimulationInput',\{methodId:m.id,version:m.version,input,syntheticConfirmed:true\}\)/);
+ assert.match(html,/run\('runAnthroSimulationCase',\{methodId:m.id,version:m.version,caseIndex\}\)/);
+ assert.match(html,/if\(r.mode!=='simulation'\|\|r.synthetic!==true\)/);
+ assert.match(html,/\$\('simCase'\).append\(new Option\('Masukkan nilai fiktif sendiri','manual'\)\)/);
+ assert.match(html,/\$\('simManualForm'\).addEventListener\('reset'/);
+ assert.match(html,/\$\('simManualForm'\).addEventListener\('input',resetSim\)/);
+ assert.match(html,/if\(token!==simToken\|\|mode!=='simulation'\|\|\$\('simCase'\).value!=='manual'\)return/);
+ const src=html.slice(html.indexOf('function drawMeasurementInputs('),html.indexOf('function drawMethod()'));
+ class Option{constructor(text,value){Object.assign(this,{text,value});}}
+ const node=tag=>({tag,children:[],append(...x){this.children.push(...x);}});
+ const ctx={Option,document:{createElement:node},$:()=>({value:'Perempuan'})};
+ runInNewContext(src,ctx);
+ const fields=[{id:'usia',label:'Usia',type:'number',unit:'tahun',min:18,max:90},{id:'jk',label:'Jenis kelamin',type:'select',options:['Laki-laki','Wanita']},{id:'confirm',label:'Konfirmasi cakupan',type:'select',options:['Ya - simulasi']}],container=node('div'),map=new Map();
+ ctx.drawMeasurementInputs(fields,container,map,'simInput_');
+ assert.equal(map.size,3);assert.equal(map.get('usia').input.min,18);assert.equal(map.get('usia').input.max,90);assert.equal(map.get('usia').input.required,true);
+ assert.equal(map.get('jk').input.id,'simInput_jk');assert.equal(map.get('jk').input.value,'Wanita');
+ assert.equal(map.get('confirm').input.value,undefined);assert.equal(map.get('confirm').input.required,true);
+});

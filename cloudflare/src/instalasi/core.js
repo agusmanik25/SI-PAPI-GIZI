@@ -1,4 +1,4 @@
-import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,deactivateVersion,catalog,calculateActive,simulationCatalog,runSimulationCase} from './anthropometry.js';
+import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,deactivateVersion,catalog,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
 import {AppError} from './errors.js';
 import {activeMaster,masterInfo,updateMaster,previewRename,renameMaster,updateLimit,readLimits,readAudit,evaluateTemperature,summarizeTemperature} from './management.js';
 // Port of the v2.0.0 business rules. Clinical formulas and column mapping retained.
@@ -489,6 +489,7 @@ function anthroSafe_(fn){try{return fn();}catch(e){if(e instanceof AppError)retu
 function getAnthroCatalog(){return anthroSafe_(()=>catalog(spreadsheet_('asuhan'),authorize_('asuhan')));}
 function getAnthroSimulationCatalog(){return anthroSafe_(()=>simulationCatalog(spreadsheet_('asuhan'),authorize_('asuhan')));}
 function runAnthroSimulationCase(arg){return anthroSafe_(()=>runSimulationCase(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
+function runAnthroSimulationInput(arg){return anthroSafe_(()=>runSimulationInput(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
 function calculateAnthro(arg){return anthroSafe_(()=>calculateActive(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
 function getAnthroAdmin(){return anthroSafe_(()=>adminList(spreadsheet_('asuhan'),authorize_('asuhan')));}
 function getAnthroVersion(arg){return anthroSafe_(()=>adminVersion(spreadsheet_('asuhan'),authorize_('asuhan'),arg));}
@@ -711,5 +712,5 @@ function getSessionInfo() {
   return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin, today:runtime.formatDate(new Date(),'yyyy-MM-dd'), now:runtime.formatDate(new Date(),'HH:mm'), timezone:tz_()};
 }
 
-return Object.freeze({getSessionInfo,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,getAuditHistory,getAnthroCatalog,getAnthroSimulationCatalog,runAnthroSimulationCase,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,publishAnthro,deactivateAnthro});
+return Object.freeze({getSessionInfo,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,getAuditHistory,getAnthroCatalog,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,publishAnthro,deactivateAnthro});
 }

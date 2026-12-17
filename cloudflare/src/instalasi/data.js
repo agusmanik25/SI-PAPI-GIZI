@@ -12,7 +12,7 @@ export const API=Object.freeze({
  hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
  getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
  getMasterAdmin:{role:'admin',args:1,moduleArg:true},previewMasterRename:{role:'admin',args:1,moduleArg:true},renameMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setTemperatureLimit:{role:'admin',args:1,module:'suhu',write:true},getAuditHistory:{role:'admin',args:1,moduleArg:true},
- getAnthroCatalog:{role:'asuhan',args:0},getAnthroSimulationCatalog:{role:'asuhan',args:0},runAnthroSimulationCase:{role:'asuhan',args:1},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
+ getAnthroCatalog:{role:'asuhan',args:0},getAnthroSimulationCatalog:{role:'asuhan',args:0},runAnthroSimulationCase:{role:'asuhan',args:1},runAnthroSimulationInput:{role:'asuhan',module:'asuhan',args:1},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
 });
 export function authorizeMethod(method,args,actor){
   if(!Object.hasOwn(API,method))throw new AppError('Fungsi tidak ditemukan.',404);
@@ -49,7 +49,7 @@ function asuhanNames(method,arg,env){
    case 'setMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
    case 'previewMasterRename':case 'renameMasterAdmin':return arg?.module==='asuhan'?[...masters,adult,MASTER_CONFIG]:null;
    case 'getAuditHistory':return arg?.module==='asuhan'?[AUDIT_SHEET]:null;
-   case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'getAnthroSimulationCatalog':case 'runAnthroSimulationCase':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
+   case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'getAnthroSimulationCatalog':case 'runAnthroSimulationCase':case 'runAnthroSimulationInput':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
    case 'getDashboardData':return [adult];
    case 'getConfigurationStatus':return [...masters,adult,MASTER_CONFIG,ANTHRO_SHEET];
    default:return null;

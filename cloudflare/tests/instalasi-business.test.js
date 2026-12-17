@@ -42,8 +42,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('31 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,31);
+test('32 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,32);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -502,4 +502,47 @@ test('v143 clinical and simulation metadata reflect respective versions without 
  assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:2,caseIndex:0,ageRange:'18-29'}],clinical)).success,false);
  assert.equal((await call('runAnthroSimulationCase',[{methodId:key,version:2,caseIndex:0}],clinical)).passed,true);
  assert.equal(client.writes.length,before);
+});
+
+test('v144 manual synthetic inputs calculate any valid draft, including methods without stored cases, without clinical publication or writes',async()=>{
+ const {call,client,events}=setup(),d=anthroDef();
+ d.name='[SIMULASI] Latihan';d.tests=[];d.sources[0].title='Sumber [PERLU DILENGKAPI]';
+ assert.equal((await call('saveAnthroDraft',[{methodId:'manual_uji',expectedLatest:0,definition:d}])).success,true);
+ client.reads.length=client.writes.length=events.length=0;
+ const m=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];
+ assert.deepEqual(m.fields,d.fields);assert.equal(m.notes,d.notes);assert.equal(m.caseCount,0);
+ assert.ok(['simulation_only','source_pending'].includes(m.status));
+ const r=await call('runAnthroSimulationInput',[{methodId:m.id,version:m.version,input:{x:8,kelompok:'B'},syntheticConfirmed:true}],clinical);
+ assert.equal(r.success,true);assert.equal(r.mode,'simulation');assert.equal(r.synthetic,true);
+ assert.equal(r.results[0].value,32);assert.equal(r.results[1].value,33);assert.equal(r.results[0].category,'Kategori B');
+ assert.ok(!Object.hasOwn(r,'passed'));assert.ok(!Object.hasOwn(r.results[0],'expected'));assert.equal(r.inputs[0].value,8);
+ assert.equal((await call('calculateAnthro',[{methodId:m.id,version:m.version,input:{x:8,kelompok:'B'}}],clinical)).success,false);
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods.length,0);
+ assert.equal(client.writes.length,0);assert.equal(events.length,0);assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&(!x.names||x.names.every(n=>n==='SI_PAPI_ANTRO_METODE'))));
+});
+test('v144 manual simulation rejects unauthorized users, stale versions, arbitrary inputs, patient identifiers, missing confirmation and invalid measurements',async()=>{
+ const {call,client}=setup();
+ for(const actor of [temperature,{...admin,asuhan:false},{uid:'',asuhan:true},{uid:'bad',asuhan:'true'}])await assert.rejects(()=>call('runAnthroSimulationInput',[{}],actor),{status:403});
+ assert.equal(client.reads.length,0);
+ const d=anthroDef(),key='manual_uji';
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:d}]);
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:d}]);
+ const arg={methodId:key,version:2,input:{x:8,kelompok:'A'},syntheticConfirmed:true},before=client.writes.length;
+ for(const a of [{...arg,version:1},{...arg,syntheticConfirmed:false},{...arg,syntheticConfirmed:'true'},{...arg,definition:d},{...arg,clinical:true},{...arg,noRM:'fiktif'},{...arg,input:{x:8,kelompok:'A',nama:'fiktif'}},{...arg,input:{x:51,kelompok:'A'}},{...arg,input:{x:'8',kelompok:'A'}},{...arg,input:{x:8,kelompok:'C'}},{...arg,input:{x:8}},{...arg,input:{x:Infinity,kelompok:'A'}}]){
+  const r=await call('runAnthroSimulationInput',[a],clinical);assert.equal(r.success,false);assert.ok(!Object.hasOwn(r,'results'));
+ }
+ assert.equal((await call('runAnthroSimulationInput',[arg],clinical)).success,true);
+ assert.equal(client.writes.length,before);
+});
+test('v144 manual simulation uses the same exact table and numeric validation engine and keeps clinical active pointer untouched',async()=>{
+ const {call,client}=setup(),key='manual_tabel',d=anthroDef();
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:0,definition:d}]);
+ assert.equal((await call('publishAnthro',[{methodId:key,version:1,confirmed:true,reason:'Uji sintetis'}])).success,true);
+ const draft=structuredClone(d);draft.tables[0].rows=draft.tables[0].rows.filter(row=>row.keys[1]!=='B');draft.tests=[];
+ await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:draft}]);
+ const before=client.writes.length,arg={methodId:key,version:2,input:{x:8,kelompok:'B'},syntheticConfirmed:true};
+ const r=await call('runAnthroSimulationInput',[arg],clinical);assert.equal(r.success,false);assert.match(r.error,/Tidak ada satu baris referensi/);
+ const r2=await call('runAnthroSimulationInput',[{...arg,input:{x:8,kelompok:'A'}}],clinical);assert.equal(r2.results[0].value,16);
+ const active=await call('calculateAnthro',[{methodId:key,version:1,input:arg.input}],clinical);assert.equal(active.results[0].value,32);
+ assert.equal((await call('getAnthroCatalog',[],clinical)).methods[0].version,1);assert.equal(client.writes.length,before);
 });

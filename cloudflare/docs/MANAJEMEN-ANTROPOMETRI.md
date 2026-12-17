@@ -1,4 +1,4 @@
-# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.3
+# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.4
 
 ## Akses dan cakupan
 Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat mencoba seluruh metode dalam Mode simulasi dan memakai metode yang memenuhi syarat publikasi dalam Mode klinis. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
@@ -21,7 +21,14 @@ Pilih tujuan perhitungan → jenis kelamin → rentang usia dalam tahun penuh �
 - Filter memakai opsi jenis kelamin eksplisit beserta syarat pilihan yang tersimpan, serta irisan batas input umur numerik dalam tahun dan syarat kelayakan umur. Tidak menyimpulkan usia atau jenis kelamin dari nama metode atau tulisan naratif.
 - Metode dengan pilihan jenis kelamin yang bertentangan atau rentang usia yang tidak beririsan tidak muncul ketika filter dipilih. Metode yang hanya mencakup sebagian rentang atau belum menyatakan usia/jenis kelamin dikelompokkan di **Periksa cakupan**; tidak otomatis cocok untuk pasien.
 - Rentang usia adalah kelompok navigasi, bukan kategori atau ambang klinis. Isi usia aktual dalam kolom metode jika dibutuhkan, jangan menghitung ulang usia dengan titik tengah rentang. Batas input dan syarat klinis tetap diperiksa oleh server.
-- Mode klinis memakai versi aktif yang memenuhi syarat publikasi; Mode simulasi memakai kasus uji sintetis tersimpan (filter demografi tidak mengubah nilai contoh). Pilih Semua kategori, Semua dan Semua usia untuk melihat semua metode yang tersedia sesuai mode.
+- Mode klinis memakai versi aktif yang memenuhi syarat publikasi; Mode simulasi memakai masukan sintetis sendiri atau kasus uji sintetis tersimpan (filter demografi tidak mengubah nilai contoh). Pilih Semua kategori, Semua dan Semua usia untuk melihat semua metode yang tersedia sesuai mode.
+
+## Simulasi dengan masukan sendiri (mulai v1.4.4)
+- Buka Kalkulator Antropometri, klik **Simulasi — semua metode**, pilih kategori, jenis kelamin/rentang usia, dan metode. Pilih Semua kategori, Semua dan Semua usia serta hapus filter lanjutan untuk melihat seluruh daftar versi terbaru.
+- Pilihan awal **Masukkan nilai fiktif sendiri** menampilkan input sesuai definisi, lengkap dengan satuan, batas angka dan opsi. Isi semuanya, konfirmasikan bahwa nilai benar-benar sintetis (bukan pengukuran pasien), kemudian klik Hitung simulasi. Bila tidak ada kasus uji tersimpan, masukan manual tetap tersedia.
+- Hasil bertanda simulasi, tanpa penilaian lulus/gagal atau cetak klinis. Untuk perbandingan aritmetika dengan harapan, pilih Kasus uji 1 dan seterusnya; fungsi lama tetap tersedia.
+- Server memastikan versi terbaru, kelengkapan dan tipe input, batas dan eligibilitas, baris referensi tepat dan matematika valid. Jika tidak memenuhi aturan, tidak ada hasil palsu. Tidak membaca data pasien, tidak menyimpan nilai simulasi, dan tidak mengubah publikasi.
+- Pilih Mode klinis untuk perhitungan individu pasien, hanya menggunakan metode terpublikasi yang memenuhi kriteria. Fungsi validasi dan publikasi admin tetap diperlukan. Jangan menggunakan keluaran metode belum terverifikasi sebagai data klinis.
 
 ## 2. Sumber dan tabel
 Masukkan sitasi yang berwenang: judul buku/pedoman, penulis/instansi dan tahun, edisi serta halaman/tabel, URL opsional. Import isi tabel dengan menyalin baris dari Excel/TSV atau mengetik, bukan mengunggah file PDF langsung. Buku dapat ditinjau di luar aplikasi lalu ditranskripsikan berdasarkan izin dan diverifikasi. Tidak ada OCR atau ekstraksi buku otomatis; admin harus memastikan tidak salah satuan, angka, populasi, edisi dan batas.
@@ -40,7 +47,7 @@ Formula menggunakan ID input angka, nilai numerik dan ID hasil rumus sebelumnya.
 1. Isi editor, pilih Siapkan simulasi, masukkan data numerik/pilihan sintetis dan jalankan simulasi.
 2. Isi nilai yang diharapkan dari pembacaan sumber/perhitungan independen, toleransi absolut yang disetujui (maks. 5% atau 0,000001), dan kategori yang diharapkan. Simpan kasus uji ke editor.
 3. Gunakan minimal dua input berbeda. Pasangkan kasus uji batas bawah/atas, satuan, kelompok dan setiap cabang rumus serta klasifikasi yang relevan. Uji kasus di luar cakupan secara manual melalui simulasi; gagal harus jelas dan tidak menghasilkan klasifikasi fiktif.
-4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf dapat dicoba pengguna Asuhan Gizi hanya dalam Mode simulasi dengan kasus uji sintetis yang tersimpan. Masukan klinis dan cetak tidak tersedia untuk draf. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi dan catatan verifikasi klinis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
+4. Simpan draf. Sistem mencatat versi baru dan hasil uji. Draf dapat dicoba pengguna Asuhan Gizi hanya dalam Mode simulasi dengan masukan fiktif sendiri atau kasus uji sintetis yang tersimpan. Masukan klinis dan cetak tidak tersedia untuk draf. Draf yang terbaru saja dapat dipublikasikan setelah seluruh kasus uji lulus, administrator memberikan konfirmasi dan catatan verifikasi klinis. Contoh latihan aritmetika yang disediakan editor tidak dapat dipublikasikan tanpa mengganti sumbernya dengan metode sebenarnya.
 5. Setelah publikasi, pengguna akan mendapat versi aktif saat memuat ulang. Perubahan editor menghasilkan versi baru yang terpisah, bukan mengubah versi lama. Riwayat versi dan pengguna tersedia. Nonaktifkan versi aktif untuk menghentikan penggunaan. Jika perlu mengembalikan solusi lama, buka versi lama, ajukan draf baru dari versi itu, uji dan publikasikan sesuai prosedur. Tidak ada penghapusan versi.
 6. Dalam Mode klinis, pengguna memilih kelompok dan metode, memasukkan semua pengukuran numerik/pilihan, lalu hitung atau cetak. Hasil menampilkan metode, versi, nilai, kategori (jika cocok), sumber. Permintaan menggunakan versi yang sudah nonaktif/berubah ditolak sampai daftar metode dimuat ulang. IMT numerik lokal tetap tersedia.
 
