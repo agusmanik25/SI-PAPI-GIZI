@@ -31,7 +31,8 @@ export async function googleToken(env,fetcher=fetch){
   const claims={iss:c.email,scope,aud:oauth,iat:now,exp:now+3600};
   const unsigned=b64url(encoder.encode(JSON.stringify(header)))+'.'+b64url(encoder.encode(JSON.stringify(claims)));
   const sig=b64url(await safeStep('tanda tangan OAuth',()=>crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(unsigned))));
-  const res=await safeStep('koneksi OAuth',()=>fetcher(oauth,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+sig}),signal:AbortSignal.timeout(12000),redirect:'error'}));
+  const res=await safeStep('koneksi OAuth',()=>fetcher(oauth,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+sig}).toString(),signal:AbortSignal.timeout(12000),redirect:'manual'}));
+  if(res.status>=300&&res.status<400)throw new AppError('Autentikasi Google: pengalihan HTTP ditolak.',503);
   if(!res.ok)throw new AppError('Autentikasi database Google gagal. Periksa service account.',503);
   let result;try{result=await res.json();}catch{throw new AppError('Autentikasi Google: respons token tidak valid.',503);}
   if(typeof result.access_token!=='string'||!result.access_token||!Number.isFinite(Number(result.expires_in)))throw new AppError('Autentikasi Google: respons token tidak valid.',503);
@@ -50,11 +51,12 @@ async function boundedJson(response){
   try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Google Sheets: respons database tidak valid.',502);}
 }
 export class GoogleSheetsClient {
-  constructor(env,fetcher=(...args)=>globalThis.fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
+  constructor(env,fetcher=(...args)=>fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
   async request(path,{method='GET',body}={}){
     this.token ||= await safeStep('autentikasi token',()=>googleToken(this.env,this.fetcher));
-    const send=()=>this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
+    const send=()=>this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'manual',signal:AbortSignal.timeout(25000)});
     const res=await (method==='GET'?safeStep('koneksi API',send):send());
+    if(res.status>=300&&res.status<400)throw new AppError('Google Sheets menolak pengalihan HTTP.',502);
     if(!res.ok){
       if(res.status===403||res.status===404)throw new AppError('Database tidak dapat diakses. Periksa ID dan izin service account.',503);
       if(res.status===429)throw new AppError('Kuota Google Sheets sedang penuh. Coba kembali beberapa saat lagi.',503);

@@ -111,7 +111,7 @@ test('Google credential OAuth signature is scoped, sheet requests typed, no cros
   assert.equal(this,undefined,'fetch callback must not receive client as this');
   const url=new URL(raw);
   if(url.hostname==='oauth2.googleapis.com'){
-   const [h,p,s]=opts.body.get('assertion').split('.');const claims=JSON.parse(Buffer.from(p,'base64url'));assert.equal(claims.scope,'https://www.googleapis.com/auth/spreadsheets');assert.equal(claims.iss,cred.client_email);assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5',pair.publicKey,Buffer.from(s,'base64url'),new TextEncoder().encode(h+'.'+p)));
+   const [h,p,s]=new URLSearchParams(opts.body).get('assertion').split('.');const claims=JSON.parse(Buffer.from(p,'base64url'));assert.equal(claims.scope,'https://www.googleapis.com/auth/spreadsheets');assert.equal(claims.iss,cred.client_email);assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5',pair.publicKey,Buffer.from(s,'base64url'),new TextEncoder().encode(h+'.'+p)));
    return json({access_token:'synthetic-token',expires_in:3600});
   }
   assert.equal(url.hostname,'sheets.googleapis.com');assert.equal(opts.headers.Authorization,'Bearer synthetic-token');
