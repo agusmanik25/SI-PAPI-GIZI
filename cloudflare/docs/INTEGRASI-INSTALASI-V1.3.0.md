@@ -1,5 +1,7 @@
 # SI-PAPI GIZI v1.3.0 — Integrasi Instalasi Gizi RSMS
 
+> **Catatan v1.3.1:** modul Instalasi kini hanya melayani asesmen dewasa dan suhu. Bagian anak/remaja dan WHO di panduan v1.3.0 ini adalah dokumentasi historis, bukan persyaratan aplikasi baru. Lihat [pembaruan v1.3.1](ASUHAN-DEWASA-V1.3.1.md).
+
 Sumber SI-PAPI: arsip GitHub yang disediakan pemilik, commit 5554e467cad8080432a1754eb9d77e0c030becca (v1.2.1). Sumber modul baru: Sistem Informasi Instalasi Gizi RSMS Cloudflare v3.0.0. Integrasi ini menggunakan Worker SI-PAPI yang sama dan URL yang sama, bukan iframe atau redirect ke Worker pencatatansuhu. Belum di-deploy.
 
 ## Fungsi dan keputusan integrasi

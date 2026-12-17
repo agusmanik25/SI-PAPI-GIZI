@@ -42,10 +42,10 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('16 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,16);
+test('13 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,13);
  const {call,client}=setup();
- await assert.rejects(()=>call('getRiwayatAnak',[],temperature),/Akses ditolak/);
+ await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
  await assert.rejects(()=>call('getConfigurationStatus',[],clinical),/Akses ditolak/);
  assert.equal(client.reads.length,0);
@@ -83,26 +83,33 @@ test('central temperature storage and filtering',async()=>{
  const r=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu').at(-1);assert.equal(r[0],'2026-12-17 07:10');assert.equal(r[3],'Demo Petugas');
  assert.equal((await call('getSuhuData',[{ruangan:'Chiller 1',from:'2026-12-17',to:'2026-12-17'}])).data.length,1);
 });
-test('child assessment, WHO data, exact RM text and history',async()=>{
+test('retired child APIs denied even for admins; no child reads or writes',async()=>{
  const {client,call}=setup();
- const r=await call('simpanDanHitung',[input]);assert.equal(r.success,true,r.error);assert.equal(r.data.umurBulan,48);assert.ok(r.data.whoCurves);
- const row=client.rows('ASUHAN_SPREADSHEET_ID','Input_0_s_d_60_Bln').at(-1);
- assert.equal(row.length,26);assert.equal(row[2],'000123');
- assert.equal((await call('cariPasienAnakByRM',['000123'])).namaAnak,'Pasien Uji');assert.equal((await call('getRiwayatAnak')).data[0].noRM,'000123');
- assert.notEqual((await call('getRiwayatAnak')).data[0].statusGizi,'Normal');
- assert.deepEqual(client.writes[0].requests[0].appendCells.rows[0].values[2],{userEnteredValue:{stringValue:'000123'}});
-});
-test('adolescent column mapping and clinical history',async()=>{
- const {client,call}=setup();const r=await call('simpanDanHitung',[{...input,noRM:'000456',tglLahir:'2016-12-17',kategoriUsia:'remaja'}]);assert.equal(r.success,true,r.error);
- assert.equal(client.rows('ASUHAN_SPREADSHEET_ID','Input_5_s_d_18_Thn').at(-1).length,20);
- const p=await call('cariPasienAnakByRM',['000456']);assert.equal(p.biokimia,'bio');assert.equal(p.diagnosisGizi,input.diagnosisGizi[0]);assert.equal(p.diet,input.diet);assert.equal(p.nutrisionis,'Demo Gizi');assert.equal((await call('getRiwayatAnak')).data[0].diagnosisGizi,input.diagnosisGizi[0]);
-});
-test('invalid assessment rejected with no writes; missing standards not fabricated',async()=>{
- const {client,call}=setup();
- for(const x of [{bb:0},{tb:0},{tglPengukuran:'2020-01-01'},{kategoriUsia:'remaja'},{jenisKelamin:'x'},{tglLahir:'2022-02-31'}])assert.equal((await call('simpanDanHitung',[{...input,...x}])).success,false);
+ for(const method of ['simpanDanHitung','getRiwayatAnak','cariPasienAnakByRM','getDaftarReferensiPESAnak'])
+  await assert.rejects(()=>call(method,[],admin),{status:404});
+ assert.equal(client.reads.length,0);
  assert.equal(client.writes.length,0);
- client.store.get(ENV.ASUHAN_SPREADSHEET_ID).delete('BB_Umur');
- const r=await call('simpanDanHitung',[input]);assert.equal(r.success,true,r.error);assert.equal(r.data.bbU,'Data tidak ditemukan');assert.equal(r.data.zBBU,'-');
+});
+test('adult-only assessment rejects underage and invalid values',async()=>{
+ const {client,call}=setup();
+ for(const x of [{bb:0},{tb:0},{tglLahir:'2010-01-01'},{jenisKelamin:'x'},{tglLahir:'1990-02-31'}])
+  assert.equal((await call('hitungGiziDewasa',[{...adult,...x}])).success,false);
+ assert.equal(client.writes.length,0);
+});
+test('adult features never read or modify child sheets',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
+ const untouched=structuredClone(client.rows('ASUHAN_SPREADSHEET_ID','Input_0_s_d_60_Bln'));
+ assert.equal((await call('hitungGiziDewasa',[adult])).success,true);
+ await call('getDaftarReferensiPESDewasa');
+ await call('cariPasienDewasaByRM',['000789']);
+ await call('getRiwayatDewasa');
+ const dash=await call('getDashboardData');
+ assert.equal(dash.totalAsuhanGizi,1);assert.equal(dash.totalDewasa,1);
+ assert.ok(!Object.hasOwn(dash,'totalAnak'));
+ await call('getConfigurationStatus');
+ const names=client.reads.filter(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID).flatMap(x=>x.names||[]);
+ assert.ok(names.every(n=>['Input_Dewasa','Ruangan','Nama_Nutrisionis'].includes(n)));
+ assert.deepEqual(client.rows('ASUHAN_SPREADSHEET_ID','Input_0_s_d_60_Bln'),untouched);
 });
 test('adult assessment, persistence and creation in a single batch when missing tab',async()=>{
  const {client,call}=setup();
@@ -118,15 +125,15 @@ test('adult assessment, persistence and creation in a single batch when missing 
 });
 test('dashboard and module separation',async()=>{
  const {client,call}=setup();
- const r=await call('getDashboardData',[],temperature);assert.equal(r.totalAnak,null);assert.equal(r.totalSuhu,2);
+ const r=await call('getDashboardData',[],temperature);assert.equal(r.totalDewasa,null);assert.equal(r.totalSuhu,2);
  assert.ok(client.reads.every(x=>x.id===ENV.TEMP_SPREADSHEET_ID));
  client.reads=[];const a=await call('getDashboardData',[],clinical);assert.equal(a.totalSuhu,null);assert.equal(a.totalAsuhanGizi,0);assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID));
 });
 test('PES suggestion opt-in and diagnostics',async()=>{
  const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
- await call('simpanDanHitung',[input]);const p=await call('getDaftarReferensiPESAnak');
+ await call('hitungGiziDewasa',[adult]);const p=await call('getDaftarReferensiPESDewasa');
  assert.ok(p.etiologies.includes('E'));
- const r=await call('getConfigurationStatus');assert.ok(r.checks.length>10);assert.ok(!JSON.stringify(r).includes('000123'));
+ const r=await call('getConfigurationStatus');assert.ok(r.checks.length===7);assert.ok(!JSON.stringify(r).includes('000789'));
 });
 test('error after stage never returns success or logs record event',async()=>{
  const {client,call,events}=setup();

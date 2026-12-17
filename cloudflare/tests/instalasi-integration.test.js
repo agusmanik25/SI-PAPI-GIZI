@@ -57,8 +57,8 @@ test('separate role-scoped dashboard, CSP nonces, sanitized name, back navigatio
 test('read and write endpoint authorization, revoked right and module separation',async()=>{
  const u=setup({accessSuhu:true});
  assert.equal((await u.rpc('getAppData',[],{auth:false})).status,401);
- assert.equal((await u.rpc('getRiwayatAnak')).status,403);
- assert.equal((await u.rpc('simpanDanHitung',[{}])).status,403);
+ assert.equal((await u.rpc('getRiwayatDewasa')).status,403);
+ assert.equal((await u.rpc('hitungGiziDewasa',[{}])).status,403);
  assert.equal((await u.rpc('getConfigurationStatus')).status,403);
  assert.equal(u.calls.length,0);assert.equal(u.forwarded.length,0);
  assert.equal((await u.rpc('getAppData')).status,200);assert.equal(u.calls[0].actor.suhu,true);assert.equal(u.calls[0].actor.asuhan,false);assert.equal(u.calls[0].opts.write,false);
@@ -81,19 +81,19 @@ test('new RPC enforces method, CSRF, JSON type, body limit and exact operation w
 });
 test('write uses private lock and server-resolved attribution; missing registry/binding blocks write',async()=>{
  const u=setup({accessAsuhan:true,accessSuhu:false});
- const r=await u.rpc('simpanDanHitung',[{username:'forged'}],{body:{args:[{username:'forged'}],actor:{uid:'evil',username:'fake',suhu:true}}});
+ const r=await u.rpc('hitungGiziDewasa',[{username:'forged'}],{body:{args:[{username:'forged'}],actor:{uid:'evil',username:'fake',suhu:true}}});
  assert.equal(r.status,200);assert.deepEqual(u.resolution,[realUid]);assert.equal(u.forwarded.length,1);assert.equal(u.calls.length,0);
  const out=u.forwarded[0];assert.equal(out.n,'sipapi-instalasi-writer-v1');assert.equal(out.url,'https://internal.invalid/instalasi-write');assert.deepEqual(out.actor,{uid:realUid,name:'Tester',username:'real.user',asuhan:true,suhu:false,admin:false});
- const no=setup({accessAsuhan:true},true,{registry:false});assert.equal((await no.rpc('simpanDanHitung',[{}])).status,409);assert.equal(no.forwarded.length,0);
- const lock=setup({accessAsuhan:true},true,{binding:false});assert.equal((await lock.rpc('simpanDanHitung',[{}])).status,503);
+ const no=setup({accessAsuhan:true},true,{registry:false});assert.equal((await no.rpc('hitungGiziDewasa',[{}])).status,409);assert.equal(no.forwarded.length,0);
+ const lock=setup({accessAsuhan:true},true,{binding:false});assert.equal((await lock.rpc('hitungGiziDewasa',[{}])).status,503);
 });
 test('private Durable Object serialization, rechecks write role and cannot dispatch reads',async()=>{
  let active=0,max=0,seen=[];
  const lock=new InstalasiWriteLock({},env,{execute:async(method,args,actor,cfg,opts)=>{active++;max=Math.max(max,active);seen.push({method,actor,cfg,opts});await new Promise(r=>setTimeout(r,5));active--;return {success:true};}});
  const actor={uid:realUid,name:'Tester',username:'real.user',asuhan:true,suhu:false,admin:false};
  const call=(method,args=[{}],a=actor,path='/instalasi-write')=>lock.fetch(new Request('https://internal.invalid'+path,{method:'POST',body:JSON.stringify({method,args,actor:a})}));
- const rs=await Promise.all([call('simpanDanHitung'),call('hitungGiziDewasa')]);assert.ok(rs.every(r=>r.status===200));assert.equal(max,1);assert.equal(seen.length,2);assert.ok(seen.every(x=>x.opts.write===true));
- for(const res of [await call('getRiwayatAnak',[]),await call('saveTemperatureRecord'),await call('simpanDanHitung',[{}],{...actor,username:'bad username'}),await call('simpanDanHitung',[{}],actor,'/other')])assert.equal(res.status,403);
+ const rs=await Promise.all([call('hitungGiziDewasa'),call('hitungGiziDewasa')]);assert.ok(rs.every(r=>r.status===200));assert.equal(max,1);assert.equal(seen.length,2);assert.ok(seen.every(x=>x.opts.write===true));
+ for(const res of [await call('getRiwayatDewasa',[]),await call('saveTemperatureRecord'),await call('hitungGiziDewasa',[{}],{...actor,username:'bad username'}),await call('hitungGiziDewasa',[{}],actor,'/other')])assert.equal(res.status,403);
  assert.equal(seen.length,2);
 });
 test('new database config is separate and never uses old Status Gizi secret or sheet',async()=>{
@@ -107,7 +107,8 @@ test('Google credential OAuth signature is scoped, sheet requests typed, no cros
  const key=Buffer.from(await crypto.subtle.exportKey('pkcs8',pair.privateKey)).toString('base64');
  const cred={type:'service_account',client_email:'instalasi@demo-project.iam.gserviceaccount.com',private_key_id:'fake',private_key:'-----BEGIN PRIVATE KEY-----\n'+key+'\n-----END PRIVATE KEY-----'};
  const cfg={GOOGLE_SERVICE_ACCOUNT_JSON:JSON.stringify(cred)};let writes=0;
- const fetcher=async(raw,opts)=>{
+ const fetcher=async function(raw,opts){
+  assert.equal(this,undefined,'fetch callback must not receive client as this');
   const url=new URL(raw);
   if(url.hostname==='oauth2.googleapis.com'){
    const [h,p,s]=opts.body.get('assertion').split('.');const claims=JSON.parse(Buffer.from(p,'base64url'));assert.equal(claims.scope,'https://www.googleapis.com/auth/spreadsheets');assert.equal(claims.iss,cred.client_email);assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5',pair.publicKey,Buffer.from(s,'base64url'),new TextEncoder().encode(h+'.'+p)));
@@ -140,4 +141,25 @@ test('all five new templates compile; portal and module navigation is same-origi
   for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){assert.match(m[1],/nonce="/);new vm.Script(m[2]);}
  }
  const denied=setup({accessAsuhan:true});const r=await denied.call('/apps/instalasi?page=suhu_form');assert.equal(r.status,403);assert.match(await r.text(),/Kembali ke Portal SI-PAPI/);
+});
+
+test('adult-only UI and API reject retired child assessment even for admins',async()=>{
+ const u=setup({accessAsuhan:true,accessSuhu:true,role:'admin'});
+ for(const method of ['getRiwayatAnak','cariPasienAnakByRM','simpanDanHitung','getDaftarReferensiPESAnak'])
+  assert.equal((await u.rpc(method,[])).status,404);
+ assert.equal(u.calls.length,0);assert.equal(u.forwarded.length,0);
+ const adult=await (await u.call('/apps/instalasi?page=asuhan')).text();
+ assert.match(adult,/id="formDewasa"/);
+ assert.match(adult,/id="tbodyRiwayatDewasa"/);
+ assert.doesNotMatch(adult,/formAnak|tab-anak|whoCurveChart|getRiwayatAnak|simpanDanHitung|cariPasienAnakByRM|getDaftarReferensiPESAnak/);
+ const landing=await (await u.call('/apps/instalasi?page=home')).text();
+ assert.doesNotMatch(landing,/Asesmen anak|totalAnak/);
+ assert.match(landing,/Asesmen dewasa/);
+});
+
+test('database diagnostics report safe phase without leaking runtime error',async()=>{
+ const result=await executeRpc('getConfigurationStatus',[],{uid:realUid,name:'Tester',asuhan:true,suhu:true,admin:true},instalasiEnv(env),{client:{metadata:async()=>{throw new TypeError('SENSITIVE_TEXT');}}});
+ assert.ok(result.checks.length>0);
+ assert.ok(result.checks.every(x=>!x.ok&&x.detail.includes('metadata atau zona waktu gagal [TYPE]')));
+ assert.doesNotMatch(JSON.stringify(result),/SENSITIVE_TEXT/);
 });

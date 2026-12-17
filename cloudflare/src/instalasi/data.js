@@ -5,9 +5,9 @@ import {createCore} from './core.js';
 
 export const API=Object.freeze({
  getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:0},getConfigurationStatus:{role:'admin',args:0},
- getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESAnak:{role:'asuhan',args:0},
- cariPasienAnakByRM:{role:'asuhan',args:1},cariPasienDewasaByRM:{role:'asuhan',args:1},
- simpanDanHitung:{role:'asuhan',args:1,write:true},hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatAnak:{role:'asuhan',args:0},getRiwayatDewasa:{role:'asuhan',args:0},
+ getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
+ cariPasienDewasaByRM:{role:'asuhan',args:1},
+ hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
  getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true}
 });
 export function authorizeMethod(method,args,actor){
@@ -17,9 +17,7 @@ export function authorizeMethod(method,args,actor){
   if(!Array.isArray(args)||args.length>spec.args||(!spec.optional&&args.length!==spec.args))throw new AppError('Parameter tidak valid.');
   return spec;
 }
-const children=['Input_0_s_d_60_Bln','Input_5_s_d_18_Thn'];
 const masters=['Ruangan','Nama_Nutrisionis'];
-const refSheets=['BB_Umur','TB_Umur','BB_PB_0_s_d_23_Bln','BB_PB_24_s_d_60_Bln','IMT_Umur_0_s_d_60_Bln','IMT_Umur_5_s_d_18_thn'];
 const adult='Input_Dewasa';
 const tempMaster=['List_Ruangan','Pencatat_Suhu'];
 const norm=s=>String(s).trim().replace(/\s+/g,' ').toLowerCase();
@@ -36,13 +34,13 @@ function asuhanNames(method,arg,env){
   switch(method){
    case 'getDaftarRuangan':return ['Ruangan'];
    case 'getDaftarNutrisionis':return ['Nama_Nutrisionis'];
-   case 'getRiwayatAnak':case 'cariPasienAnakByRM':return children;
+
    case 'getRiwayatDewasa':case 'cariPasienDewasaByRM':return [adult];
-   case 'getDaftarReferensiPESAnak':return config(env,'PES_FROM_HISTORY','false').toLowerCase()==='true'?children:null;
-   case 'simpanDanHitung':return [...masters,...(arg?.kategoriUsia==='balita'?[children[0],...refSheets.slice(0,5)]:[children[1],refSheets[5]])];
+   case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','false').toLowerCase()==='true'?[adult]:null;
+
    case 'hitungGiziDewasa':return [...masters,adult];
-   case 'getDashboardData':return [...children,adult];
-   case 'getConfigurationStatus':return [...masters,...children,adult,...refSheets];
+   case 'getDashboardData':return [adult];
+   case 'getConfigurationStatus':return [...masters,adult];
    default:return null;
   }
 }
@@ -80,8 +78,12 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   const asuhan=actor.asuhan?asuhanNames(method,args[0],env):null;
   const suhu=actor.suhu&&(combined||['getAppData','getSuhuData','saveTemperatureRecord'].includes(method));
   const stage=async(module,fn)=>{
-    try{const book=await bookFor(clientInstance,env,module,write,tz);await fn(book);books.set(module,book);}
-    catch(e){if(combined)failures.set(module,e);else throw e;}
+    let phase='metadata atau zona waktu';
+    try{const book=await bookFor(clientInstance,env,module,write,tz);phase='pembacaan tab';await fn(book);books.set(module,book);}
+    catch(e){
+      const safe=e instanceof AppError?e:new AppError('Database '+module+': '+phase+' gagal ['+(e instanceof TypeError?'TYPE':'RUNTIME')+'].',503);
+      if(combined)failures.set(module,safe);else throw safe;
+    }
   };
   // Read only the sheets needed for the permitted endpoint and selected module.
   if(asuhan)await stage('asuhan',book=>book.load(clientInstance,asuhan));

@@ -1,5 +1,7 @@
 # Peta database warisan dan pengaturan
 
+> **Catatan v1.3.1:** modul Instalasi kini hanya melayani asesmen dewasa dan suhu. Bagian anak/remaja dan WHO di panduan v1.3.0 ini adalah dokumentasi historis, bukan persyaratan aplikasi baru. Lihat [pembaruan v1.3.1](ASUHAN-DEWASA-V1.3.1.md).
+
 Peta ini disusun dari urutan appendRow dan pembacaan pada kode asal, bukan dari spreadsheet sebenarnya. Jangan mengubah judul/kolom data produksi hanya berdasarkan dokumen ini. Cocokkan dengan pemilik database, pada salinan uji, sebelum menyimpan.
 
 ## INSTALASI_ASUHAN_SHEET_ID

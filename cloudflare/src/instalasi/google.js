@@ -3,6 +3,15 @@ import {encode64} from '../auth.js';
 const b64url=bytes=>encode64(new Uint8Array(bytes));
 const encoder=new TextEncoder(), oauth='https://oauth2.googleapis.com/token', scope='https://www.googleapis.com/auth/spreadsheets';
 const tokenCache=new Map();
+async function safeStep(phase,fn){
+  try{return await fn();}
+  catch(e){
+    if(e instanceof AppError)throw e;
+    const kind=e instanceof TypeError?'TYPE':e?.name==='TimeoutError'?'TIMEOUT':e?.name==='AbortError'?'ABORT':'RUNTIME';
+    throw new AppError('Google Sheets: '+phase+' gagal ['+kind+'].',503);
+  }
+}
+
 function credentials(env){
   let json;try{json=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON||'');}catch{throw new AppError('Konfigurasi kredensial Google belum tersedia.',503);}
   if(!json||json.type!=='service_account'||typeof json.client_email!=='string'||!json.client_email.endsWith('.gserviceaccount.com')||typeof json.private_key!=='string')throw new AppError('Konfigurasi service account Google belum lengkap.',503);
@@ -12,7 +21,7 @@ function credentials(env){
 }
 async function sha256(s){return b64url(await crypto.subtle.digest('SHA-256',encoder.encode(s)));}
 export async function googleToken(env,fetcher=fetch){
-  const c=credentials(env),cacheKey=c.email+':'+await sha256(c.key);
+  const c=credentials(env),cacheKey=c.email+':'+await safeStep('hash kredensial',()=>sha256(c.key));
   const cached=tokenCache.get(cacheKey);
   if(cached&&cached.exp>Date.now()+60000)return cached.token;
   let key;
@@ -21,11 +30,11 @@ export async function googleToken(env,fetcher=fetch){
   if(c.keyId)header.kid=c.keyId;
   const claims={iss:c.email,scope,aud:oauth,iat:now,exp:now+3600};
   const unsigned=b64url(encoder.encode(JSON.stringify(header)))+'.'+b64url(encoder.encode(JSON.stringify(claims)));
-  const sig=b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(unsigned)));
-  const res=await fetcher(oauth,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+sig}),signal:AbortSignal.timeout(12000),redirect:'error'});
+  const sig=b64url(await safeStep('tanda tangan OAuth',()=>crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(unsigned))));
+  const res=await safeStep('koneksi OAuth',()=>fetcher(oauth,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+sig}),signal:AbortSignal.timeout(12000),redirect:'error'}));
   if(!res.ok)throw new AppError('Autentikasi database Google gagal. Periksa service account.',503);
-  let result;try{result=await res.json();}catch{throw new AppError('Respons autentikasi Google tidak valid.',503);}
-  if(typeof result.access_token!=='string'||!result.access_token||!Number.isFinite(Number(result.expires_in)))throw new AppError('Respons autentikasi Google tidak valid.',503);
+  let result;try{result=await res.json();}catch{throw new AppError('Autentikasi Google: respons token tidak valid.',503);}
+  if(typeof result.access_token!=='string'||!result.access_token||!Number.isFinite(Number(result.expires_in)))throw new AppError('Autentikasi Google: respons token tidak valid.',503);
   tokenCache.set(cacheKey,{token:result.access_token,exp:Date.now()+Math.min(3600,Number(result.expires_in))*1000});
   return result.access_token;
 }
@@ -38,20 +47,21 @@ async function boundedJson(response){
     for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw new AppError('Dataset terlalu besar untuk satu permintaan. Hubungi administrator.',413);}parts.push(value);}
   }finally{reader.releaseLock();}
   const buf=new Uint8Array(size);let offset=0;for(const p of parts){buf.set(p,offset);offset+=p.byteLength;}
-  try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Respons database Google tidak valid.',502);}
+  try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Google Sheets: respons database tidak valid.',502);}
 }
 export class GoogleSheetsClient {
   constructor(env,fetcher=(...args)=>globalThis.fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
   async request(path,{method='GET',body}={}){
-    this.token ||= await googleToken(this.env,this.fetcher);
-    const res=await this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
+    this.token ||= await safeStep('autentikasi token',()=>googleToken(this.env,this.fetcher));
+    const send=()=>this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
+    const res=await (method==='GET'?safeStep('koneksi API',send):send());
     if(!res.ok){
       if(res.status===403||res.status===404)throw new AppError('Database tidak dapat diakses. Periksa ID dan izin service account.',503);
       if(res.status===429)throw new AppError('Kuota Google Sheets sedang penuh. Coba kembali beberapa saat lagi.',503);
       if(method==='POST')throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);
       throw new AppError('Google Sheets sedang tidak tersedia atau struktur tidak sesuai.',502);
     }
-    return boundedJson(res);
+    return method==='GET'?safeStep('baca respons API',()=>boundedJson(res)):boundedJson(res);
   }
   validId(id){if(typeof id!=='string'||!(/^[A-Za-z0-9_-]{10,200}$/.test(id)))throw new AppError('Konfigurasi ID database belum valid.',503);return id;}
   metadata(id){
