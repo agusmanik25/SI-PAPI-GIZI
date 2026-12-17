@@ -80,9 +80,40 @@ function verifyInputs(input,fields){
   context[f.id]=v;
  }return context;
 }
+// Category is navigation metadata, not a clinical classification or permission.
+export const ANTHRO_CATEGORIES=Object.freeze(['Perhitungan IMT','Estimasi berat badan','Estimasi tinggi badan','Penilaian status gizi','Lainnya']);
+function canonicalCategory(value){
+ const v=value.trim();return ANTHRO_CATEGORIES.find(c=>c.toLowerCase()===v.toLowerCase())||v;
+}
+export function methodCategory(d){
+ if(typeof d.category==='string'&&d.category.trim())return canonicalCategory(d.category);
+ // Legacy methods are grouped by the declared output IDs, never by patient data.
+ const known=new Set();
+ for(const o of Array.isArray(d.outputs)?d.outputs:[]){
+  if(['imt','bmi'].includes(o?.id))known.add(ANTHRO_CATEGORIES[0]);
+  else if(o?.id==='bb_estimasi')known.add(ANTHRO_CATEGORIES[1]);
+  else if(['tb_estimasi','pb_rebah'].includes(o?.id))known.add(ANTHRO_CATEGORIES[2]);
+  else if(['bbr','persen_lila'].includes(o?.id)||(o?.id==='rasio'&&/lila/i.test(o?.label||'')))known.add(ANTHRO_CATEGORIES[3]);
+ }
+ return known.size===1?[...known][0]:ANTHRO_CATEGORIES[4];
+}
+// Only explicit sex selection options (not an assertion of clinical applicability).
+export function methodSexOptions(d){
+ const found=new Set();
+ for(const f of Array.isArray(d.fields)?d.fields:[]){
+  if(f?.type!=='select'||!Array.isArray(f.options)||!(['jk','sex','gender','jenis_kelamin'].includes(f.id)||/^jenis kelamin$/i.test(f.label||'')))continue;
+  for(const v of f.options){
+   if(typeof v!=='string')continue;
+   if(/^(laki[ -]*laki|pria|male)$/i.test(v.trim()))found.add('Laki-laki');
+   else if(/^(wanita|perempuan|female)$/i.test(v.trim()))found.add('Perempuan');
+  }
+ }
+ return [...found];
+}
 /** Normalizes only accepted properties, stores bounded inert JSON. */
 export function validateDefinition(raw){
  object(raw,'Definisi metode tidak valid.');const d={name:str(raw.name,120,'Nama metode wajib diisi.'),group:str(raw.group,100,'Kelompok pasien wajib diisi.'),scope:str(raw.scope,500,'Cakupan dan keterbatasan wajib diisi.'),notes:str(raw.notes??'',1000,'Petunjuk terlalu panjang.',true)};
+ if(own(raw,'category')){const category=cellStr(raw.category,60,'Kategori metode maksimal 60 karakter.',true);if(category)d.category=canonicalCategory(category);}
  d.fields=arr(raw.fields,24,'Metode harus mempunyai 1–24 pengukuran.',1).map(x=>{object(x,'Pengukuran tidak valid.');
   const f={id:id(x.id),label:cellStr(x.label,100,'Nama pengukuran wajib diisi.'),unit:cellStr(x.unit??'',24,'Satuan terlalu panjang.',true),type:x.type};
   if(f.type==='number'){f.min=number(x.min,'Minimum pengukuran wajib berupa angka.');f.max=number(x.max,'Maksimum pengukuran wajib berupa angka.');check(f.min<f.max,'Minimum harus lebih kecil dari maksimum.');check(f.unit,'Satuan pengukuran angka wajib diisi.');}
@@ -180,8 +211,8 @@ function methodAt(book,key,version){
  check(Number.isSafeInteger(version)&&m.versions.has(version),'Versi tidak ditemukan.');
  return {m,v:m.versions.get(version)};
 }
-export function adminList(book,a){admin(a);return {success:true,methods:[...registry(book).methods.values()].map(m=>({id:m.id,latest:m.latest,active:m.active,name:m.versions.get(m.latest).definition.name,group:m.versions.get(m.latest).definition.group,versions:[...m.versions].map(([version,v])=>({version,createdAt:v.createdAt,author:v.author,publishedAt:v.publishedAt??null})).reverse(),events:m.events.slice(-30).reverse()}))};}
-export function adminVersion(book,a,arg){admin(a);const {m,v}=methodAt(book,arg?.methodId,arg?.version);return {success:true,methodId:m.id,version:arg.version,active:m.active,latest:m.latest,definition:v.definition};}
+export function adminList(book,a){admin(a);return {success:true,methods:[...registry(book).methods.values()].map(m=>({id:m.id,latest:m.latest,active:m.active,name:m.versions.get(m.latest).definition.name,group:m.versions.get(m.latest).definition.group,category:methodCategory(m.versions.get(m.latest).definition),versions:[...m.versions].map(([version,v])=>({version,createdAt:v.createdAt,author:v.author,publishedAt:v.publishedAt??null})).reverse(),events:m.events.slice(-30).reverse()}))};}
+export function adminVersion(book,a,arg){admin(a);const {m,v}=methodAt(book,arg?.methodId,arg?.version);return {success:true,methodId:m.id,version:arg.version,active:m.active,latest:m.latest,category:methodCategory(v.definition),definition:v.definition};}
 export function saveDraft(book,a,arg){admin(a);object(arg,'Parameter tidak valid.');const key=id(arg.methodId),m=registry(book).methods.get(key),latest=m?.latest??0;check(arg.expectedLatest===latest,'Versi telah berubah. Muat ulang daftar metode.');
  const compiled=validateDefinition(arg.definition),version=latest+1;
  appendEvent(book,a,key,version,'DRAFT',JSON.stringify(compiled.d),'Draf baru');
@@ -220,7 +251,7 @@ function planImport(book,raw){
  return {title:pack.title,notes:pack.notes,entries:pack.methods.map(({methodId,compiled})=>{
   const m=existing.get(methodId),latest=m?.latest??0;
   const tests=testAll(compiled),d=compiled.d;
-  return {methodId,compiled,latest,active:m?.active??null,version:latest+1,name:d.name,group:d.group,tests,
+  return {methodId,compiled,latest,active:m?.active??null,version:latest+1,name:d.name,group:d.group,category:methodCategory(d),tests,
    reviewRequired:reviewRequired(d),sourceCount:d.sources.length,outputCount:d.outputs.length,classificationCount:d.classifications.length};
  })};
 }
@@ -269,7 +300,7 @@ export function catalog(book,a){
   if(m.active===null)continue;
   const v=m.versions.get(m.active),compiled=validateDefinition(v.definition),{d}=compiled;
   if(!eligibleClinical(compiled))continue;
-  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
+  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
  }
  return {success:true,methods};
 }
@@ -278,7 +309,7 @@ export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter pe
  const compiled=validateDefinition(v.definition);
  check(eligibleClinical(compiled),'Versi ini tidak memenuhi syarat publikasi klinis. Hubungi administrator.');
  const results=calculateDefinition(compiled,arg.input);
- return {success:true,method:{id:m.id,version:m.active,name:compiled.d.name,group:compiled.d.group,scope:compiled.d.scope,sources:compiled.d.sources,publishedAt:v.publishedAt},results};
+ return {success:true,method:{id:m.id,version:m.active,name:compiled.d.name,group:compiled.d.group,category:methodCategory(compiled.d),scope:compiled.d.scope,sources:compiled.d.sources,publishedAt:v.publishedAt},results};
 }
 // Simulation is separate from clinical calculation. Only stored synthetic test cases are accepted.
 export function simulationCatalog(book,a){
@@ -288,7 +319,7 @@ export function simulationCatalog(book,a){
   const active=m.active===null?null:eligibleClinical(m.active===m.latest?compiled:validateDefinition(m.versions.get(m.active).definition))?m.active:null;
   const blocked=reviewRequired(d);
   const status=/^\[SIMULASI\]/i.test(d.name)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':trainingOnly(d)?'simulation_only':active===m.latest?'active':m.active===m.latest?'blocked':v.publishedAt?'inactive':'draft';
-  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
+  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),scope:d.scope,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
  }
  return {success:true,mode:'simulation',methods};
 }

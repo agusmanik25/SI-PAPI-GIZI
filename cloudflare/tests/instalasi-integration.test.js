@@ -166,3 +166,27 @@ test('database diagnostics report safe phase without leaking runtime error',asyn
  assert.ok(result.checks.every(x=>!x.ok&&x.detail.includes('metadata atau zona waktu gagal [TYPE]')));
  assert.doesNotMatch(JSON.stringify(result),/SENSITIVE_TEXT/);
 });
+test('v142 category shortcuts never bypass Asuhan permission or session',async()=>{
+ const a=setup({accessAsuhan:true}),b=setup({accessSuhu:true}),c=setup({role:'admin',accessSuhu:true});
+ for(const key of ['imt','bb','tb','gizi','constructor']){
+  const path='/apps/instalasi?page=antropometri&category='+key;
+  assert.equal((await a.call(path)).status,200);
+  assert.equal((await a.call(path,{auth:false})).status,303);
+  assert.equal((await b.call(path)).status,403);assert.equal((await c.call(path)).status,403);
+ }
+ const permitted=await (await a.call('/apps/instalasi?page=home')).text();
+ assert.match(permitted,/category=imt/);assert.match(permitted,/category=bb/);assert.match(permitted,/category=tb/);assert.match(permitted,/category=gizi/);
+ assert.doesNotMatch(await (await b.call('/apps/instalasi?page=home')).text(),/Kategori antropometri|category=imt/);
+});
+test('v142 portal hides shortcuts until verified active Asuhan profile and uses same session check',()=>{
+ const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
+ assert.match(html,/<section id="anthroMenu" hidden/);assert.ok(html.indexOf('id="anthroMenu"')>html.indexOf('id="dashboard"'));
+ const src=html.slice(html.indexOf('const ANTHRO_LINKS='),html.indexOf('function resetDashboard()'));
+ const els=new Map(),get=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
+ const context={get};vm.runInNewContext(src,context);
+ for(const [profile,waiting,shown] of [[null,false,false],[{active:true,accessAsuhan:true},true,false],[{active:true,accessAsuhan:true},false,true],[{active:true,accessSuhu:true},false,false],[{active:false,accessAsuhan:true},false,false],[{active:true,accessAsuhan:'true'},false,false]]){
+  context.showNewApps(profile,waiting);assert.equal(get('anthroMenu').hidden,!shown);
+  for(const id of ['anthroAllBtn','anthroImtBtn','anthroBbBtn','anthroTbBtn','anthroGiziBtn'])assert.equal(get(id).disabled,!shown);
+ }
+ assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
+});

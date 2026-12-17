@@ -420,3 +420,54 @@ test('v141 absent cases, failed expectations and calculation errors stay nonclin
  assert.equal((await call('getAnthroSimulationCatalog',[],clinical)).methods.find(m=>m.id==='no_cases').caseCount,0);
  assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
 });
+
+test('v142 category metadata is optional and versioned; changing category never publishes a draft',async()=>{
+ const {call,client}=setup(),key='kategori_uji',d=anthroDef();
+ d.fields.push({id:'jk',label:'Jenis kelamin',type:'select',unit:'',options:['Laki-laki','Wanita']});
+ d.tests.forEach(t=>t.input.jk='Wanita');
+ const a={methodId:key,expectedLatest:0,definition:d};
+ assert.equal((await call('saveAnthroDraft',[a])).success,true);
+ assert.equal((await call('getAnthroSimulationCatalog',[],clinical)).methods[0].category,'Lainnya');
+ assert.deepEqual((await call('getAnthroSimulationCatalog',[],clinical)).methods[0].sexOptions,['Laki-laki','Perempuan']);
+ assert.equal((await call('publishAnthro',[{methodId:key,version:1,confirmed:true,reason:'Uji sintetis'}])).success,true);
+ const before=client.writes.length;
+ const newer={...d,category:'Kategori uji baru'};
+ assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:newer}],clinical).catch(e=>e)).status,403);
+ for(const category of [123,{},'x'.repeat(61),'Baris|baru','Baris\nbaru']){
+  assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:{...d,category}}])).success,false);
+ }
+ assert.equal(client.writes.length,before);
+ assert.equal((await call('saveAnthroDraft',[{methodId:key,expectedLatest:1,definition:newer}])).success,true);
+ const sim=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];
+ assert.equal(sim.category,'Kategori uji baru');assert.equal(sim.version,2);assert.equal(sim.activeVersion,1);assert.equal(sim.status,'draft');
+ const live=(await call('getAnthroCatalog',[],clinical)).methods[0];assert.equal(live.category,'Lainnya');assert.equal(live.version,1);
+ const old=await call('getAnthroVersion',[{methodId:key,version:1}]);assert.ok(!Object.hasOwn(old.definition,'category'));
+ const recent=await call('getAnthroVersion',[{methodId:key,version:2}]);assert.equal(recent.definition.category,'Kategori uji baru');
+ assert.equal((await call('calculateAnthro',[{methodId:key,version:1,input:d.tests[0].input}],clinical)).results[0].value,10);
+ assert.equal((await call('calculateAnthro',[{methodId:key,version:2,input:d.tests[0].input}],clinical)).success,false);
+});
+test('v142 import preserves category without bypassing simulation-only or reference restrictions',async()=>{
+ const {call,client}=setup(),pack=importPack('kategori_sim');
+ const d=pack.methods[0].definition;d.category='  estimasi berat badan  ';d.name='[SIMULASI] Metode uji';
+ const preview=await call('previewAnthroImport',[{package:pack}]);assert.equal(preview.success,true);assert.equal(preview.methods[0].category,'Estimasi berat badan');assert.equal(client.writes.length,0);
+ const r=await call('importAnthroDrafts',[{package:pack,expected:importExpected(preview),confirmed:true,allowExisting:false}]);assert.equal(r.success,true);
+ const m=(await call('getAnthroAdmin')).methods[0];assert.equal(m.category,'Estimasi berat badan');assert.equal(m.active,null);
+ const sim=(await call('getAnthroSimulationCatalog',[],clinical)).methods[0];assert.equal(sim.category,'Estimasi berat badan');assert.equal(sim.status,'simulation_only');assert.deepEqual(sim.sexOptions,[]);
+ assert.equal((await call('publishAnthro',[{methodId:m.id,version:1,confirmed:true,reason:'Uji'}])).success,false);
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods,[]);
+});
+test('v142 legacy output IDs map to categories without changing definition',async()=>{
+ const {methodCategory,methodSexOptions}=await import('../src/instalasi/anthropometry.js');
+ for(const [id,label,expected] of [
+ ['imt','IMT','Perhitungan IMT'],['bb_estimasi','BB','Estimasi berat badan'],
+ ['tb_estimasi','TB','Estimasi tinggi badan'],['pb_rebah','Panjang badan tirah baring','Estimasi tinggi badan'],
+ ['bbr','Rasio BBR','Penilaian status gizi'],['rasio','Persentase terhadap LiLA standar','Penilaian status gizi'],
+ ['rasio','Rasio lain','Lainnya']
+ ]){
+  const d={outputs:[{id,label}]};const prior=JSON.stringify(d);assert.equal(methodCategory(d),expected);assert.equal(JSON.stringify(d),prior);
+ }
+ assert.equal(methodCategory({outputs:[{id:'bb_estimasi'},{id:'tb_estimasi'}]}),'Lainnya');
+ assert.equal(methodCategory({category:'Kategori khusus',outputs:[{id:'imt'}]}),'Kategori khusus');
+ assert.deepEqual(methodSexOptions({fields:[{type:'select',id:'jk',options:['Laki - Laki','Wanita','Tidak diketahui']}]}),['Laki-laki','Perempuan']);
+ assert.deepEqual(methodSexOptions({name:'Metode wanita',fields:[]}),[]);
+});

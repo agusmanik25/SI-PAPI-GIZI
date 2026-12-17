@@ -111,6 +111,7 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 :where(#sipapi-nav){border-bottom:1px solid #d9e5e8}
 :where(button,input,select,textarea,a):focus-visible{outline:3px solid #65cfce;outline-offset:2px}
 @media(max-width:600px){:where(input,select,textarea){font-size:16px!important}:where(button,.btn){min-height:44px}:where(#sipapi-nav){max-width:100%;overflow-x:auto}:where(.table-responsive,.tablewrap){overflow-x:auto;max-width:100%}}
+#anthroMenu{margin-top:26px}.anthro-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.anthro-shortcut{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:14px;padding:17px;cursor:pointer;font:inherit;min-height:100px}.anthro-shortcut:hover:not(:disabled){border-color:var(--green);background:#f0faf9}.anthro-shortcut strong{font-size:16px}.anthro-shortcut small{color:var(--muted);line-height:1.4}.anthro-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.anthro-heading h2{margin:0}
 </style>
 </head>
 <body>
@@ -136,6 +137,15 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 <article class="app-card"><div class="icon" aria-hidden="true">▥</div><h2>Asuhan Gizi Dewasa</h2><p>Asesmen, diagnosis eNCPT dan PES, perhitungan kebutuhan, serta riwayat asuhan.</p><div class="status" id="asuhanStatus"></div><button type="button" class="btn" id="asuhanBtn" disabled>Buka aplikasi</button></article>
 <article class="app-card"><div class="icon" aria-hidden="true">°C</div><h2>Pencatatan dan Grafik Suhu</h2><p>Pemantauan suhu peralatan, pencatatan petugas, grafik dan riwayat.</p><div class="status" id="suhuStatus"></div><button type="button" class="btn" id="suhuBtn" disabled>Buka aplikasi</button></article>
 </div>
+<section id="anthroMenu" hidden aria-labelledby="anthroMenuTitle">
+<div class="anthro-heading"><h2 id="anthroMenuTitle">Antropometri &amp; Status Gizi</h2><button type="button" class="btn" id="anthroAllBtn" disabled>Semua metode</button></div>
+<div class="anthro-shortcuts">
+<button type="button" class="anthro-shortcut" id="anthroImtBtn" disabled><strong>Perhitungan IMT</strong><small>IMT numerik dan metode IMT terdaftar</small></button>
+<button type="button" class="anthro-shortcut" id="anthroBbBtn" disabled><strong>Estimasi berat badan</strong><small>Metode estimasi BB</small></button>
+<button type="button" class="anthro-shortcut" id="anthroTbBtn" disabled><strong>Estimasi tinggi badan</strong><small>Metode estimasi tinggi atau panjang badan</small></button>
+<button type="button" class="anthro-shortcut" id="anthroGiziBtn" disabled><strong>Penilaian status gizi</strong><small>Rasio dan metode penilaian terdaftar</small></button>
+</div><p>Mode klinis hanya untuk metode terpublikasi; buka Mode simulasi untuk kasus uji sintetis semua metode.</p>
+</section>
 <p class="warning">Lingkungan uji. Gunakan data fiktif hingga pengamanan, perhitungan klinis dan prosedur instansi telah diverifikasi.</p><div id="dashboardMessage" class="msg" role="status" aria-live="polite"></div>
 </section>
 <section id="adminSection" hidden>
@@ -209,8 +219,15 @@ let auth, db, profile = null, currentListener = null, generation = 0, logoutInPr
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
 function page(name) { for(const id of ['loading','loginPage','dashboard']) get(id).hidden = id !== name; }
 function setFormBusy(busy) { fields.forEach(el=>el.disabled=busy); }
+const ANTHRO_LINKS=[
+ ['anthroAllBtn','accessAsuhan','/apps/instalasi?page=antropometri'],
+ ['anthroImtBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=imt'],
+ ['anthroBbBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=bb'],
+ ['anthroTbBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=tb'],
+ ['anthroGiziBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=gizi']
+];
 const NEW_APPS=[['asuhanBtn','asuhanStatus','accessAsuhan'],['suhuBtn','suhuStatus','accessSuhu']];
-function showNewApps(p,waiting=false){for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?'Akses diberikan':'Hubungi administrator untuk meminta akses.';}}
+function showNewApps(p,waiting=false){const anthroAllowed=!waiting&&p?.active===true&&p?.accessAsuhan===true;get('anthroMenu').hidden=!anthroAllowed;for(const [id] of ANTHRO_LINKS)get(id).disabled=!anthroAllowed;for(const [id,status,key] of NEW_APPS){const allowed=!waiting&&p?.[key]===true;get(id).disabled=!allowed;get(id).textContent=allowed?'Buka aplikasi':'Akses tidak tersedia';get(status).textContent=waiting?'Menunggu verifikasi server…':allowed?'Akses diberikan':'Hubungi administrator untuk meminta akses.';}}
 function resetDashboard() { showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('ncpBtn').disabled=true; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
 function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('ncpBtn').disabled=p.accessNcp!==true; get('ncpStatus').textContent=p.accessNcp===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; get('ncpBtn').textContent=p.accessNcp===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?'Akses diberikan':'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); }
@@ -368,7 +385,7 @@ if(configReady){
       finally{get('sendReset').disabled=false;}
     };
     get('logout').onclick=async()=>{if(logoutInProgress)return;logoutInProgress=true;get('logout').disabled=true;try{await backend('/api/logout','POST');await A.signOut(auth);message('Anda telah keluar.',true);}catch{get('dashboardMessage').textContent='Gagal keluar. Coba lagi.';}finally{logoutInProgress=false;get('logout').disabled=false;}};
-    for(const [id,permission] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu']]){
+    for(const [id,permission,path] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu'],...ANTHRO_LINKS]){
       get(id).onclick=async()=>{
         const user=auth.currentUser;if(!user||profile?.[permission]!==true)return;get(id).disabled=true;
         get('dashboardMessage').textContent='';
@@ -376,7 +393,7 @@ if(configReady){
           const s=await F.getDocFromServer(F.doc(db,'users',user.uid));
           if(auth.currentUser?.uid!==user.uid||!s.exists()||!profileValid(s.data())||s.data()[permission]!==true)throw new Error('Akses tidak lagi tersedia.');
           await ensureSession(user);
-          location.assign(APP_PATHS[permission]);
+          location.assign(path||APP_PATHS[permission]);
         }catch(e){get('dashboardMessage').textContent=e.message||'Verifikasi server gagal.';get(id).disabled=profile?.[permission]!==true;}
       };
     }

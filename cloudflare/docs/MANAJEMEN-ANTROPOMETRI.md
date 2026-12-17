@@ -1,4 +1,4 @@
-# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.1
+# Panduan administrator — Antropometri dan Status Gizi SI-PAPI GIZI v1.4.2
 
 ## Akses dan cakupan
 Login dengan akun aktif berperan **admin** yang memiliki izin **Asuhan Gizi**. Buka Manajemen Pengguna → Pengaturan Instalasi Gizi → Kelola antropometri. Pengguna dengan akses asuhan dapat mencoba seluruh metode dalam Mode simulasi dan memakai metode yang memenuhi syarat publikasi dalam Mode klinis. Admin suhu saja tidak dapat membuka pengelolaan maupun API ini.
@@ -9,6 +9,12 @@ Metode menyimpan master pengukuran, kelompok/cakupan, sumber, tabel referensi, r
 - ID unik, huruf kecil dengan angka/garis bawah, maksimum 40 karakter. Nama, kelompok pasien, cakupan dan keterbatasan wajib.
 - Isi pengukuran sesuai buku/protokol. Tipe angka mempunyai satuan serta batas input minimum/maksimum; tipe pilihan memiliki daftar nilai. Semua input yang didefinisikan wajib diisi saat penggunaan. Misalnya bidang usia dalam bulan, jenis kelamin atau kelompok lain dapat didefinisikan sendiri.
 - Untuk satu metode, syarat kelayakan digabung AND. Buat metode terpisah untuk populasi atau rumus yang berbeda. Cakupan naratif tidak menggantikan aturan kelayakan yang eksplisit.
+
+## Kategori perhitungan (mulai v1.4.2)
+- Pada editor metode, pilih kategori perhitungan yang tersedia atau ketik kategori baru (maks. 60 karakter). Kosongkan untuk pengelompokan otomatis dari ID hasil rumus yang dikenal; metode yang ambigu masuk Lainnya. Perubahan kategori disimpan sebagai bagian dari **draf versi baru**, bukan pengubahan langsung versi aktif. Kategori perhitungan bukan kategori hasil klinis.
+- Menu utama portal dan dashboard Instalasi menampilkan pintasan IMT, estimasi berat badan, estimasi tinggi badan dan penilaian status gizi untuk akun yang memiliki izin Asuhan Gizi. Kategori tambahan muncul pada filter di halaman Antropometri.
+- Pada halaman Antropometri, pilih kategori, kelompok pasien, jenis kelamin (opsi yang dinyatakan di definisi; tidak menjamin cakupan klinis), nama metode, dan status versi di Mode simulasi. Versi klinis dan draf bisa memiliki kategori berbeda. Data klinis dan simulasi tetap terpisah.
+- IMT dasar tanpa klasifikasi tetap tersedia saat semua kategori atau kategori IMT dipilih pada Mode klinis. Jangan menggunakan hasil simulasi untuk pasien.
 
 ## 2. Sumber dan tabel
 Masukkan sitasi yang berwenang: judul buku/pedoman, penulis/instansi dan tahun, edisi serta halaman/tabel, URL opsional. Import isi tabel dengan menyalin baris dari Excel/TSV atau mengetik, bukan mengunggah file PDF langsung. Buku dapat ditinjau di luar aplikasi lalu ditranskripsikan berdasarkan izin dan diverifikasi. Tidak ada OCR atau ekstraksi buku otomatis; admin harus memastikan tidak salah satuan, angka, populasi, edisi dan batas.
