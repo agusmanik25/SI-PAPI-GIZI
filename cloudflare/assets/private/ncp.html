@@ -904,6 +904,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3p
 [data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
 [data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
 [data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+/* v1.4.6: readable secondary text, controls and feedback in dark mode. */
+@media screen{
+[data-sipapi-theme="dark"] :where(.sub,.top small,.top>small,.footnote,.footer,.status,.hint,.muted,.brand small,.section-tabs .tab-btn,.text-muted,.n){color:#c5dbdc!important}
+[data-sipapi-theme="dark"] :where(.greeting,.stat,.dialog-head,.filters,.intro-card,.ref-table){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.text-btn,.links a,a:not(.btn)){color:#a1eadc!important}
+[data-sipapi-theme="dark"] :where(.tab-btn.selected,.tab-btn[aria-pressed="true"]){background:#28494c!important;color:#b6f1e5!important;border-color:#659c98!important}
+[data-sipapi-theme="dark"] :where(input,textarea)::placeholder{color:#afc5c7!important;opacity:1}
+[data-sipapi-theme="dark"] :where(.notice.ok,.msg.ok,.alert-success){background:#1b4338!important;color:#c9f5df!important;border-color:#548f78!important}
+[data-sipapi-theme="dark"] :where(.msg:not(.ok):not(:empty),.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important;border-color:#b97881!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important;border-color:#a98b51!important}
+[data-sipapi-theme="dark"] :where(button,input,select,textarea,a):focus-visible{outline:3px solid #a1eadc!important;outline-offset:3px}
+}
 #sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
 @media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
 @media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
@@ -2245,12 +2257,15 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',verify);w
         if (val !== "") {
           hasLabData = true;
           const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${ref.label}</td>
-            <td><strong>${val}</strong> ${ref.unit}</td>
-            <td>${ref.min} - ${ref.max} ${ref.unit}</td>
-            <td><span class="${statusClass}">${status}</span></td>
-          `;
+          tr.insertCell().textContent = ref.label;
+          const valueCell=tr.insertCell(), valueStrong=document.createElement('strong');
+          valueStrong.textContent=val;
+          valueCell.append(valueStrong,' '+ref.unit);
+          tr.insertCell().textContent=ref.min+' - '+ref.max+' '+ref.unit;
+          const statusSpan=document.createElement('span');
+          statusSpan.className=statusClass;
+          statusSpan.textContent=status;
+          tr.insertCell().appendChild(statusSpan);
           labRows.appendChild(tr);
         }
       }
@@ -2328,7 +2343,8 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',verify);w
         savedDiagnoses.forEach(diag => {
           const li = document.createElement('li');
           li.style.marginBottom = "8px";
-          li.innerHTML = diag.rawText;
+          const strong=value=>{const el=document.createElement('strong');el.textContent=String(value??'');return el;};
+          li.append(strong(diag.p),' berkaitan dengan ',strong(diag.e),' ditandai dengan ',strong(diag.s));
           ol.appendChild(li);
         });
         diagCont.appendChild(ol);

@@ -188,7 +188,7 @@ test('v142 portal hides shortcuts until verified active Asuhan profile and uses 
   context.showNewApps(profile,waiting);assert.equal(get('anthroMenu').hidden,!shown);
   for(const id of ['anthroAllBtn','anthroImtBtn','anthroBbBtn','anthroTbBtn','anthroGiziBtn'])assert.equal(get(id).disabled,!shown);
  }
- assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
+ assert.match(html,/\[id,permission,path\].*\.\.\.ANTHRO_LINKS/);assert.match(html,/await ensureSession\(user\);\s*if\(auth.currentUser\?\.uid!==user.uid\|\|!appAllowed\(profile,permission\)\)throw new Error\([^\n]+\);\s*location.assign\(path\|\|APP_PATHS\[permission\]\)/);
 });
 
 test('v145 dashboard links monitoring only with its verified access; monitoring-only cannot call Instalasi RPCs or open other modules',async()=>{

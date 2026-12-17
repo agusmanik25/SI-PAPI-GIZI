@@ -104,7 +104,8 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const response=await asset(env,origin,'/private/'+app[1]+'.html',req.method);
     if(req.method==='HEAD')return secure(response);
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
+    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
     return secure(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);

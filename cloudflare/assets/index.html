@@ -123,6 +123,18 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 [data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
 [data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
 [data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+/* v1.4.6: readable secondary text, controls and feedback in dark mode. */
+@media screen{
+[data-sipapi-theme="dark"] :where(.sub,.top small,.top>small,.footnote,.footer,.status,.hint,.muted,.brand small,.section-tabs .tab-btn,.text-muted,.n){color:#c5dbdc!important}
+[data-sipapi-theme="dark"] :where(.greeting,.stat,.dialog-head,.filters,.intro-card,.ref-table){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.text-btn,.links a,a:not(.btn)){color:#a1eadc!important}
+[data-sipapi-theme="dark"] :where(.tab-btn.selected,.tab-btn[aria-pressed="true"]){background:#28494c!important;color:#b6f1e5!important;border-color:#659c98!important}
+[data-sipapi-theme="dark"] :where(input,textarea)::placeholder{color:#afc5c7!important;opacity:1}
+[data-sipapi-theme="dark"] :where(.notice.ok,.msg.ok,.alert-success){background:#1b4338!important;color:#c9f5df!important;border-color:#548f78!important}
+[data-sipapi-theme="dark"] :where(.msg:not(.ok):not(:empty),.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important;border-color:#b97881!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important;border-color:#a98b51!important}
+[data-sipapi-theme="dark"] :where(button,input,select,textarea,a):focus-visible{outline:3px solid #a1eadc!important;outline-offset:3px}
+}
 #sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
 @media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
 @media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
@@ -239,6 +251,21 @@ const form = get('loginForm'), fields = ['email','password','togglePassword','re
 const notice = get('setupNotice');
 let auth, db, profile = null, currentListener = null, generation = 0, logoutInProgress = false, pendingUsernameUid = null;
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
+function googleLoginMessage(code){
+ const messages={
+  'auth/operation-not-allowed':'Login Google belum diaktifkan oleh administrator Firebase.',
+  'auth/unauthorized-domain':'Domain portal belum diotorisasi di Firebase. Hubungi administrator.',
+  'auth/popup-blocked':'Pop-up Google diblokir. Izinkan pop-up untuk portal ini dan coba kembali.',
+  'auth/popup-closed-by-user':'Jendela login Google ditutup sebelum selesai. Coba kembali.',
+  'auth/cancelled-popup-request':'Permintaan login Google dibatalkan. Gunakan satu jendela login.',
+  'auth/network-request-failed':'Koneksi ke layanan login Google terputus. Coba kembali saat jaringan normal.',
+  'auth/web-storage-unsupported':'Penyimpanan browser tidak tersedia. Gunakan browser normal yang mengizinkan penyimpanan situs.',
+  'auth/account-exists-with-different-credential':'Gunakan akun yang telah terdaftar, lalu hubungi administrator untuk menghubungkan Google.',
+  'auth/too-many-requests':'Percobaan terlalu banyak. Tunggu sebelum mencoba kembali.',
+  'auth/internal-error':'Layanan login Google mengalami kendala. Hubungi administrator jika berulang.'
+ };
+ return Object.hasOwn(messages,code)?messages[code]+' ('+code+')':'Masuk Google gagal. Coba kembali atau hubungi administrator.';
+}
 function page(name) { for(const id of ['loading','loginPage','dashboard']) get(id).hidden = id !== name; }
 function setFormBusy(busy) { fields.forEach(el=>el.disabled=busy); }
 const ANTHRO_LINKS=[
@@ -268,7 +295,7 @@ if(configReady){
     const app=initializeApp(firebaseConfig); auth=A.getAuth(app); auth.languageCode='id'; db=F.getFirestore(app);
     await A.setPersistence(auth,rememberPreference()?A.browserLocalPersistence:A.browserSessionPersistence);
     async function setLoginPreference(){const remember=get('rememberDevice').checked;await A.setPersistence(auth,remember?A.browserLocalPersistence:A.browserSessionPersistence);try{sessionStorage.setItem('sipapi.sessionOnly',String(!remember));localStorage.setItem('sipapi.remember',String(remember));}catch{}}
-    get('googleLogin').onclick=async()=>{message('');setFormBusy(true);try{await setLoginPreference();const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await A.signInWithPopup(auth,provider);}catch(e){message(e.code==='auth/operation-not-allowed'?'Login Google belum diaktifkan oleh administrator Firebase.':e.code==='auth/account-exists-with-different-credential'?'Gunakan akun yang telah terdaftar, lalu hubungi administrator untuk menghubungkan Google.':'Masuk Google gagal atau dibatalkan. Coba kembali.');}finally{setFormBusy(false);}};
+    get('googleLogin').onclick=async()=>{message('');setFormBusy(true);try{await setLoginPreference();const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await A.signInWithPopup(auth,provider);}catch(e){message(googleLoginMessage(e?.code));}finally{setFormBusy(false);}};
     let renewing=false;async function refreshPortal(){if(renewing||document.hidden||!auth.currentUser||!profile)return;renewing=true;try{await ensureSession(auth.currentUser,true);}catch(e){if(e.status===401||e.status===403)await deny('Masa sesi habis atau akses berubah. Silakan masuk kembali.');else get('dashboardMessage').textContent='Koneksi terputus. Sesi akan diperiksa kembali.';}finally{renewing=false;}}
     setInterval(refreshPortal,15*60*1000);document.addEventListener('visibilitychange',refreshPortal);
     notice.hidden=true;
@@ -386,7 +413,7 @@ if(configReady){
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
-          if(next.metadata.fromCache){showNewApps(null,true);window.portalAdminReset?.();get('ncpBtn').disabled=true;get('app2Btn').disabled=true;get('ncpStatus').textContent='Menunggu verifikasi server…';get('app2Status').textContent='Menunggu verifikasi server…';return;}
+          if(next.metadata.fromCache){profile=null;showNewApps(null,true);window.portalAdminReset?.();get('ncpBtn').disabled=true;get('app2Btn').disabled=true;get('manageInstalasi').hidden=true;get('manageAnthro').hidden=true;get('ncpStatus').textContent='Menunggu verifikasi server…';get('app2Status').textContent='Menunggu verifikasi server…';return;}
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());
         },e=>{if(stamp!==generation)return;if(e.code==='permission-denied')deny('Akses profil tidak lagi tersedia. Masuk kembali.');else{resetDashboard();page('loginPage');setFormBusy(false);message('Profil belum dapat diverifikasi. Muat ulang saat koneksi normal.');}});
@@ -424,6 +451,7 @@ if(configReady){
           const s=await F.getDocFromServer(F.doc(db,'users',user.uid));
           if(auth.currentUser?.uid!==user.uid||!s.exists()||!profileValid(s.data())||!appAllowed(s.data(),permission))throw new Error('Akses tidak lagi tersedia.');
           await ensureSession(user);
+          if(auth.currentUser?.uid!==user.uid||!appAllowed(profile,permission))throw new Error('Akun atau akses berubah. Muat ulang portal.');
           location.assign(path||APP_PATHS[permission]);
         }catch(e){get('dashboardMessage').textContent=e.message||'Verifikasi server gagal.';get(id).disabled=!appAllowed(profile,permission);}
       };

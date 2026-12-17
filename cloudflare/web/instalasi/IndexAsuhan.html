@@ -73,7 +73,7 @@
           <div class="card shadow-sm">
             <div class="card-header bg-dark text-white">Form Assesment & Status Gizi Dewasa</div>
             <div class="card-body">
-              <form id="formDewasa"><div role="status" id="statusDewasa" class="status-area mb-2"></div>
+              <div class="alert alert-warning" id="adultReadOnlyNotice" role="status" hidden>Akun hanya baca. Riwayat, cetak dan ekspor tersedia; asesmen baru dan draf tidak dapat disimpan.</div><form id="formDewasa"><div role="status" id="statusDewasa" class="status-area mb-2"></div>
                 <div class="mb-3">
                   <label class="form-label fw-semibold">Ruang Rawat Inap</label>
                   <select class="form-select" id="ruanganDewasa" required><option value="">Memuat ruangan...</option></select>
@@ -259,11 +259,12 @@ document.querySelector('.navbar-toggler').addEventListener('click',()=>{const na
   let masterNCPT = [];
   const namaBulanIndo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
-  let readOnlyAdult=false;let serverToday='', refsReady=false, pendingDewasa=false, savingDewasa=false;
+  let readOnlyAdult=document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content==='true';let serverToday='', refsReady=false, pendingDewasa=false, savingDewasa=false;
   let roomLoaded=false, staffLoaded=false;
   function globalStatus(msg,error=true){const n=document.getElementById('globalStatus');n.textContent=msg||'';n.className='status-area'+(error?' error':'');}
   function formStatus(type,msg,error=false){const n=document.getElementById('status'+type);n.textContent=msg||'';n.className='status-area mb-2'+(error?' error':'');}
   function updateButtons(){
+    document.getElementById('adultReadOnlyNotice').hidden=!readOnlyAdult;
     document.getElementById('btnDewasa').disabled=readOnlyAdult||!refsReady||pendingDewasa||savingDewasa||draftBusy;
     document.getElementById('formDewasa').querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(b=>b.disabled=savingDewasa||draftBusy);for(const id of ['draftSave','draftLoad','draftDelete'])document.getElementById(id).disabled=readOnlyAdult||!refsReady||savingDewasa||pendingDewasa||draftBusy;
   }

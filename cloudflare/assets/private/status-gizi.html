@@ -83,6 +83,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #65c4ae;outline-offset:3p
 [data-sipapi-theme="dark"] :where(.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important}
 [data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important}
 [data-sipapi-theme="dark"] a:not(.btn){color:#8ee4d5}
+/* v1.4.6: readable secondary text, controls and feedback in dark mode. */
+@media screen{
+[data-sipapi-theme="dark"] :where(.sub,.top small,.top>small,.footnote,.footer,.status,.hint,.muted,.brand small,.section-tabs .tab-btn,.text-muted,.n){color:#c5dbdc!important}
+[data-sipapi-theme="dark"] :where(.greeting,.stat,.dialog-head,.filters,.intro-card,.ref-table){background:#1b3339!important;color:#e5f1f0!important;border-color:#476269!important}
+[data-sipapi-theme="dark"] :where(.text-btn,.links a,a:not(.btn)){color:#a1eadc!important}
+[data-sipapi-theme="dark"] :where(.tab-btn.selected,.tab-btn[aria-pressed="true"]){background:#28494c!important;color:#b6f1e5!important;border-color:#659c98!important}
+[data-sipapi-theme="dark"] :where(input,textarea)::placeholder{color:#afc5c7!important;opacity:1}
+[data-sipapi-theme="dark"] :where(.notice.ok,.msg.ok,.alert-success){background:#1b4338!important;color:#c9f5df!important;border-color:#548f78!important}
+[data-sipapi-theme="dark"] :where(.msg:not(.ok):not(:empty),.notice.error,.alert-danger,.status-area.error){background:#512c34!important;color:#ffe2e5!important;border-color:#b97881!important}
+[data-sipapi-theme="dark"] :where(.notice.warn,.alert-warning){background:#473c24!important;color:#ffe6b5!important;border-color:#a98b51!important}
+[data-sipapi-theme="dark"] :where(button,input,select,textarea,a):focus-visible{outline:3px solid #a1eadc!important;outline-offset:3px}
+}
 #sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
 @media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
 @media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
@@ -146,7 +158,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',verify);w
 <div><label>PN dimulai pada</label><select id="pnw"><option value="a">≤ 4 hari pertama</option><option value="b">&gt; 4 hari</option></select></div>
 <div><label>Target kenaikan BB (g/kg/hari)</label><input type="number" id="gain" value="15"></div>
 <div><label>Hitung berat target dalam (hari)</label><input type="number" id="td" value="14"></div>
-</div><button onclick="calc()">Hitung</button><button onclick="savePt(true)" style="background:var(--mu)">Simpan ke spreadsheet</button><div class="n" id="st"></div></div>
+</div><button onclick="calc()">Hitung</button><button onclick="savePt(true)" id="savePatientBtn" style="background:var(--mu)">Simpan ke spreadsheet</button><div id="patientReadOnlyNotice" role="status" class="n" hidden>Akun hanya baca. Data dapat dilihat dan dihitung secara lokal, tetapi tidak dapat disimpan.</div><div class="n" id="st"></div></div>
 <div id="out"></div>
 <div class="c"><h2>Tambahkan pengukuran</h2>
 <div class="g"><div><label>Tanggal ukur</label><input type="date" id="ld"></div><div><label>BB (g)</label><input type="number" id="lw"></div>
@@ -248,7 +260,10 @@ h+='<div class="c"><h2>Skrining ROP (Fierson/AAP 2018)</h2><div>'+rop+'</div></d
 $('out').innerHTML=h;plot()}
 
 const IMG={M:new Image(),F:new Image()};IMG.M.src=IMGM;IMG.F.src=IMGF;
-let log=[], version='', saving=false, loading=false, loadGeneration=0;try{localStorage.removeItem('glog')}catch(e){}
+const monitoringReadOnly=document.querySelector('meta[name="sipapi-readonly-app2"]')?.content==='true';
+let log=[], version='', saving=false, loading=false, loadGeneration=0,searchGeneration=0;
+document.getElementById('savePatientBtn').disabled=monitoringReadOnly;
+document.getElementById('patientReadOnlyNotice').hidden=!monitoringReadOnly;try{localStorage.removeItem('glog')}catch(e){}
 $('ld').value=today;$('sex').onchange=plot;
 function saveLog(){st('Perubahan belum tersimpan. Tekan Simpan ke spreadsheet.');}
 
@@ -278,33 +293,33 @@ function srv(name,args,ok,fail){
  .then(ok).catch(e=>{if(fail)fail(e);});
 }
 function savePt(manual){
- if(!manual||saving||loading)return;
+ if(monitoringReadOnly||!manual||saving||loading)return;
  const o=ptData();if(!o.rm.trim()||!o.nm.trim()){st('Isi No. RM dan nama sebelum menyimpan.');return;}
  if(cur&&keyOf(o)!==cur){st('Kunci pasien berubah. Gunakan Pasien baru atau muat ulang pasien.');return;}
- saving=true;$('rm').disabled=true;$('bk').disabled=true;st('Menyimpan…');
+ saving=true;$('savePatientBtn').disabled=true;$('rm').disabled=true;$('bk').disabled=true;st('Menyimpan…');
  const sentKey=keyOf(o);const sentVersion=version;
  srv('savePatient',[o,log.map(e=>Object.assign({},e,zcols(e))),sentVersion],r=>{
-  saving=false;$('rm').disabled=false;$('bk').disabled=false;
+  saving=false;$('savePatientBtn').disabled=monitoringReadOnly;$('rm').disabled=false;$('bk').disabled=false;
   if(keyOf(ptData())===sentKey&&version===sentVersion){$('rm').value=r.rm;$('bk').value=r.bk;cur=keyOf(ptData());version=r.version;st('Tersimpan dan identitas pencatat terverifikasi. Riwayat: '+r.measurementCount+' pengukuran; '+r.measurementsChanged+' baris berubah. Perubahan setelah menekan simpan perlu disimpan kembali.');}
   listPt();
- },e=>{saving=false;$('rm').disabled=false;$('bk').disabled=false;st('Gagal menyimpan: '+e.message);});
+ },e=>{saving=false;$('savePatientBtn').disabled=monitoringReadOnly;$('rm').disabled=false;$('bk').disabled=false;st('Gagal menyimpan: '+e.message+' Periksa riwayat sebelum mengulang.');});
 }
 function listPt(){srv('listPatients',[],a=>{const p=$('pl'),v=p.value;p.innerHTML='<option value="">— pilih —</option>'+a.map(x=>`<option value="${esc(x.rm)}|${esc(x.bk)}">${esc(x.rm)} — ${esc(x.nm)}${x.bk?' · bayi '+esc(x.bk):''}</option>`).join('');p.value=v},()=>{})}
 function loadPt(){const v=$('pl').value;if(!v){st('Pilih pasien dulu.');return}const i=v.indexOf('|');loadRm(v.slice(0,i),v.slice(i+1))}
 function loadRm(rm,bk){if(saving)return;if((cur||log.length||$('rm').value)&&!confirm('Muat pasien dan buang perubahan formulir yang belum tersimpan?'))return;const wave=++loadGeneration;loading=true;st('Memuat…');srv('getPatient',[rm,bk||''],r=>{if(wave!==loadGeneration)return;loading=false;if(!r){st('Data tidak ditemukan.');return}
 PF.forEach(k=>{if(r.f[k]!==undefined)$(k).value=r.f[k]});log=r.log||[];version=r.version;
 cur=keyOf(ptData());$('pl').value=nk(rm)+'|'+nk(bk);$('sr').innerHTML='';st('Dimuat: '+r.f.nm+' ('+lbl(r.f.rm,r.f.bk)+').');calc();plot()},e=>{if(wave!==loadGeneration)return;loading=false;st('Gagal memuat: '+(e&&e.message||e));})}
-function searchPt(typing){const q=$('qs').value.trim(),o=$('sr');if(!q){o.innerHTML='';return}
+function searchPt(typing){const wave=++searchGeneration,q=$('qs').value.trim(),o=$('sr');if(q.length<2){o.textContent=q?'Masukkan minimal 2 karakter untuk mencari.':'';return}
 o.textContent='Mencari…';
-const tid=setTimeout(()=>{if(o.textContent=='Mencari…')o.textContent='Server belum merespons. Periksa koneksi.'},15000);
-srv('searchPatients',[q],a=>{clearTimeout(tid);if($('qs').value.trim()!==q)return;
+const tid=setTimeout(()=>{if(wave===searchGeneration&&o.textContent=='Mencari…')o.textContent='Server belum merespons. Periksa koneksi.'},15000);
+srv('searchPatients',[q],a=>{clearTimeout(tid);if(wave!==searchGeneration||$('qs').value.trim()!==q)return;
 if(!a.length){o.textContent='Tidak ada pasien yang cocok dengan "'+q+'".';return}
 if(a.length==1&&!typing){o.innerHTML='';loadRm(a[0].rm,a[0].bk);return}
 o.innerHTML='<div class="n">'+a.length+' pasien ditemukan, pilih salah satu:</div>'+a.map(x=>`<button type="button" style="margin-top:6px;background:var(--mu);text-align:left" data-rm="${esc(x.rm)}" data-bk="${esc(x.bk||'')}">${esc(x.nm||'(tanpa nama)')} · RM ${esc(x.rm)}${x.bk?' · bayi '+esc(x.bk):''}${x.dob?' · lahir '+esc(x.dob):''}</button>`).join('')},
-e=>{clearTimeout(tid);o.textContent='Gagal mencari: '+(e&&e.message||e)})}
+e=>{clearTimeout(tid);if(wave===searchGeneration&&$('qs').value.trim()===q)o.textContent='Gagal mencari: '+(e&&e.message||e)})}
 $('sr').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.rm)loadRm(b.dataset.rm,b.dataset.bk||'')});
 $('qs').addEventListener('keydown',e=>{if(e.key=='Enter'||e.keyCode==13){e.preventDefault();searchPt()}});
-let qt;$('qs').addEventListener('input',()=>{clearTimeout(qt);const q=$('qs').value.trim();if(!q){$('sr').innerHTML='';return}if(q.length<2)return;qt=setTimeout(()=>searchPt(true),500)});
+let qt;$('qs').addEventListener('input',()=>{clearTimeout(qt);++searchGeneration;const q=$('qs').value.trim();$('sr').textContent=q.length<2?(q?'Masukkan minimal 2 karakter untuk mencari.':''):'Menunggu pencarian…';if(q.length<2)return;qt=setTimeout(()=>searchPt(true),500)});
 function newPt(){if(saving)return;if(!confirm('Kosongkan formulir untuk pasien baru? Data yang sudah tersimpan di spreadsheet tidak dihapus.'))return;
 const d={sex:'M',gd:'0',dt:today,route:'EN',pnw:'a',gain:'15',td:'14'};PF.forEach(k=>$(k).value=d[k]!==undefined?d[k]:'');
 log=[];cur='';version='';loading=false;loadGeneration++;$('pl').value='';$('out').innerHTML='';st('');plot()}

@@ -143,3 +143,12 @@ test('v145 monitoring dashboard only returns aggregate counts and trends',async(
  const r=await makeSheets({transport,lock:{acquire:()=>{throw Error('must not write');}}}).dispatch('summaryMonitoring',[{period:'month'}]);
  assert.equal(r.patients,1);assert.equal(r.patientsInPeriod,1);assert.equal(r.measurements,1);assert.equal(r.series[0].count,1);assert.ok(!JSON.stringify(r).includes('SECRET'));
 });
+
+test('v146 legacy measurements retain numeric values and the blank/zero convention; corrupt values fail closed',()=>{
+ const read=(w,l,h)=>serialize(findRecord(state.p,readRows([HDR_UKUR,[example.rm,example.nm,'2026-12-02',w,l,h,'A']],HDR_UKUR),example.rm,'A'));
+ assert.deepEqual(read('2000.5',0,'').log,[{d:'2026-12-02',w:2000.5,l:0,h:0}]);
+ for(const bad of ['#VALUE!','garbage','0x20',true,-2,Infinity,NaN,1e10])for(const i of [0,1,2]){
+  const values=[2000,40,30];values[i]=bad;
+  assert.throws(()=>read(...values),{status:409});
+ }
+});

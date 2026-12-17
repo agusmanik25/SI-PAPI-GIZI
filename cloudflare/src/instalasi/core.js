@@ -429,11 +429,11 @@ function getDashboardData(arg={}) {
   const inPeriod=d=>d&&d<=today&&d.startsWith(prefix);
   const result={success:true,period,today,totalDewasa:null,totalAsuhanGizi:null,totalSuhu:null,suhuRecords:[],warnings:[]};
   if(a.asuhan) try {
-    const ss=spreadsheet_('asuhan');
-    const count=name=>{const sh=ss.getSheetByName(name);return sh?Math.max(0,sh.getLastRow()-1):0;};
-    result.totalDewasa=count('Input_Dewasa');result.totalAsuhanGizi=result.totalDewasa;
-    if(period!=='all'){result.totalDewasa=getRiwayatDewasa().data.filter(x=>inPeriod(x.tglAssesment)).length;result.totalAsuhanGizi=result.totalDewasa;}
-  }catch(e){result.warnings.push('Ringkasan asuhan: '+err_(e));}
+    const history=getRiwayatDewasa();
+    if(!history.success||!Array.isArray(history.data))throw new AppError('Riwayat asesmen tidak dapat dibaca.');
+    result.totalDewasa=period==='all'?history.data.length:history.data.filter(x=>inPeriod(x.tglAssesment)).length;
+    result.totalAsuhanGizi=result.totalDewasa;
+  }catch(e){result.totalDewasa=result.totalAsuhanGizi=null;result.warnings.push('Ringkasan asuhan: '+err_(e));}
   if(a.suhu) try {
     const ss=spreadsheet_('suhu'), m=tempMaster_(ss),r=readTemps_(ss,m,{});
     result.totalSuhu=period==='all'?r.total:r.rows.filter(x=>inPeriod(x.tanggal)).length;result.suhuRecords=r.rows.slice(0,10);

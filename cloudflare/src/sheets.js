@@ -37,12 +37,19 @@ function findRecord(p,m,rm,bk) {
   const measurements=m.filter(x=>match(x.cells,rm,bk,6));
   return {patient:rows[0],measurements,version:rows.length?signature(rows[0].cells,measurements.map(x=>x.cells)):''};
 }
+function storedMeasurement(v) {
+  // Keep the legacy blank/zero display convention, but never hide corrupt source values.
+  if(v===null || v===undefined || (typeof v==='string' && !v.trim())) return 0;
+  const n=typeof v==='number'||(typeof v==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()))?Number(v):NaN;
+  if(!Number.isFinite(n)||n<0||n>1e9) throw new Problem(409,'Nilai pengukuran lama tidak valid. Hubungi administrator. Tidak ada data yang diubah.');
+  return n;
+}
 function serialize(record) {
   if(!record.patient) return null;
   const r=record.patient.cells;
   const f=Object.fromEntries(KEYS.map((k,i)=>[k,k==='dob'||k==='dt'?date(r[i]):txt(r[i])]));
   f.rm=key(r[0]); f.bk=key(r[18]);
-  const log=record.measurements.map(x=>{const a=x.cells;return {d:date(a[2]),w:Number(a[3])||0,l:Number(a[4])||0,h:Number(a[5])||0};}).sort((a,b)=>a.d.localeCompare(b.d));
+  const log=record.measurements.map(x=>{const a=x.cells;return {d:date(a[2]),w:storedMeasurement(a[3]),l:storedMeasurement(a[4]),h:storedMeasurement(a[5])};}).sort((a,b)=>a.d.localeCompare(b.d));
   if(!goodDate(f.dob)||!goodDate(f.dt)||log.some(e=>!goodDate(e.d)||[e.w,e.l,e.h].some(v=>!Number.isFinite(v)||v<0))) throw new Problem(409,'Format tanggal atau pengukuran lama perlu diperiksa administrator.');
   return {f,log,version:record.version};
 }

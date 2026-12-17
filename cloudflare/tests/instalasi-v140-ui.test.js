@@ -116,13 +116,13 @@ test('v145 admin batch panel is separate from clinical calculator and requires o
  assert.doesNotMatch(html,/Catatan sumber, pemeriksa dan validasi klinis \(wajib\)/);
  assert.match(html,/run\('previewAnthroPublication'\)/);
  assert.match(html,/run\('publishAnthroBatch',\{selected:selection,confirmed:true,note\}\)/);
- assert.match(html,/if\(busy\|\|dirty\|\|!publicationPlan\|\|!E\('publicationConfirmed'\).checked\)return/);
+ assert.match(html,/if\(anthroReadOnly\|\|busy\|\|dirty\|\|!publicationPlan\|\|!E\('publicationConfirmed'\).checked\)return/);
  const chart=renderPage('antropometri',{admin:false,asuhan:true,suhu:false},'test-nonce');assert.doesNotMatch(chart,/id="publicationPanel"/);
  // Exercise the real selection and controls logic without DOM/network.
  const js=html.slice(html.indexOf('function selectedPublications(){'),html.indexOf('function clearPublication(){'));
  const nodes=new Map(),E=id=>{if(!nodes.has(id))nodes.set(id,{checked:false});return nodes.get(id);};
  const a={methodId:'ready',version:2,active:1,eligible:true},b={methodId:'blocked',version:1,active:null,eligible:false};
- const context={E,busy:false,dirty:false,publicationPlan:{methods:[a,b],maxBatch:100},publicationChoices:new Map([['ready',{checked:true}],['blocked',{checked:true}]])};
+ const context={E,anthroReadOnly:false,busy:false,dirty:false,publicationPlan:{methods:[a,b],maxBatch:100},publicationChoices:new Map([['ready',{checked:true}],['blocked',{checked:true}]])};
  runInNewContext(js,context);
  assert.deepEqual(JSON.parse(JSON.stringify(context.selectedPublications())),[{methodId:'ready',version:2,active:1}]);
  context.publicationControls();assert.equal(E('publishBatch').disabled,true);
@@ -130,6 +130,7 @@ test('v145 admin batch panel is separate from clinical calculator and requires o
  E('publicationConfirmed').checked=true;context.publicationControls();assert.equal(E('publishBatch').disabled,false);
  context.dirty=true;context.publicationControls();assert.equal(E('publishBatch').disabled,true);assert.equal(E('publicationConfirmed').checked,false);
  context.dirty=false;context.busy=true;context.publicationControls();assert.equal(E('publishBatch').disabled,true);
+ context.busy=false;context.anthroReadOnly=true;E('publicationConfirmed').checked=true;context.publicationControls();assert.equal(E('publishBatch').disabled,true);
 });
 
 test('v145 formula reference tab works independently of admin, includes equations, tables, ages, sources and guards against unsafe links',()=>{
