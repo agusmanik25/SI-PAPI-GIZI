@@ -8,7 +8,7 @@ async function safeStep(phase,fn){
   catch(e){
     if(e instanceof AppError)throw e;
     const kind=e instanceof TypeError?'TYPE':e?.name==='TimeoutError'?'TIMEOUT':e?.name==='AbortError'?'ABORT':'RUNTIME';
-    throw new AppError('Google Sheets: '+phase+' gagal ['+kind+'].',503);
+    throw new AppError('Google Sheets - '+phase+' gagal ['+kind+'].',503);
   }
 }
 
@@ -48,7 +48,7 @@ async function boundedJson(response){
     for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw new AppError('Dataset terlalu besar untuk satu permintaan. Hubungi administrator.',413);}parts.push(value);}
   }finally{reader.releaseLock();}
   const buf=new Uint8Array(size);let offset=0;for(const p of parts){buf.set(p,offset);offset+=p.byteLength;}
-  try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Google Sheets: respons database tidak valid.',502);}
+  try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Google Sheets - respons database tidak valid.',502);}
 }
 export class GoogleSheetsClient {
   constructor(env,fetcher=(...args)=>fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
@@ -61,7 +61,7 @@ export class GoogleSheetsClient {
       if(res.status===403||res.status===404)throw new AppError('Database tidak dapat diakses. Periksa ID dan izin service account.',503);
       if(res.status===429)throw new AppError('Kuota Google Sheets sedang penuh. Coba kembali beberapa saat lagi.',503);
       if(method==='POST')throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);
-      throw new AppError('Google Sheets sedang tidak tersedia atau struktur tidak sesuai.',502);
+      throw new AppError('Google Sheets menolak pembacaan data (HTTP '+res.status+').',502);
     }
     return method==='GET'?safeStep('baca respons API',()=>boundedJson(res)):boundedJson(res);
   }
@@ -75,7 +75,7 @@ export class GoogleSheetsClient {
     const all=[];
     // Metadata and data fetched by exact user-independent sheet names. No direct arbitrary range RPC.
     for(let i=0;i<names.length;i+=12){
-      const query=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,effectiveFormat(numberFormat(type)))))'});
+      const query=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,effectiveFormat(numberFormat(type))))))'});
       for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'");
       const res=await this.request(this.validId(id)+'?'+query);
       all.push(...(res.sheets||[]));
