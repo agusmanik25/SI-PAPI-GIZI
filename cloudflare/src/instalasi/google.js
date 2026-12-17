@@ -41,7 +41,7 @@ async function boundedJson(response){
   try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Respons database Google tidak valid.',502);}
 }
 export class GoogleSheetsClient {
-  constructor(env,fetcher=fetch){this.env=env;this.fetcher=fetcher;this.token=null;}
+  constructor(env,fetcher=(...args)=>globalThis.fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
   async request(path,{method='GET',body}={}){
     this.token ||= await googleToken(this.env,this.fetcher);
     const res=await this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
