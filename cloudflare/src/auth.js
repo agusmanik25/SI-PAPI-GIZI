@@ -16,14 +16,14 @@ function claimsFor(idToken,project,now){
     const header=JSON.parse(dec.decode(decode64(pieces[0])));
     const c=JSON.parse(dec.decode(decode64(pieces[1])));
     if(header.alg!=='RS256'||typeof header.kid!=='string'||c.iss!=='https://securetoken.google.com/'+project||c.aud!==project||
-      typeof c.sub!=='string'||!c.sub||c.sub.length>128||c.sub.includes('/')||!Number.isInteger(c.exp)||c.exp<=now||
-      !Number.isInteger(c.iat)||c.iat>now+30||!Number.isInteger(c.auth_time)||c.auth_time>now+30)throw Error();
+      typeof c.sub!=='string'||!c.sub||c.sub.length>128||/[\/\u0000-\u001f]/.test(c.sub)||c.sub==='.'||c.sub==='..'||!Number.isInteger(c.exp)||c.exp<=now||
+      !Number.isInteger(c.iat)||c.iat>now+30||!Number.isInteger(c.auth_time)||c.auth_time<=0||c.auth_time>now+30||c.auth_time>c.iat+30||c.exp<=c.iat||now-c.auth_time>=7*86400)throw Error();
     return c;
   }catch{throw invalid();}
 }
 export function profileFromFields(f){
   const p={name:f?.name?.stringValue,role:f?.role?.stringValue,active:f?.active?.booleanValue,accessNcp:f?.accessNcp?.booleanValue,accessApp2:f?.accessApp2?.booleanValue,accessAsuhan:f?.accessAsuhan?.booleanValue===true,accessSuhu:f?.accessSuhu?.booleanValue===true};
-  for(const k of ['readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])if(f?.[k]?.booleanValue===true)p[k]=true;
+  for(const k of ['readOnlyAsuhan','readOnlySuhu','readOnlyApp2'])if(Object.hasOwn(f||{},k)&&f[k]?.booleanValue!==false)p[k]=true;
   if(p.active!==true||!['admin','user'].includes(p.role)||typeof p.name!=='string'||!p.name.trim())throw new Problem(403,'Akun tidak aktif atau profil tidak tersedia.');
   return p;
 }

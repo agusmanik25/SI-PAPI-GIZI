@@ -111,18 +111,24 @@ export function methodSexOptions(d){
  }
  return [...found];
 }
-// Navigation metadata: only the explicit age field in years and its rules.
-// Use integer years for browse bands, not inferred clinical age indications.
-export function methodAgeRange(d){
+// Navigation metadata: only explicit numeric age in years. Keep exact endpoints
+// so a person aged 17.6 years is not excluded from the 13–17 completed-years band.
+export function methodAgeInterval(d){
  const fields=d.fields.filter(f=>f.type==='number'&&(['usia','umur','age','usia_tahun','umur_tahun','age_years'].includes(f.id)||/^(usia|umur|age)$/i.test(f.label.trim()))&&/^(tahun|year|years|thn|th)$/i.test(f.unit.trim()));
  if(fields.length!==1)return null;
- const f=fields[0];let min=Math.max(0,Math.ceil(f.min)),max=Math.floor(f.max);
+ const f=fields[0];let min=Math.max(0,f.min),max=f.max,lo=true,hi=true;
  for(const rule of d.eligibility.filter(r=>r.field===f.id)){
   const r=matcher(f,rule.match);
-  if(r.min!==null)min=Math.max(min,r.lo?Math.ceil(r.min):Math.floor(r.min)+1);
-  if(r.max!==null)max=Math.min(max,r.hi?Math.floor(r.max):Math.ceil(r.max)-1);
+  if(r.min!==null){if(r.min>min){min=r.min;lo=r.lo;}else if(r.min===min)lo=lo&&r.lo;}
+  if(r.max!==null){if(r.max<max){max=r.max;hi=r.hi;}else if(r.max===max)hi=hi&&r.hi;}
  }
- return min<=max?{min,max}: {empty:true};
+ return min<max||min===max&&lo&&hi?{min,max,lo,hi}:{empty:true};
+}
+// Legacy integer metadata retained for existing clients, but new UI uses exact interval.
+export function methodAgeRange(d){
+ const r=methodAgeInterval(d);if(!r||r.empty)return r;
+ const min=r.lo?Math.ceil(r.min):Math.floor(r.min)+1,max=r.hi?Math.floor(r.max):Math.ceil(r.max)-1;
+ return min<=max?{min,max}:{empty:true};
 }
 /** Normalizes only accepted properties, stores bounded inert JSON. */
 export function validateDefinition(raw){
@@ -367,16 +373,18 @@ export function deactivateVersion(book,a,arg){admin(a);object(arg,'Parameter non
  const reason=str(arg.reason,400,'Alasan penonaktifan wajib diisi.');appendEvent(book,a,m.id,arg.version,'DEACTIVATE','',reason);return {success:true,message:'Metode dinonaktifkan. Seluruh versi tetap tersimpan.'};
 }
 export function catalog(book,a){
- clinical(a);const methods=[];
+ clinical(a);const methods=[];let unavailableCount=0;
  for(const m of registry(book).methods.values()){
   if(m.active===null)continue;
-  const v=m.versions.get(m.active),compiled=validateDefinition(v.definition),{d}=compiled;
-  if(!eligibleClinical(compiled))continue;
-  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:v.publishedAt});
+  // One invalid stored definition must not hide other eligible versions.
+  const {compiled,meta}=formulaMetadata(m,m.active);
+  if(!meta.clinicalAvailable){unavailableCount++;continue;}
+  const {d}=compiled;
+  methods.push({id:m.id,version:m.active,name:d.name,group:d.group,category:methodCategory(d),sexOptions:meta.sexOptions,ageRange:meta.ageRange,ageInterval:meta.ageInterval,scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,eligibility:d.eligibility,outputs:d.outputs.map(({id,label,unit,source})=>({id,label,unit,source})),publishedAt:m.versions.get(m.active).publishedAt});
  }
- return {success:true,methods};
+ return {success:true,methods,unavailableCount};
 }
-export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter perhitungan tidak valid.');const {m,v}=methodAt(book,arg.methodId,arg.version);
+export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter perhitungan tidak valid.');check(Object.keys(arg).length===3&&['methodId','version','input'].every(k=>own(arg,k)),'Perhitungan hanya menerima metode, versi dan pengukuran.');const {m,v}=methodAt(book,arg.methodId,arg.version);
  check(m.active===arg.version,'Metode atau versi sudah berubah. Muat ulang daftar sebelum menghitung.');
  const compiled=validateDefinition(v.definition);
  check(eligibleClinical(compiled),'Versi ini tidak memenuhi syarat publikasi klinis. Hubungi administrator.');
@@ -385,15 +393,15 @@ export function calculateActive(book,a,arg){clinical(a);object(arg,'Parameter pe
 }
 // Simulation is separate from clinical calculation; stored and manually entered synthetic cases use separate RPCs.
 export function simulationCatalog(book,a){
- clinical(a);const methods=[];
+ clinical(a);const methods=[];let unavailableCount=0;
  for(const m of registry(book).methods.values()){
-  const v=m.versions.get(m.latest),compiled=validateDefinition(v.definition),{d}=compiled;
-  const active=m.active===null?null:eligibleClinical(m.active===m.latest?compiled:validateDefinition(m.versions.get(m.active).definition))?m.active:null;
-  const blocked=reviewRequired(d);
-  const status=/^\[SIMULASI\]/i.test(d.name)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':trainingOnly(d)?'simulation_only':active===m.latest?'active':m.active===m.latest?'blocked':v.publishedAt?'inactive':'draft';
-  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,status,activeVersion:active,reviewRequired:blocked,caseCount:d.tests.length});
+  const {compiled,meta}=formulaMetadata(m,m.latest);
+  if(!compiled){unavailableCount++;continue;}
+  // A blocked publication is still a valid synthetic simulation if definition compiles.
+  const {d}=compiled,active=m.active===null?null:(m.active===m.latest?meta:formulaMetadata(m,m.active).meta).clinicalAvailable?m.active:null;
+  methods.push({id:m.id,version:m.latest,name:d.name,group:d.group,category:methodCategory(d),sexOptions:meta.sexOptions,ageRange:meta.ageRange,ageInterval:meta.ageInterval,scope:d.scope,notes:d.notes,fields:d.fields,sources:d.sources,status:meta.status,activeVersion:active,reviewRequired:reviewRequired(d),caseCount:d.tests.length});
  }
- return {success:true,mode:'simulation',methods};
+ return {success:true,mode:'simulation',methods,unavailableCount};
 }
 export function runSimulationCase(book,a,arg){
  clinical(a);object(arg,'Parameter simulasi tidak valid.');
@@ -436,12 +444,12 @@ function formulaMetadata(m,version){
   const clinicalAvailable=version===m.active&&!reviewRequired(d)&&enough&&passed===checks.length;
   const status=clinicalAvailable?'active':trainingOnly(d)||demoSources(d)?'simulation_only':pendingSources(d)?'source_pending':
    version===m.active?'blocked':v.publishedAt?'inactive':!enough||passed!==checks.length?'blocked':'draft';
-  return {compiled,meta:{...base,group:d.group,sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),clinicalAvailable,
+  return {compiled,meta:{...base,group:d.group,sexOptions:methodSexOptions(d),ageRange:methodAgeRange(d),ageInterval:methodAgeInterval(d),clinicalAvailable,
    status,testCount:checks.length,testsPassed:passed,enoughTests:enough,publishedAt:v.publishedAt??null,
    sourceNames:d.sources.map(s=>s.title+' — '+s.author)}};
  }catch(e){
   if(!(e instanceof AppError))throw e;
-  return {compiled:null,meta:{...base,group:'',sexOptions:[],ageRange:null,clinicalAvailable:false,status:'invalid',
+  return {compiled:null,meta:{...base,group:'',sexOptions:[],ageRange:null,ageInterval:null,clinicalAvailable:false,status:'invalid',
    testCount:0,testsPassed:0,enoughTests:false,publishedAt:v.publishedAt??null,sourceNames:[]}};
  }
 }

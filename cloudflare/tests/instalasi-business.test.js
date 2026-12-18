@@ -27,7 +27,7 @@ class MockSheets{
  sheetMap(list){return new Map(list.map(([name,rows],i)=>[name,{properties:{title:name,sheetId:i+1,gridProperties:{rowCount:1000,columnCount:100}},rows:rows.map(r=>[...r])}]));}
  rows(module,name){return this.store.get(ENV[module]).get(name).rows;}
  async metadata(id){this.reads.push({id,meta:true});const store=this.store.get(id);if(!store)throw Error('not mapped');return {properties:{timeZone:'Asia/Makassar'},sheets:[...store.values()].map(s=>({properties:s.properties}))};}
- async readSheets(id,names,{headerOnly=false}={}){this.reads.push({id,names:[...names],headerOnly});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:0,rowData:(headerOnly?s.rows.slice(0,1):s.rows).map(r=>({values:r.map(cell)}))}]};});}
+ async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false}={}){this.reads.push({id,names:[...names],headerOnly,headerRow,diagnosisOnly});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:diagnosisOnly?17:0,rowData:(headerOnly||headerRow?s.rows.slice(0,1):s.rows).map(r=>({values:(diagnosisOnly?r.slice(17,18):r).map(cell)}))}]};});}
  async batchUpdate(id,requests){
   if(this.fail)throw Error('mock commit failure');
   this.writes.push({id,requests:structuredClone(requests)});const book=this.store.get(id);
@@ -42,8 +42,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('37 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,37);
+test('38 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,38);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -123,6 +123,21 @@ test('adult assessment, persistence and creation in a single batch when missing 
  assert.equal(b.client.writes.length,1);assert.equal(b.client.writes[0].requests.length,6);
  assert.equal(b.client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').length,2);
 });
+test('adult clinical summaries use the existing two text columns and retain legacy history without migration',async()=>{
+ const {client,call}=setup();
+ const old=await call('hitungGiziDewasa',[adult]);assert.equal(old.success,true);
+ const previous=structuredClone(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'));
+ const bio='Uji A: 0 g/dL (rujukan 0–1; Dalam rentang rujukan)',fisik='Gejala tercatat: Mual | Nadi: 0 x/menit';
+ const result=await call('hitungGiziDewasa',[{...adult,noRM:'001234',biokimia:bio,fisikKlinis:fisik}]);
+ assert.equal(result.success,true,result.error);assert.equal(result.data.biokimia,bio);assert.equal(result.data.fisikKlinis,fisik);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa');assert.deepEqual(rows.slice(0,-1),previous);
+ assert.equal(rows.at(-1).length,20);assert.equal(rows.at(-1)[15],bio);assert.equal(rows.at(-1)[16],fisik);
+ const history=(await call('getRiwayatDewasa')).data;
+ const saved=history.find(x=>x.noRM==='001234'),legacy=history.find(x=>x.noRM===adult.noRM);
+ assert.equal(saved.biokimia,bio);assert.equal(saved.fisikKlinis,fisik);assert.equal(legacy.biokimia,adult.biokimia);assert.equal(legacy.fisikKlinis,adult.fisikKlinis);
+ const count=client.writes.length;assert.equal((await call('hitungGiziDewasa',[{...adult,biokimia:'x'.repeat(2001)}])).success,false);assert.equal(client.writes.length,count);
+ await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
+});
 test('dashboard and module separation',async()=>{
  const {client,call}=setup();
  const r=await call('getDashboardData',[],temperature);assert.equal(r.totalDewasa,null);assert.equal(r.totalSuhu,2);
@@ -132,7 +147,7 @@ test('dashboard and module separation',async()=>{
 test('PES suggestion opt-in and diagnostics',async()=>{
  const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
  await call('hitungGiziDewasa',[adult]);const p=await call('getDaftarReferensiPESDewasa');
- assert.ok(p.etiologies.includes('E'));
+ assert.ok(!p.etiologies.includes('E'));assert.deepEqual(p.problems,[]);
  const r=await call('getConfigurationStatus');assert.ok(r.checks.length===8);assert.ok(!JSON.stringify(r).includes('000789'));
 });
 test('error after stage never returns success or logs record event',async()=>{
@@ -786,4 +801,460 @@ test('v146 dashboard excludes unnamed adult rows and reports failures rather tha
  const bad=await call('getDashboardData',[],clinical);
  assert.equal(bad.totalDewasa,null);assert.equal(bad.totalAsuhanGizi,null);
  assert.ok(bad.warnings.length);assert.equal(client.writes.length,0);
+});
+
+test('v147 anthropometry exact age interval retains fractional endpoints, inclusivity, legacy metadata and actual calculation checks',async()=>{
+ const {methodAgeRange,methodAgeInterval}=await import('../src/instalasi/anthropometry.js');
+ const age={id:'usia',label:'Usia',type:'number',unit:'tahun',min:17.6,max:75.8};
+ const d={fields:[age],eligibility:[{field:'usia',match:'[17.6;65)'},{field:'usia',match:'(17.6;70]'}]};
+ assert.deepEqual(methodAgeInterval(d),{min:17.6,max:65,lo:false,hi:false});
+ assert.deepEqual(methodAgeRange(d),{min:18,max:64});
+ assert.deepEqual(methodAgeInterval({fields:[age],eligibility:[{field:'usia',match:'[17.6;17.8]'}]}),{min:17.6,max:17.8,lo:true,hi:true});
+ assert.deepEqual(methodAgeRange({fields:[age],eligibility:[{field:'usia',match:'[17.6;17.8]'}]}),{empty:true});
+ assert.deepEqual(methodAgeInterval({fields:[age],eligibility:[{field:'usia',match:'17.5'}]}),{empty:true});
+ assert.deepEqual(methodAgeInterval({fields:[age],eligibility:[{field:'usia',match:'[17.6;18)'},{field:'usia',match:'18'}]}),{empty:true});
+ assert.equal(methodAgeInterval({fields:[{...age,unit:'bulan'}],eligibility:[]}),null);
+ const {call,client}=setup(),methodId='fractional_age',def=anthroDef();
+ def.fields.push(age);def.eligibility.push({field:'usia',match:'[17.6;65)'});def.tests.forEach(t=>t.input.usia=18.1);
+ assert.equal((await call('saveAnthroDraft',[{methodId,expectedLatest:0,definition:def}])).success,true);
+ assert.equal((await call('publishAnthro',[{methodId,version:1,confirmed:true}])).success,true);
+ const exact={min:17.6,max:65,lo:true,hi:false},before=client.writes.length;
+ assert.deepEqual((await call('getAnthroCatalog',[],clinical)).methods[0].ageInterval,exact);
+ assert.deepEqual((await call('getAnthroSimulationCatalog',[],clinical)).methods[0].ageInterval,exact);
+ assert.deepEqual((await call('getAnthroFormulaCatalog',[],clinical)).methods[0].ageInterval,exact);
+ const args={methodId,version:1,input:{...def.tests[0].input,usia:17.6}};
+ assert.equal((await call('calculateAnthro',[args],clinical)).success,true);
+ assert.equal((await call('calculateAnthro',[{...args,input:{...args.input,usia:17.599}}],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{...args,input:{...args.input,usia:65}}],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{...args,ageFilter:'13-17'}],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{...args,patientName:'Uji'}],clinical)).success,false);
+ assert.equal(client.writes.length,before);
+});
+
+test('v147 anthropometry catalogs isolate invalid definitions, preserve older valid active version and synchronize blocked status',async()=>{
+ const {client,call}=setup();
+ const good=anthroDef(),noTests=anthroDef();noTests.tests=[];
+ for(const [methodId,definition] of [['good',good],['corrupt_active',good],['corrupt_latest',good],['blocked',noTests]]){
+  assert.equal((await call('saveAnthroDraft',[{methodId,expectedLatest:0,definition}])).success,true);
+  if(methodId!=='blocked')assert.equal((await call('publishAnthro',[{methodId,version:1,confirmed:true}])).success,true);
+ }
+ assert.equal((await call('saveAnthroDraft',[{methodId:'corrupt_latest',expectedLatest:1,definition:good}])).success,true);
+ // Simulate invalid stored data without changing the append-only event structure.
+ for(const [key,version] of [['corrupt_active',1],['corrupt_latest',2]]){
+  const row=client.rows('ASUHAN_SPREADSHEET_ID','SI_PAPI_ANTRO_METODE').find(r=>r[0]===key&&r[1]===version&&r[2]==='DRAFT');
+  const d=JSON.parse(row[6]);d.outputs[0].expression='forbidden(1)';row[6]=JSON.stringify(d);
+ }
+ const before=client.writes.length;
+ const catalog=await call('getAnthroCatalog',[],clinical);assert.equal(catalog.success,true);assert.equal(catalog.unavailableCount,1);
+ assert.deepEqual(catalog.methods.map(m=>[m.id,m.version]),[['good',1],['corrupt_latest',1]]);
+ const sim=await call('getAnthroSimulationCatalog',[],clinical);assert.equal(sim.success,true);assert.equal(sim.unavailableCount,2);
+ assert.deepEqual(sim.methods.map(m=>[m.id,m.status]),[['good','active'],['blocked','blocked']]);
+ const refs=await call('getAnthroFormulaCatalog',[],clinical);
+ assert.deepEqual(refs.methods.filter(m=>m.status==='invalid').map(m=>[m.id,m.version]),[['corrupt_active',1],['corrupt_latest',2]]);
+ assert.equal(refs.methods.find(m=>m.id==='blocked').status,'blocked');
+ assert.equal((await call('calculateAnthro',[{methodId:'corrupt_active',version:1,input:good.tests[0].input}],clinical)).success,false);
+ assert.equal((await call('calculateAnthro',[{methodId:'corrupt_latest',version:1,input:good.tests[0].input}],clinical)).success,true);
+ assert.equal((await call('runAnthroSimulationInput',[{methodId:'blocked',version:1,input:good.tests[0].input,syntheticConfirmed:true}],clinical)).success,true);
+ assert.equal((await call('publishAnthro',[{methodId:'blocked',version:1,confirmed:true}])).success,false);
+ assert.equal(client.writes.length,before);
+});
+
+test('Audit 3: invalid adult inputs and legacy PERKENI cannot write; corrected boundary, raw estimates, and old sheet schema preserved',async()=>{
+ const {client,call}=setup();
+ for(const variant of [{metodeBMR:'perkeni'},{bb:1001},{tb:301},{bb:0.1,tb:1,jenisKelamin:'Perempuan'},{aktivitas:'1.21'}]){
+   const r=await call('hitungGiziDewasa',[{...adult,...variant}]);assert.equal(r.success,false,JSON.stringify(variant));
+ }
+ assert.equal(client.writes.length,0);
+ const r=await call('hitungGiziDewasa',[{...adult,bb:73.996,tb:200}]);assert.equal(r.success,true,r.error);
+ assert.equal(r.data.imt,'18.50');assert.equal(r.data.statusGizi,'Kurus');assert.match(r.data.standarIMT,/41\/2014/);
+ assert.equal(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').at(-1).length,20);
+ assert.equal(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').at(-1)[12],'Kurus');
+ assert.ok(r.data.catatanPerhitungan.includes('bukan preskripsi'));assert.equal(r.data.aktivitas,1.375);
+});
+
+test('v147 audit 5 per-room header mapping fails closed, with a separate unavailable reminder and no write',async()=>{
+ const {client,call,events}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ [rows[0][3],rows[0][4]]=[rows[0][4],rows[0][3]];
+ const original=structuredClone(rows);
+ const form=await call('getAppData',[],temperature);assert.equal(form.success,true);
+ assert.deepEqual(form.roomCapabilities['Chiller 1'],{writable:false,note:false});assert.match(form.warnings[0],/header/);
+ const report=await call('getSuhuData',[{}],temperature);assert.equal(report.total,0);assert.match(report.warnings[0],/header/);
+ const dash=await call('getDashboardData',[{period:'day'}],temperature);
+ assert.equal(dash.outside,null);assert.equal(dash.schedule.length,3);assert.ok(dash.schedule.every(x=>x.status==='Data tidak tersedia'));
+ const d=await call('saveTemperatureRecord',[rec],temperature);assert.equal(d.success,false);assert.match(d.message,/Header/);
+ assert.deepEqual(rows,original);assert.equal(client.writes.length,0);assert.equal(events.length,0);
+});
+test('v147 audit 5 optional note capability preserves existing five-column room and does not lose a supplied note',async()=>{
+ const {client,call}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ for(const row of rows)row.pop();
+ const before=structuredClone(rows);
+ const cap=(await call('getAppData',[],temperature)).roomCapabilities['Chiller 1'];
+ assert.deepEqual(cap,{writable:true,note:false});
+ assert.match((await call('saveTemperatureRecord',[rec],temperature)).message,/Kolom Keterangan/);
+ assert.equal(client.writes.length,0);assert.deepEqual(rows,before);
+ const r=await call('saveTemperatureRecord',[{...rec,keterangan:''}],temperature);assert.equal(r.success,true);
+ assert.deepEqual(rows.slice(0,-1),before);assert.equal(rows.at(-1).length,5);
+ assert.equal(rows.at(-1)[3],-4.2);assert.equal(rows.at(-1)[4],temperature.name);
+ assert.equal(client.writes.length,1);assert.ok(client.writes[0].requests.every(x=>x.appendCells||x.addSheet));
+});
+test('v147 audit 5 accepts documented header aliases, including a literal note and no remapping of old data',async()=>{
+ const {client,call}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ rows[0]=['Nomor Urut','Tanggal Pengukuran','Jam Pengukuran','Suhu (°C)','Nama Pencatat Suhu','Keterangan (opsional)'];
+ assert.deepEqual((await call('getAppData')).roomCapabilities['Chiller 1'],{writable:true,note:true});
+ const r=await call('saveTemperatureRecord',[{...rec,keterangan:'=4+5'}],temperature);
+ assert.equal(r.success,true);assert.equal(rows.at(-1)[5],'=4+5');
+});
+test('v147 audit 5 central duplicate temperature or recorder headers never silently select a column',async()=>{
+ for(const duplicate of ['Suhu','Nama Petugas','Waktu']){
+  const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:'CENTRAL'});
+  const rows=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu');rows[0].push(duplicate);
+  assert.match((await call('getSuhuData',[{}])).message,/Header.*ambigu/);
+  assert.match((await call('saveTemperatureRecord',[rec])).message,/Header.*ambigu/);
+  assert.equal(client.writes.length,0);
+ }
+});
+test('v147 audit 5 central date and timestamp cannot conflict silently; separate date fallback and missing clock remain readable',async()=>{
+ const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:'CENTRAL'});
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu');
+ rows.splice(0,rows.length,['Timestamp','Ruangan','Suhu (°C)','Petugas','Keterangan','Tanggal','Jam'],
+  ['2026-12-16 06:00','Chiller 1',0,'A','','2026-12-17','06:00'],
+  ['2026-12-16 06:00','Chiller 1',-1,'B','','2026-12-16','06:30'],
+  ['','Chiller 1',-2,'C','','2026-12-16','14:00'],
+  ['2026-12-16 22:00','Chiller 1',3,'D','','2026-12-16','22:00']);
+ const r=await call('getSuhuData',[{}],temperature);
+ assert.equal(r.success,true);assert.equal(r.invalid,1);assert.equal(r.missingTime,1);
+ assert.deepEqual(r.data.map(x=>[x.petugas,x.jam,x.suhu]),[['D','22:00',3],['C','14:00',-2],['B','',-1]]);
+ assert.equal(r.rekapHarian.rows[0].mean,0);
+ assert.equal(client.writes.length,0);
+});
+test('v147 audit 5 central legacy historical-only schema remains readable but cannot save or lose a note',async()=>{
+ const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:'CENTRAL'});
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Pencatatan_Suhu');
+ rows.splice(0,rows.length,['Timestamp','Ruangan','Suhu','Keterangan'],['2026-12-16 06:00','Chiller 1',-3,'lama']);
+ const form=await call('getAppData',[],temperature);
+ assert.deepEqual(form.roomCapabilities['Chiller 1'],{writable:false,note:false});
+ assert.equal((await call('getSuhuData',[{}])).data[0].keterangan,'lama');
+ assert.equal((await call('saveTemperatureRecord',[rec])).success,false);assert.equal(client.writes.length,0);
+});
+test('v147 audit 5 historical decimal zero and negative preserved, bogus numeric strings excluded from statistics',async()=>{
+ const {client,call}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ rows.splice(1,rows.length-1,...[0,-3.5,'4,5','0x10','1e2','NaN','',true,'2abc',1000001].map((v,i)=>[i+1,'2026-12-16','06:'+String(i).padStart(2,'0'),v,'A','']));
+ rows.push([11,'2026-12-16','06:22:99',2,'A','']);
+ rows.push([12,'2026-02-30','06:00',5,'A','']);
+ const old=structuredClone(rows),r=await call('getSuhuData',[{}]);
+ assert.equal(r.total,11);assert.equal(r.invalid,1);assert.equal(r.missingTime,1);assert.equal(r.missingValue,7);
+ const sum=r.rekapHarian.rows[0];assert.deepEqual([sum.jumlah,sum.valid,sum.min,sum.max,sum.mean],[11,4,-3.5,4.5,.75]);
+ assert.equal(r.data.find(x=>x.suhu===2).jam,'');assert.equal(r.data.filter(x=>x.suhu===null).length,7);
+ assert.deepEqual(rows,old);assert.equal(client.writes.length,0);
+});
+test('v147 audit 5 rejects impossible seconds and future WITA dates; backdating and server attribution remain valid',async()=>{
+ const {client,call,events}=setup();
+ const future=formatDate(new Date(Date.now()+2*86400000),'Asia/Makassar','yyyy-MM-dd');
+ for(const patch of [{jam:'12:00:99'},{tanggal:future}]){
+  assert.equal((await call('saveTemperatureRecord',[{...rec,...patch}],temperature)).success,false);
+ }
+ assert.equal(client.writes.length,0);assert.equal(events.length,0);
+ const r=await call('saveTemperatureRecord',[{...rec,petugas:'Forged'}],temperature);
+ assert.equal(r.success,true);assert.equal(r.data.petugas,temperature.name);assert.equal(events.length,1);
+});
+test('v147 audit 5 report limit of 3000 raw rows does not truncate daily and monthly summary calculations',async()=>{
+ const {client,call}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ rows.splice(1,rows.length-1,...Array.from({length:3001},(_,i)=>[i+1,'2026-12-16','06:00',i===0?-100:0,'A','']));
+ const r=await call('getSuhuData',[{from:'2026-12-16',to:'2026-12-16'}],temperature);
+ assert.equal(r.total,3001);assert.equal(r.data.length,3000);assert.equal(r.truncated,true);
+ assert.equal(r.rekapHarian.rows[0].valid,3001);assert.equal(r.rekapHarian.rows[0].min,-100);
+ assert.equal(r.rekapBulanan.rows[0].mean,-.033);
+ assert.equal(client.writes.length,0);
+});
+
+test('v147 temperature graph RPC is read-only, complete analytics beyond raw cap and filters deviations before truncation',async()=>{
+ const {client,call}=setup();
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ rows.splice(1,rows.length-1,...Array.from({length:3001},(_,i)=>[i+1,'2026-12-16',i===3000?'05:00':'06:30',i===3000?9:0,'Demo Petugas','']));
+ assert.equal((await call('setTemperatureLimit',[{room:'Chiller 1',min:-2,max:2,active:true}],admin)).success,true);
+ const writes=client.writes.length;client.reads=[];
+ const r=await call('getSuhuData',[{dashboard:true,from:'2026-12-16',to:'2026-12-16'}],temperature);
+ assert.equal(r.success,true);assert.equal(r.data.length,3000);assert.equal(r.total,3001);assert.equal(r.truncated,true);
+ const a=r.dashboard.overview[0];assert.equal(a.valid,3001);assert.equal(a.max,9);assert.equal(a.outside,1);assert.equal(a.outsideDays,1);
+ assert.equal(r.dashboard.heatmap.rows[0].cells[0].filled,1);
+ const filtered=await call('getSuhuData',[{deviationOnly:true,from:'2026-12-16',to:'2026-12-16'}],temperature);
+ assert.equal(filtered.total,1);assert.equal(filtered.data[0].suhu,9);assert.equal(filtered.dashboard,undefined);
+ const byStaff=await call('getSuhuData',[{dashboard:true,petugas:'Demo Petugas',from:'2026-12-16',to:'2026-12-16'}],temperature);
+ assert.equal(byStaff.dashboard.heatmap.available,false);
+ assert.equal((await call('getSuhuData',[{dashboard:true,deviationOnly:true}],temperature)).success,false);
+ assert.equal(client.writes.length,writes);assert.ok(client.reads.every(r=>r.id===ENV.TEMP_SPREADSHEET_ID));
+ await assert.rejects(()=>call('getSuhuData',[{dashboard:true}],clinical),/Akses ditolak/);
+});
+test('v147 temperature graph retains room availability, custom schedule and existing history without schedule data',async()=>{
+ const {client,call}=setup();
+ assert.equal((await call('setTemperatureSchedule',[{room:'Chiller 1',times:['00:00','12:00']}])).success,true);
+ const r=await call('getSuhuData',[{dashboard:true,from:'2026-12-15',to:'2026-12-15'}],temperature);
+ assert.equal(r.dashboard.heatmap.rows[0].cells[0].planned,2);
+ assert.equal(r.dashboard.heatmap.rows[0].cells[0].filled,1);
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');rows[0][3]='SALAH';
+ const broken=await call('getSuhuData',[{dashboard:true,from:'2026-12-15',to:'2026-12-15'}],temperature);
+ assert.equal(broken.dashboard.partial,true);assert.equal(broken.dashboard.overview[0].available,false);assert.equal(broken.dashboard.heatmap.rows[0].cells[0].state,'unavailable');
+ const old=await call('getSuhuData',[{}],temperature);assert.equal(old.success,true);assert.equal(old.dashboard,undefined);
+});
+
+test('v147 audit 7 adult reference startup combines five RPCs into one and two master snapshots into one with history disabled',async()=>{
+ const {call,client}=setup({...ENV,PES_FROM_HISTORY:'false'});
+ const legacy={ruangan:await call('getDaftarRuangan',[],clinical),nutrisionis:await call('getDaftarNutrisionis',[],clinical),ncpt:await call('getDaftarNCPT',[],clinical),pes:await call('getDaftarReferensiPESDewasa',[],clinical)};
+ assert.equal(client.reads.length,4);client.reads.length=0;
+ const result=await call('getAdultReferences',[],clinical);
+ for(const key of Object.keys(legacy))assert.deepEqual(result[key],legacy[key]);
+ assert.equal(result.session.timezone,'Asia/Makassar');assert.equal(client.reads.length,2);
+ assert.ok(client.reads.every(x=>x.id===ENV.ASUHAN_SPREADSHEET_ID&&!x.names?.includes('Input_Dewasa')));
+ client.reads.length=0;await assert.rejects(call('getAdultReferences',[],temperature),{status:403});assert.equal(client.reads.length,0);
+ assert.equal(client.writes.length,0);
+});
+test('v147 audit 7 historic PES explicitly enabled still reads only the authorised adult sheet',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
+ const previous=await call('getDaftarReferensiPESDewasa',[],clinical);client.reads.length=0;
+ const r=await call('getAdultReferences',[],clinical);assert.deepEqual(r.pes,previous);
+ assert.ok(client.reads.some(x=>x.names?.includes('Input_Dewasa')));
+ assert.ok(client.reads.every(x=>!x.names?.some(n=>/0_s_d_60|5_s_d_18/.test(n))));
+});
+test('v147 audit 7 temperature form loads only headers before selection; selected history equals legacy latest 15',async()=>{
+ const {client,call}=setup();
+ client.rows('TEMP_SPREADSHEET_ID','List_Ruangan').push(['Freezer Uji']);
+ const store=client.store.get(ENV.TEMP_SPREADSHEET_ID);
+ store.set('Freezer Uji',{properties:{title:'Freezer Uji',sheetId:99,gridProperties:{rowCount:1000,columnCount:6}},rows:[room,[1,'2026-12-16','05:30',-10,'Fiktif','']]});
+ for(let i=1;i<=20;i++)client.rows('TEMP_SPREADSHEET_ID','Chiller 1').push([i+2,'2026-12-17',String(i).padStart(2,'0')+':00',i===20?0:-i,'Uji','']);
+ const old=await call('getAppData',[],temperature);
+ assert.equal(old.dashboard['Chiller 1'].length,15);client.reads.length=0;
+ const refs=await call('getAppData',[{referenceOnly:true}],temperature);
+ assert.deepEqual(refs.ruangan,old.ruangan);assert.deepEqual(refs.roomCapabilities,old.roomCapabilities);assert.equal(Object.keys(refs.dashboard).length,0);
+ assert.ok(client.reads.find(x=>x.names?.includes('Chiller 1')).headerRow);
+ assert.ok(client.reads.find(x=>x.names?.includes('Freezer Uji')).headerRow);
+ client.reads.length=0;
+ const r=await call('getSuhuData',[{ruangan:'Chiller 1',recentOnly:true}],temperature);
+ assert.deepEqual(r.data,[...old.dashboard['Chiller 1']].reverse());assert.equal(r.data[0].suhu,0);assert.equal(r.total,22);
+ assert.equal(r.rekapHarian,undefined);assert.ok(client.reads.every(x=>!x.names?.includes('Freezer Uji')&&!x.names?.includes('Pencatat_Suhu')));
+ assert.equal(client.writes.length,0);
+});
+test('v147 audit 7 central header-only startup maintains note validation; full report and selected recent agree',async()=>{
+ const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:'CENTRAL'});
+ const refs=await call('getAppData',[{referenceOnly:true}],temperature);
+ assert.deepEqual(refs.roomCapabilities['Chiller 1'],{writable:true,note:true});
+ assert.ok(client.reads.find(x=>x.names?.includes('Pencatatan_Suhu')).headerRow);
+ const full=await call('getSuhuData',[{ruangan:'Chiller 1'}],temperature);
+ const recent=await call('getSuhuData',[{ruangan:'Chiller 1',recentOnly:true}],temperature);
+ assert.deepEqual(full.data,recent.data);assert.ok(full.rekapHarian);
+ await assert.rejects(call('getSuhuData',[{recentOnly:true,dashboard:true}],temperature),{status:400});
+ await assert.rejects(call('getAppData',[{referenceOnly:false}],temperature),{status:400});
+});
+test('v147 audit 7 configuration check validates temperature headers without history and maintains separate scopes',async()=>{
+ const {client,call}=setup();const result=await call('getConfigurationStatus',[],{...temperature,admin:true});
+ assert.equal(result.success,true);assert.ok(result.checks.every(c=>c.ok));
+ assert.ok(client.reads.find(x=>x.names?.includes('Chiller 1')).headerRow);
+ assert.ok(client.reads.every(x=>x.id===ENV.TEMP_SPREADSHEET_ID));
+});
+
+// Audit 8: one authenticated session through the real Worker, private session
+// DO, both write locks, real business dispatch and isolated in-memory transports.
+import {makeWorker,SheetsDatabase,InstalasiWriteLock} from '../src/worker.js';
+import {Problem} from '../src/errors.js';
+import {KEYS,HDR_PASIEN,HDR_UKUR} from '../src/schema.js';
+import {readFileSync} from 'node:fs';
+function releaseStorage(){
+ const m=new Map();let tail=Promise.resolve();
+ const storage={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k),setAlarm:async()=>{},deleteAlarm:async()=>{},transaction:fn=>{const run=tail.then(()=>fn(storage));tail=run.catch(()=>{});return run;}};
+ return storage;
+}
+function releaseHarness(){
+ const origin='https://release-qa.invalid',now=Math.floor(Date.now()/1000);
+ const client=new MockSheets(),logs=[],monitorCalls=[],monitorWrites=[];
+ const tabs={1:[HDR_PASIEN.slice()],2:[HDR_UKUR.slice()]};
+ const profile={name:'Petugas Uji Integrasi',role:'admin',active:true,accessNcp:true,accessApp2:true,accessAsuhan:true,accessSuhu:true};
+ const identity={uid:'release-qa-uid',token:'fixture-token',p:profile,claims:{auth_time:now,iat:now,exp:now+3600}};
+ const monitorTransport=async(path,body)=>{
+  monitorCalls.push(path);
+  if(path.startsWith('?'))return{properties:{title:'Fixture'},sheets:[{properties:{title:'Pasien',sheetId:1,gridProperties:{rowCount:500,columnCount:23}}},{properties:{title:'Pengukuran',sheetId:2,gridProperties:{rowCount:500,columnCount:18}}}]};
+  if(path.startsWith('/values/Pasien'))return{values:structuredClone(tabs[1])};
+  if(path.startsWith('/values:batchGet'))return{valueRanges:[{values:structuredClone(tabs[1])},{values:structuredClone(tabs[2])}]};
+  assert.equal(path,':batchUpdate');monitorWrites.push(structuredClone(body.requests));
+  const raw=r=>r.values.map(x=>x.userEnteredValue?.stringValue??x.userEnteredValue?.numberValue??'');
+  for(const r of body.requests){if(r.appendCells){for(const row of r.appendCells.rows)tabs[r.appendCells.sheetId].push(raw(row));}else if(r.updateCells){const {range,rows}=r.updateCells;for(let i=0;i<rows.length;i++)tabs[range.sheetId][range.startRowIndex+i]=raw(rows[i]);}else assert.fail('Unexpected write request');}
+  return {};
+ };
+ const execute=(method,args,actor,config,options)=>executeRpc(method,args,actor,config,{...options,client,logger:{info:x=>logs.push(x)}});
+ const env={APP_ORIGIN:origin,SESSION_SECRET_V2:'c'.repeat(64),INSTALASI_ASUHAN_SHEET_ID:ENV.ASUHAN_SPREADSHEET_ID,INSTALASI_SUHU_SHEET_ID:ENV.TEMP_SPREADSHEET_ID,SIPAPI_SHEET_ID:'monitor_test_001',ASSETS:{fetch:async req=>{const path=new URL(req.url).pathname;return new Response(req.method==='HEAD'?null:readFileSync(new URL('../assets'+path,import.meta.url),'utf8'),{headers:{'Content-Type':'text/html; charset=utf-8'}});}}};
+ const namespace=create=>{const map=new Map();return{idFromName:k=>k,get:k=>{if(!map.has(k))map.set(k,create());return{fetch:(url,opt)=>map.get(k).fetch(new Request(url,opt))};}};};
+ env.SHEETS_DB=namespace(()=>new SheetsDatabase({storage:releaseStorage()},env,{makeTransport:()=>monitorTransport}));
+ env.INSTALASI_WRITE_LOCK=namespace(()=>new InstalasiWriteLock({storage:releaseStorage()},env,{execute}));
+ const handler=makeWorker({verify:async token=>{if(token!==identity.token||!profile.active)throw new Problem(401,'Invalid fixture');return identity;},resolveActor:async uid=>({uid,username:'release.qa'}),executeInstalasi:execute});
+ let cookie='';
+ async function request(path,{method='GET',body,headers={}}={}){
+  return handler(new Request(origin+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(method==='POST'?{Origin:origin,'Content-Type':'application/json','Sec-Fetch-Site':'same-origin'}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
+ }
+ async function login(){const r=await request('/api/session',{method:'POST',body:{idToken:identity.token,expectedUid:identity.uid,remember:true,intent:'login'}});assert.equal(r.status,200,await r.text());cookie=r.headers.get('Set-Cookie').split(';')[0];}
+ const rpcRaw=(method,args=[])=>request('/api/instalasi/rpc/'+method,{method:'POST',body:{args}});
+ const monitorRaw=(action,args=[])=>request('/api/pasien',{method:'POST',body:{action,args}});
+ async function result(rPromise){const r=await rPromise,body=await r.json();assert.equal(r.status,200,JSON.stringify(body));return body.result;}
+ return{client,logs,monitorCalls,monitorWrites,tabs,identity,profile,request,login,rpcRaw,monitorRaw,rpc:(method,args)=>result(rpcRaw(method,args)),monitor:(action,args)=>result(monitorRaw(action,args))};
+}
+test('audit8 release journey: actual assets, real session, every module page and renew bridge',async()=>{
+ const h=releaseHarness();
+ for(const path of ['/apps/ncp','/apps/status-gizi','/apps/instalasi?page=home'])assert.equal((await h.request(path)).status,303);
+ const publicPage=await h.request('/');assert.equal(publicPage.status,200);assert.match(publicPage.headers.get('Content-Security-Policy'),/https:\/\/apis\.google\.com/);
+ await h.login();
+ for(const path of ['/apps/ncp','/apps/status-gizi',...['home','asuhan','antropometri','suhu_form','suhu_grafik','admin','antropometri_admin'].map(p=>'/apps/instalasi?page='+p)]){
+  const r=await h.request(path);assert.equal(r.status,200,path);assert.match(r.headers.get('Cache-Control'),/no-store/);assert.equal(r.headers.get('X-Frame-Options'),'DENY');
+  const html=await r.text();assert.ok(html.includes(h.identity.uid),path);assert.doesNotMatch(html,/<!--SIPAPI_NAV-->/);
+  if(path.includes('instalasi')){const nonce=r.headers.get('Content-Security-Policy').match(/'nonce-([^']+)'/)[1];assert.ok(html.includes('nonce="'+nonce+'"'),path);}
+  const head=await h.request(path,{method:'HEAD'});assert.equal(head.status,200,path);assert.equal(await head.text(),'');
+ }
+ const bridge=await h.request('/session-renew');assert.equal(bridge.headers.get('X-Frame-Options'),'SAMEORIGIN');assert.match(bridge.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
+ assert.equal((await h.request('/private/status-gizi.html')).status,404);
+ assert.equal((await h.request('/private/ncp.html')).status,404);
+ assert.equal(h.client.reads.length,0);assert.equal(h.monitorCalls.length,0);
+});
+test('audit8 integrated temperature and adult writes retain verified attribution and separate storage',async()=>{
+ const h=releaseHarness();await h.login();
+ const refs=await h.rpc('getAppData',[{referenceOnly:true}]);assert.equal(refs.success,true);assert.equal(refs.pencatat,h.profile.name);
+ assert.equal(refs.roomCapabilities['Chiller 1'].note,true);assert.deepEqual(Object.keys(refs.dashboard),[]);
+ let r=await h.rpc('saveTemperatureRecord',[{...rec,suhu:0,petugas:'FORGED'}]);assert.equal(r.success,true,r.error);
+ const temp=h.client.rows('TEMP_SPREADSHEET_ID','Chiller 1').at(-1);assert.equal(temp[3],0);assert.equal(temp[4],h.profile.name);
+ const recent=await h.rpc('getSuhuData',[{ruangan:'Chiller 1',recentOnly:true}]);assert.equal(recent.data[0].suhu,0);
+ assert.equal(recent.data[0].petugas,h.profile.name);
+ const report=await h.rpc('getSuhuData',[{ruangan:'Chiller 1',from:'2026-12-01',to:'2026-12-31',dashboard:true}]);assert.equal(report.success,true);assert.ok(report.dashboard);
+ const before=h.client.writes.length;const a=await h.rpc('getAdultReferences');assert.ok(a);
+ r=await h.rpc('hitungGiziDewasa',[adult]);assert.equal(r.success,true,r.error);assert.equal(h.client.writes.length,before+1);
+ assert.ok(Number.isFinite(r.data.tdee));
+ const history=await h.rpc('getRiwayatDewasa');assert.equal(history.data[0].diet,adult.diet);
+ const dashboard=await h.rpc('getDashboardData',[{period:'all'}]);assert.equal(dashboard.totalDewasa,1);assert.ok(dashboard.totalSuhu>=2);
+ for(const module of ['ASUHAN_SPREADSHEET_ID','TEMP_SPREADSHEET_ID']){const row=h.client.rows(module,'SI_PAPI_AUDIT').at(-1);assert.equal(row[1],h.identity.uid);assert.equal(row[2],'release.qa');assert.equal(row[4],'BERHASIL');assert.ok(!row.includes(adult.nama));}
+ assert.equal(h.monitorCalls.length,0);assert.equal(h.monitorWrites.length,0);assert.equal(h.logs.length,2);
+});
+test('audit8 monitoring save/readback/search and conflict through real Worker and durable lock',async()=>{
+ const h=releaseHarness();await h.login();
+ const f={...Object.fromEntries(KEYS.map(k=>[k,''])),rm:'TEST-QA-ONLY',nm:'Bayi Sintetis',bk:'A',sex:'M',dob:'2026-12-01',dt:'2026-12-02',username:'FORGED',uid:'FORGED'};
+ const measurement=[{d:'2026-12-02',w:2000,l:40,h:30}];
+ const saved=await h.monitor('savePatient',[f,measurement,'']);assert.equal(saved.status,'ok');assert.equal(saved.measurementCount,1);
+ for(const id of [1,2])assert.deepEqual(h.tabs[id][1].slice(-4),['release.qa',h.identity.uid,'release.qa',h.identity.uid]);
+ const loaded=await h.monitor('getPatient',[f.rm,f.bk]);assert.equal(loaded.version,saved.version);assert.equal(loaded.log[0].w,2000);
+ const results=await h.monitor('searchPatients',['TEST-QA']);assert.equal(results[0].rm,f.rm);
+ const count=await h.monitor('summaryMonitoring',[{period:'month'}]);assert.equal(count.patients,1);assert.ok(!JSON.stringify(count).includes(f.rm)&&!JSON.stringify(count).includes(f.nm));
+ const writes=h.monitorWrites.length;assert.equal((await h.monitorRaw('savePatient',[f,measurement,''])).status,409);assert.equal(h.monitorWrites.length,writes);
+ await h.monitor('savePatient',[f,measurement,saved.version]);assert.equal(h.monitorWrites.length,writes+1);
+ assert.equal(h.client.writes.length,0);assert.equal(h.client.reads.length,0);
+});
+test('audit8 catalog stays read-only and module revocation/readonly/logout cannot reach storage',async()=>{
+ const h=releaseHarness();await h.login();
+ const catalog=await h.rpc('getAnthroFormulaCatalog');assert.equal(catalog.success,true);assert.equal(catalog.methodCount,0);
+ assert.equal((await h.rpc('getAnthroSimulationCatalog')).success,true);
+ const before=h.client.reads.length;
+ h.profile.readOnlySuhu=true;h.profile.readOnlyAsuhan=true;h.profile.readOnlyApp2=true;
+ assert.equal((await h.rpcRaw('saveTemperatureRecord',[rec])).status,403);assert.equal((await h.rpcRaw('hitungGiziDewasa',[adult])).status,403);assert.equal((await h.monitorRaw('savePatient',[{}])).status,403);
+ assert.equal(h.client.reads.length,before);assert.equal(h.monitorCalls.length,0);
+ h.profile.accessSuhu=false;h.profile.accessAsuhan=false;h.profile.accessApp2=false;h.profile.accessNcp=false;
+ assert.equal((await h.rpcRaw('getAnthroFormulaCatalog')).status,403);
+ assert.equal((await h.monitorRaw('listPatients')).status,403);
+ assert.equal((await h.request('/apps/ncp')).status,303);
+ const out=await h.request('/api/logout',{method:'POST',body:{expectedUid:h.identity.uid,idToken:h.identity.token}});assert.equal(out.status,200);
+ h.profile.accessNcp=true;assert.equal((await h.request('/api/session?view=ncp')).status,401);
+ assert.equal(h.client.writes.length,0);assert.equal(h.monitorWrites.length,0);
+});
+test('audit8 integrated anthropometry draft catalog, formula detail and manual simulation never promote incomplete sources',async()=>{
+ const h=releaseHarness();await h.login();const d=anthroDef();
+ d.name='[SIMULASI] Latihan integrasi';d.tests=[];d.sources[0].title='Sumber [PERLU DILENGKAPI]';
+ const methodId='release_stub',version=1;
+ assert.equal((await h.rpc('saveAnthroDraft',[{methodId,expectedLatest:0,definition:d}])).success,true);
+ const n=h.client.writes.length;
+ assert.equal((await h.rpc('getAnthroFormulaCatalog')).methodCount,1);
+ const detail=await h.rpc('getAnthroFormulaDetail',[{methodId,version}]);assert.equal(detail.success,true);
+ const simulation=await h.rpc('runAnthroSimulationInput',[{methodId,version,input:{x:8,kelompok:'B'},syntheticConfirmed:true}]);assert.equal(simulation.results[0].value,32);
+ assert.equal(simulation.mode,'simulation');assert.equal((await h.rpc('getAnthroCatalog')).methods.length,0);
+ assert.equal((await h.rpc('calculateAnthro',[{methodId,version,input:{x:8,kelompok:'B'}}])).success,false);
+ const preview=await h.rpc('previewAnthroPublication');assert.equal(preview.methods[0].eligible,false);
+ assert.equal(h.client.writes.length,n);
+});
+test('audit8 integrated private clinical draft is versioned and never writes Google Sheets or trusts a client UID',async()=>{
+ const h=releaseHarness();await h.login();
+ async function draft(body){const response=await h.request('/api/instalasi/draft',{method:'POST',body});return {status:response.status,body:await response.json()};}
+ const d={fields:{noRMDewasa:'SYNTHETIC-DRAFT'},diagnoses:[]};
+ const saved=await draft({action:'save',uid:'FORGED',draft:d,expectedVersion:''});assert.equal(saved.status,200,JSON.stringify(saved.body));
+ const loaded=await draft({action:'get'});assert.equal(loaded.body.draft.fields.noRMDewasa,d.fields.noRMDewasa);assert.deepEqual(loaded.body.draft.diagnoses,[]);assert.ok(Object.entries(loaded.body.draft.fields).every(([k,v])=>k==='noRMDewasa'||v===''));assert.equal(loaded.body.version,saved.body.version);
+ assert.equal((await draft({action:'save',draft:d,expectedVersion:''})).status,409);
+ assert.equal((await draft({action:'delete',expectedVersion:saved.body.version})).status,200);
+ assert.equal((await draft({action:'get'})).body.draft,null);
+ assert.equal(h.client.reads.length,0);assert.equal(h.client.writes.length,0);assert.equal(h.monitorWrites.length,0);
+ h.profile.readOnlyAsuhan=true;assert.equal((await draft({action:'save',draft:d,expectedVersion:''})).status,403);
+});
+
+test('PES permits over 30 ordered diagnoses; old rows and column format remain unchanged',async()=>{
+ const {client,call}=setup();
+ assert.equal((await call('hitungGiziDewasa',[adult])).success,true);
+ const previous=structuredClone(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'));
+ const values=Array.from({length:101},(_,i)=>`Diagnosis ${i+1} berkaitan dengan etiologi ditandai dengan data aktual`);
+ const result=await call('hitungGiziDewasa',[{...adult,diagnosisGizi:values}]);
+ assert.equal(result.success,true,result.error);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa');
+ assert.deepEqual(rows.slice(0,-1),previous);
+ assert.equal(rows.at(-1)[17],values.join(' | '));assert.equal(rows.at(-1).length,20);
+ const writes=client.writes.length;
+ const tooLong=await call('hitungGiziDewasa',[{...adult,diagnosisGizi:Array(24).fill('x'.repeat(2000))}]);
+ assert.equal(tooLong.success,false);assert.equal(client.writes.length,writes);
+});
+test('PES suggestions read diagnosis column only, do not write, no raw patient text or usage numbers',async()=>{
+ const {client,call}=setup();
+ const p='[NI-1.2] Asupan energi tidak adekuat';
+ const d=p+' berkaitan dengan penurunan nafsu makan pasien RAHASIA ditandai dengan asupan 300 kkal';
+ assert.equal((await call('hitungGiziDewasa',[{...adult,diagnosisGizi:[d]}])).success,true);
+ const writes=client.writes.length;const r=await call('getDaftarReferensiPESDewasa');
+ assert.equal(r.success,true);assert.equal(r.problems[0].kode,'NI-1.2');
+ assert.deepEqual(r.byProblem['NI-1.2'].etiologies,['Penurunan nafsu makan']);
+ assert.deepEqual(r.byProblem['NI-1.2'].indicators,['Asupan makanan dibandingkan kebutuhan']);
+ assert.doesNotMatch(JSON.stringify(r),/RAHASIA|300 kkal|000789|recency|"count"|"rank"/);
+ assert.ok(client.reads.some(x=>x.diagnosisOnly));assert.equal(client.writes.length,writes);
+});
+test('PES opt-out returns no history and does not fetch sheet',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'false'});
+ const r=await call('getDaftarReferensiPESDewasa');assert.equal(r.historyEnabled,false);assert.deepEqual(r.problems,[]);assert.equal(client.reads.length,0);
+});
+
+test('final integrated PES: combined references reads R only, history survives, frequency sorted without counts or patient detail',async()=>{
+ const h=releaseHarness();await h.login();
+ const terms=await h.rpc('getDaftarNCPT');
+ const a=terms.find(x=>x.kode==='NI-1.1'),b=terms.find(x=>x.kode==='NI-1.2');
+ const pes=(t)=>`[${t.kode}] ${t.nama} berkaitan dengan mual pasien FIKTIF ditandai dengan asupan 300 kkal`;
+ const values=[pes(a),pes(b),...Array(31).fill(pes(a))];
+ const r=await h.rpc('hitungGiziDewasa',[{...adult,diagnosisGizi:values}]);assert.equal(r.success,true,r.error);
+ assert.equal(h.client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').at(-1)[17],values.join(' | '));
+ h.client.reads.length=0;
+ const refs=await h.rpc('getAdultReferences');assert.ok(refs.pes.success);
+ assert.deepEqual(refs.pes.problems.map(x=>x.kode),[a.kode,b.kode]);
+ assert.doesNotMatch(JSON.stringify(refs.pes),/FIKTIF|300 kkal|000789|"count"|"rank"/);
+ const reads=h.client.reads.filter(x=>x.names?.includes('Input_Dewasa'));assert.equal(reads.length,1);assert.equal(reads[0].diagnosisOnly,true);
+ assert.deepEqual(reads[0].names,['Input_Dewasa']);
+});
+test('final integrated PES: real session and private preferences lock, no spreadsheet reads/writes and server permission',async()=>{
+ const h=releaseHarness();await h.login();
+ const pref=(body)=>h.request('/api/instalasi/pes-preferences',{method:'POST',body});
+ const saved=await pref({kind:'personal',action:'add',code:'NI-1.2',uid:'FORGED',admin:true});assert.equal(saved.status,200);
+ assert.deepEqual((await saved.json()).items,[{code:'NI-1.2',etiology:'',indicator:''}]);
+ const team=await pref({kind:'shared',action:'add',code:'NI-1.2',etiology:'Penurunan nafsu makan'});assert.equal(team.status,200);
+ h.profile.role='user';
+ assert.equal((await pref({kind:'shared',action:'remove',code:'NI-1.2',admin:true})).status,403);
+ assert.equal((await pref({kind:'shared',action:'list'})).status,200);
+ h.profile.readOnlyAsuhan=true;
+ assert.equal((await pref({kind:'personal',action:'remove',code:'NI-1.2',readOnly:false})).status,403);
+ h.profile.accessAsuhan=false;
+ assert.equal((await pref({kind:'personal',action:'list'})).status,403);
+ assert.equal(h.client.reads.length,0);assert.equal(h.client.writes.length,0);assert.equal(h.monitorCalls.length,0);
+});
+
+test('final optional PES history outage leaves master references usable and never invents history',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
+ const read=client.readSheets.bind(client);
+ client.readSheets=async(id,names,options)=>{if(options?.diagnosisOnly)throw Error('TEST-HISTORY-UNAVAILABLE');return read(id,names,options);};
+ const refs=await call('getAdultReferences',[],clinical);
+ assert.equal(refs.success,true);assert.deepEqual(refs.ruangan,['Melati']);assert.ok(refs.ncpt.length>100);
+ assert.equal(refs.pes.success,false);assert.ok(!('problems' in refs.pes));assert.equal(client.writes.length,0);
 });

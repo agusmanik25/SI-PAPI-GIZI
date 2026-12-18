@@ -9,6 +9,7 @@ const masterHead=['Jenis','Nama','Aktif','Waktu UTC','UID','Username'];
 const tempHead=['Ruangan','Minimum C','Maksimum C','Aktif','Waktu UTC','UID','Username'];
 const auditHead=['Waktu UTC','UID','Username','Aksi','Status'];
 const norm=v=>String(v).trim().replace(/\s+/g,' ').toLowerCase();
+const validClock=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const own=(x,k)=>Object.hasOwn(x,k);
 const fail=(msg,status=400)=>{throw new AppError(msg,status);};
 export const configs={asuhan:{room:'Ruangan',staff:'Nama_Nutrisionis'},suhu:{room:'List_Ruangan',staff:'Pencatat_Suhu'}};
@@ -170,10 +171,12 @@ export function updateSchedule(book,actor,arg,skip){
  append(book,SCHEDULE_CONFIG,scheduleHead,[room,times.join(','),new Date().toISOString(),actor.uid,actor.username]);
  return {success:true,message:'Jadwal WITA disimpan.'};
 }
-export function scheduleStatus(schedules,rows,today,now){
+export function scheduleStatus(schedules,rows,today,now,unavailableRooms=[]){
+ const unavailable=new Set(unavailableRooms);
  return schedules.flatMap(({room,times})=>times.map((time,i)=>{
   const end=times[i+1]||'24:00';
-  const recorded=rows.some(r=>r.ruangan===room&&r.tanggal===today&&typeof r.suhu==='number'&&Number.isFinite(r.suhu)&&r.jam>=time&&r.jam<end&&r.jam<=now);
+  if(unavailable.has(room))return {room,time,end,status:'Data tidak tersedia'};
+  const recorded=rows.some(r=>r.ruangan===room&&r.tanggal===today&&typeof r.suhu==='number'&&Number.isFinite(r.suhu)&&validClock(r.jam)&&r.jam>=time&&r.jam<end&&r.jam<=now);
   return {room,time,end,status:recorded?'Sudah dicatat':now<time?'Belum waktunya':now>=end?'Terlewat':'Belum dicatat'};
  }));
 }

@@ -1,16 +1,27 @@
 import {Problem,json,errorResponse} from '../errors.js';
 const DAYS=86400000;
 const fields=['ruanganDewasa','noRMDewasa','namaDewasa','tglLahirDewasa','jkDewasa','tglMasukRS','tglAssesment','bbDewasa','tbDewasa','metodeBMR','aktivitasDewasa','faktorStres','biokimiaDewasa','fisikKlinisDewasa','dietDewasa','nutrisionisDewasa'];
+const clinicalNumericFields=['labHbValue','labHbMin','labHbMax','labAlbuminValue','labAlbuminMin','labAlbuminMax','labGdsValue','labGdsMin','labGdsMax','labKolesterolValue','labKolesterolMin','labKolesterolMax','labUreumValue','labUreumMin','labUreumMax','labKreatininValue','labKreatininMin','labKreatininMax','vitalNadi','vitalSuhu','vitalRespirasi'];
+const clinicalSymptomFields=['symMual','symMuntah','symDiare','symKonstipasi','symMenelan','symMengunyah','symEdema','symAsites'];
+const clinicalFields=[...clinicalNumericFields,...clinicalSymptomFields,'vitalTekanan'];
 export function normalizeDraft(raw){
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||!raw.fields||!Array.isArray(raw.diagnoses)||raw.diagnoses.length>20)throw new Problem(400,'Format draf tidak valid.');
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||!raw.fields||!Array.isArray(raw.diagnoses))throw new Problem(400,'Format draf tidak valid.');
  const value=(v,max)=>{if(typeof v!=='string'||v.length>max)throw new Problem(400,'Data draf tidak valid.');return v;};
  const clean=Object.fromEntries(fields.map(k=>[k,value(raw.fields[k]??'',2000)]));
- if(Object.keys(raw.fields).some(k=>!fields.includes(k)))throw new Problem(400,'Kolom draf tidak dikenali.');
+ if(Object.keys(raw.fields).some(k=>!fields.includes(k)&&!clinicalFields.includes(k)))throw new Problem(400,'Kolom draf tidak dikenali.');
+ // Missing optional fields represent old drafts or unrecorded data: no inferred results.
+ for(const k of clinicalFields){
+  const v=value(raw.fields[k]??'',40);
+  if(clinicalSymptomFields.includes(k)&&v!==''&&v!=='1')throw new Problem(400,'Gejala draf tidak valid.');
+  if(clinicalNumericFields.includes(k)&&v!==''&&!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v))throw new Problem(400,'Angka klinis draf tidak valid.');
+  if(v!=='')clean[k]=v;
+ }
  const diagnoses=raw.diagnoses.map(row=>{
-  if(!Array.isArray(row)||row.length!==5)throw new Problem(400,'Diagnosis draf tidak valid.');
+  if(!Array.isArray(row)||![5,6].includes(row.length))throw new Problem(400,'Diagnosis draf tidak valid.');
+  if(row.length===6&&!['','Diagnosis baru','Belum teratasi','Membaik','Teratasi','Tidak dapat dinilai'].includes(row[5]))throw new Problem(400,'Status evaluasi draf tidak valid.');
   return row.map(v=>value(v,2000));
  });
- if(JSON.stringify({fields:clean,diagnoses}).length>14000)throw new Problem(400,'Draf terlalu besar.');
+ if(new TextEncoder().encode(JSON.stringify({fields:clean,diagnoses})).length>100000)throw new Problem(400,'Draf terlalu besar.');
  return {fields:clean,diagnoses};
 }
 export async function draftRequest(storage,body,now=Date.now()){

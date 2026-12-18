@@ -19,7 +19,7 @@
     "INSTALASI_TIMEZONE": "Asia/Makassar",
     "INSTALASI_TEMP_MODE": "PER_ROOM",
     "INSTALASI_TEMP_MASTER_HEADER": "false",
-    "INSTALASI_PES_FROM_HISTORY": "false",
+    "INSTALASI_PES_FROM_HISTORY": "true",
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw"
   },
   "durable_objects": { "bindings": [{ "name": "SHEETS_DB", "class_name": "SheetsDatabase" }, { "name": "INSTALASI_WRITE_LOCK", "class_name": "InstalasiWriteLock" }] },

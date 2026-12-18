@@ -1,0 +1,27 @@
+# Revisi terpadu v1.4.7 — dashboard grafik suhu
+
+Status: perubahan lokal untuk paket revisi terpadu; belum deployment, belum membaca/menulis spreadsheet produksi.
+
+## Antarmuka
+- Periode Hari ini, 7, 30 (default), 90, 365 hari, rentang khusus dan seluruh riwayat. Batas hari menggunakan WITA dari server. Mode otomatis: titik pengukuran untuk periode pendek, agregat harian hingga 120 hari, agregat bulanan untuk periode panjang; mode dapat dipilih manual.
+- Titik aktual mengikuti jarak waktu sebenarnya; grafik agregat menampilkan minimum, maksimum dan rata-rata dengan rentang min–maks. Tidak menghubungkan tanggal/bulan tanpa data; bukan sensor kontinu.
+- Satu peralatan/ruangan menampilkan batas suhu aktif dari konfigurasi admin, tidak ada batas bawaan. Titik penyimpangan merah; grafik agregat juga menunjukkan hari/bulan yang memuat penyimpangan. Perbandingan maksimal empat ruangan pilihan; setiap ruangan dinilai dari batasnya sendiri. Tidak menggambar satu pita batas bersama untuk alat berbeda.
+- Ringkasan statistik lengkap menurut filter, termasuk nol dan suhu negatif; jumlah pengukuran, penyimpangan, suhu minimum/maksimum/rata-rata, dan pengukuran terakhir. Bar dan rekap status harian membedakan di luar batas, dalam batas, batas belum diatur/tidak tersedia.
+- Tooltip menampilkan waktu, nilai, petugas, status, keterangan untuk titik aktual; klik atau kontrol tanggal membuka detail hari/bulan dan alat. Riwayat dapat difilter khusus penyimpangan, dengan paginasi serta ekspor Excel/cetak sesuai hasil.
+- Heatmap kelengkapan pencatatan: maksimal 30 hari terakhir dalam filter dan maksimal 100 ruangan aktif. Angka = slot tercatat / slot jatuh tempo; satu pengukuran valid per slot cukup, duplikasi tidak menambah cakupan. Slot belum jatuh tempo bukan kelalaian. Jadwal historis tidak disimpan sebagai snapshot sehingga hasil masa lalu dinilai terhadap jadwal admin saat ini, bukan bukti kepatuhan historis. Jika filter petugas dipilih, heatmap tidak dihitung. Ketidaktersediaan data ditandai, tidak diperlakukan sebagai suhu nol atau jadwal terlewat.
+- Cetak grafik dan tabel menggunakan dialog browser (opsi Save as PDF). Responsif dengan tema terang/gelap dan kanvas grafik kontras terang; grafik ilmiah/print tidak berubah berdasar warna tema.
+
+## Keutuhan dan batasan data
+- RPC getSuhuData yang sudah ada menerima opsi read-only dashboard atau deviationOnly. Tidak menambah hak akses, endpoint penulisan, tabel, kolom atau batas suhu. Filter penyimpangan diterapkan sebelum pembatasan riwayat.
+- Ringkasan dashboard menghitung semua baris valid yang terbaca, termasuk di luar batas paginasi raw (3.000). Rekap agregat juga memiliki batas 3.000 grup; tampilan/ekspor riwayat memberi peringatan jika terbatas. Tab bermasalah dan data invalid memberikan peringatan. Batas yang tampil adalah konfigurasi saat ini; bukan snapshot historis.
+- Tidak menyimpan nilai sintetis, mengubah hasil penelitian/validasi klinis, data pasien atau jadwal.
+
+## Verifikasi
+245 tes lokal lulus, 0 gagal (236 regresi audit sebelumnya + 9 tes baru). Tes backend menggunakan mock Sheets; mock DOM/canvas mencakup pemuatan, filter, agregasi, suhu nol/negatif, batas, retensi riwayat penyimpangan, penanganan hari hilang, slot dan jam WITA, perbandingan, pemilihan detail dan cetak. Pratinjau offline menggunakan data fiktif (318 pengukuran, 4 alat), bukan data produksi. Chromium executable lengkap tidak tersedia; uji browser aktual, ponsel, kualitas cetak/PDF dan alur produksi belum diverifikasi.
+
+## Tambahan — laporan lengkap 30 hari
+- Tombol **Cetak PDF lengkap 30 hari** dan **Excel tabel 30 hari**. Satu alat sesuai fokus grafik, 30 tanggal kalender inklusif sampai tanggal akhir WITA yang dipilih; default tanggal akhir filter (maksimal hari ini). Laporan mengambil ulang seluruh petugas untuk alat/periode itu, terpisah dari filter perbandingan/karyawan.
+- PDF melalui dialog cetak browser: kop, identitas ruangan, periode, statistik, batas saat ini, jumlah slot terpenuhi/jatuh tempo, grafik tren harian resolusi tinggi, keterangan serta tabel 30 tanggal dengan kolom setiap interval jadwal aktual admin. A4 lanskap dan header tabel berulang; tidak menjanjikan satu halaman, untuk mempertahankan semua detail. Excel berisi grid tanggal-slot dan rincian numerik (tidak menyematkan gambar grafik) dengan wrap text dan lebar kolom.
+- Pengukuran duplikat dimuat seluruhnya, nol dan negatif tidak diubah. Slot kosong diberi status (terlewat/belum dicatat/belum waktunya); catatan tanpa jam valid/sebelum slot pertama disimpan pada kolom tambahan, bukan dibuang dari laporan. Catatan masa depan yang pernah terbawa dalam data tidak memenuhi slot. Tanpa jadwal aktif, pengukuran ditampilkan tanpa penilaian kelengkapan. Konfigurasi jadwal/batas saat ini bukan snapshot historis.
+- Jika 3.000 catatan atau agregat terpotong atau sumber ruangan tidak tersedia, laporan lengkap ditolak, bukan mengklaim data utuh. Baris invalid/ketidakpastian dicantumkan sebagai peringatan ekspor. Isi sel Excel di atas batas panjang dialihkan ke rincian numerik; apabila nilai individual terlalu panjang, ekspor gagal jelas dan pengguna diarahkan ke PDF.
+- Akses tetap melalui RPC yang sama, tanpa perubahan hak, database, penyimpanan, SOP atau validasi klinis. Hasil: 251/251 tes lulus (6 tambahan); mock DOM memverifikasi isi PDF 30 tanggal dan Excel seluruh petugas. Workbook contoh dapat dibaca openpyxl, nilai nol, format wrap dan teks literal diverifikasi. Cetak Chrome dan preview fisik ponsel belum diuji. Belum deployment.

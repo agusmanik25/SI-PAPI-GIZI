@@ -138,12 +138,75 @@ body{background:radial-gradient(ellipse at 100% 0%,#e3f2ec 0,transparent 42%),va
 #sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
 @media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
 @media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
+
+/* v1.4.7 visual audit: screen-only shared contrast and small-screen layout. */
+@media screen{
+html[data-sipapi-theme="dark"] :is(.metric,.eyebrow,.formula-expression,.formula-reference summary,.clinical-extras summary){color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .sim-label,html[data-sipapi-theme="dark"] .status-pill[data-level="warn"]{color:#ffe6b5!important}
+html[data-sipapi-theme="dark"] .status-pill[data-level="ok"]{color:#c9f5df!important}
+html[data-sipapi-theme="dark"] :is(.tile,.panel,.card,.tablewrap,.table-responsive){border-color:#476269}
+html[data-sipapi-theme="dark"] :is(.btn.secondary,.table-btn):hover:not(:disabled){background:#294b51!important;color:#e5f1f0!important}
+html[data-sipapi-theme="dark"] :is(.warning,.admin-banner){background:#473c24!important;color:#ffe6b5!important;border-color:#a98b51!important}
+html[data-sipapi-theme="dark"] :is(.card-header,.bg-light,.bg-white,.input-group-text){background:#203b42!important;color:#e5f1f0!important;border-color:#476269!important}
+html[data-sipapi-theme="dark"] :is(.text-muted,.text-secondary,.text-dark){color:#c5dbdc!important}
+html[data-sipapi-theme="dark"] :is(.text-info,.text-primary){color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .text-success{color:#c9f5df!important}
+html[data-sipapi-theme="dark"] .text-warning{color:#ffe6b5!important}
+html[data-sipapi-theme="dark"] .text-danger{color:#ffc4ca!important}
+html[data-sipapi-theme="dark"] .btn-outline-primary:not(.active){background:#203b42!important;color:#a1eadc!important;border-color:#79bcb3!important}
+html[data-sipapi-theme="dark"] .btn-outline-primary:hover:not(:disabled),html[data-sipapi-theme="dark"] .btn-outline-primary.active{background:#086269!important;color:#fff!important}
+html[data-sipapi-theme="dark"] :where(summary):focus-visible{outline:3px solid #a1eadc!important;outline-offset:2px}
+html[data-sipapi-theme="dark"] :is(input,textarea,select):disabled{opacity:.8}
+html[data-sipapi-theme="dark"] button:disabled{cursor:not-allowed}
+html[data-sipapi-theme="dark"] :is(.chartbox,.chart-container) canvas{background:#fff;border-radius:8px}
+html[data-sipapi-theme="dark"] .local-chart-key{background:#203b42;color:#e5f1f0;border-color:#58747b}
+html[data-sipapi-theme="dark"] .local-chart-tip{background:#203b42;color:#e5f1f0;border:1px solid #79bcb3}
+:where(.wrap,.layout,.fields,.filter-row,.panel,.card,.tablewrap,.table-responsive,.grid){min-width:0}
+:where(.tablewrap,.table-wrap,.table-responsive){max-width:100%;overflow-x:auto}
+:where(.formula-expression,.user,.hint,.notice,.status-area){overflow-wrap:anywhere}
+}
+@media screen and (max-width:600px){
+:where(.wrap .grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+:where(.wrap .btn,.wrap button,.wrap select,.wrap input:not([type="checkbox"]):not([type="radio"]),.wrap summary,.card-body .btn,.card-body .form-control,.card-body .form-select){min-height:44px}
+:where(input:not([type="checkbox"]):not([type="radio"]),textarea,select){font-size:16px!important}
+:where(.actions,.dialog-actions,.action-buttons-report){flex-wrap:wrap}
+:where(.actions .btn,.dialog-actions .btn){white-space:normal}
+:where(.panel,.card,.dialog) :is(input[type="checkbox"],input[type="radio"]){width:auto;min-width:18px;min-height:18px}
+}
+@media screen and (max-width:360px){
+.wrap{padding-left:10px;padding-right:10px}
+}
 </style>
 <script>
 (()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
 document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
 })();
 </script>
+<style id="sipapi-portal-visual-audit">
+@media screen{
+html[data-sipapi-theme="dark"] :is(.password button,.xbtn){background:#294b51;color:#e5f1f0;border-color:#58747b}
+html[data-sipapi-theme="dark"] .role{background:#204b42;color:#c9f5df}
+html[data-sipapi-theme="dark"] .pill-status.yes{background:#204b42;color:#c9f5df}
+html[data-sipapi-theme="dark"] .pill-status.no{background:#512c34;color:#ffe2e5}
+html[data-sipapi-theme="dark"] :is(.hero p,.intro-card small,.eyebrow,.footnote,.footer,.top small){color:#c5dbdc!important}
+html[data-sipapi-theme="dark"] :is(.anthro-quick summary,.stat strong){color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .anthro-shortcut{background:#203b42;color:#e5f1f0;border-color:#476269}
+html[data-sipapi-theme="dark"] .anthro-shortcut:hover:not(:disabled){background:#294b51}
+html[data-sipapi-theme="dark"] :is(.users-table td,.users-table th){border-color:#476269}
+}
+@media screen and (max-width:600px){
+.main,.login,.login-card,.dashboard,.admin-box,.stat,.greeting{min-width:0;max-width:100%}
+.section-tabs{display:flex;flex-wrap:wrap;gap:5px}
+.section-tabs .tab-btn{min-height:44px;flex:1 1 auto}
+.dialog-actions{flex-wrap:wrap}
+.dialog-actions .btn{flex:1 1 auto}
+.password button,.table-btn,.xbtn,.text-btn{min-height:44px}
+.password input{min-height:56px}
+.dialog{max-height:90dvh}
+.users-table td:first-child{min-width:0}
+.stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,92px),1fr));gap:8px}
+}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -226,30 +289,37 @@ const firebaseConfig = {
 // Jangan menambahkan service account, private key, atau password pengguna ke file ini.
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 const APP_PATHS={accessNcp:'/apps/ncp',accessApp2:'/apps/status-gizi',accessAsuhan:'/apps/instalasi?page=asuhan',accessSuhu:'/apps/instalasi?page=suhu_form'};
-async function backend(path,method='GET',body={}){
-  const res=await fetch(path,{method,credentials:'same-origin',cache:'no-store',...(method==='POST'?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-  if(!res.ok){const e=new Error(res.status===401?'Sesi berakhir. Masuk kembali.':'Server tidak dapat memverifikasi akses.');e.status=res.status;throw e;}
+async function backend(path,method='GET',body={},uid=auth?.currentUser?.uid||''){
+  const headers={...(uid?{'X-SIPAPI-User':uid}:{}),...(method==='POST'?{'Content-Type':'application/json'}:{})};
+  const res=await fetch(path,{method,credentials:'same-origin',cache:'no-store',headers,...(method==='POST'?{body:JSON.stringify(body)}:{})});
+  if(!res.ok){const e=new Error(res.status===401?'Sesi berakhir. Masuk kembali.':res.status===409?'Akun sesi berubah. Masuk kembali dari portal.':'Server tidak dapat memverifikasi akses.');e.status=res.status;throw e;}
   return res.json();
 }
-async function usernameApi(path,body){
-  const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function usernameApi(path,body,uid=auth?.currentUser?.uid||''){
+  const r=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(uid?{'X-SIPAPI-User':uid}:{})},body:JSON.stringify(body)});
   const d=await r.json();
   if(!r.ok){const e=new Error(d.error||'Layanan username tidak tersedia.');e.status=r.status;throw e;}
   return d;
 }
 const rememberPreference=()=>{try{return localStorage.getItem('sipapi.remember')==='true'&&sessionStorage.getItem('sipapi.sessionOnly')!=='true';}catch{return false;}};
-async function ensureSession(user,force=false){
-  if(!force)try {const s=await backend('/api/session'); if(s.uid===user.uid)return;await backend('/api/logout','POST');}catch{}
-  if(auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
+async function ensureSession(user,force=false,intent='renew'){
+  if(!user||auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
+  if(!force)try {const current=await backend('/api/session','GET',{},user.uid);if(current.uid===user.uid)return;throw Object.assign(new Error('Akun berubah.'),{status:409});}catch(e){if(e.status!==401)throw e;}
   const idToken=await user.getIdToken(true);
-  const result=await backend('/api/session','POST',{idToken,remember:rememberPreference(),expectedUid:user.uid});
-  if(result.uid!==user.uid||auth.currentUser?.uid!==user.uid){await backend('/api/logout','POST');throw new Error('Akun berubah.');}
+  if(auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
+  const result=await backend('/api/session','POST',{idToken,remember:rememberPreference(),expectedUid:user.uid,intent},user.uid);
+  if(result.uid!==user.uid||auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah.');
+}
+async function revokeSession(user){
+ if(!user)return backend('/api/logout','POST',{},'');
+ let idToken;try{idToken=await user.getIdToken();}catch{}
+ return backend('/api/logout','POST',{expectedUid:user.uid,...(idToken?{idToken}:{})},user.uid);
 }
 
 const get = id => document.getElementById(id);
 const form = get('loginForm'), fields = ['email','password','togglePassword','reset','submit','rememberDevice','googleLogin'].map(get);
 const notice = get('setupNotice');
-let auth, db, profile = null, currentListener = null, generation = 0, logoutInProgress = false, pendingUsernameUid = null;
+let auth, db, profile = null, currentListener = null, generation = 0, logoutInProgress = false, pendingUsernameUid = null, explicitLogin = false;
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
 function googleLoginMessage(code){
  const messages={
@@ -295,13 +365,13 @@ if(configReady){
     const app=initializeApp(firebaseConfig); auth=A.getAuth(app); auth.languageCode='id'; db=F.getFirestore(app);
     await A.setPersistence(auth,rememberPreference()?A.browserLocalPersistence:A.browserSessionPersistence);
     async function setLoginPreference(){const remember=get('rememberDevice').checked;await A.setPersistence(auth,remember?A.browserLocalPersistence:A.browserSessionPersistence);try{sessionStorage.setItem('sipapi.sessionOnly',String(!remember));localStorage.setItem('sipapi.remember',String(remember));}catch{}}
-    get('googleLogin').onclick=async()=>{message('');setFormBusy(true);try{await setLoginPreference();const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await A.signInWithPopup(auth,provider);}catch(e){message(googleLoginMessage(e?.code));}finally{setFormBusy(false);}};
-    let renewing=false;async function refreshPortal(){if(renewing||document.hidden||!auth.currentUser||!profile)return;renewing=true;try{await ensureSession(auth.currentUser,true);}catch(e){if(e.status===401||e.status===403)await deny('Masa sesi habis atau akses berubah. Silakan masuk kembali.');else get('dashboardMessage').textContent='Koneksi terputus. Sesi akan diperiksa kembali.';}finally{renewing=false;}}
+    get('googleLogin').onclick=async()=>{message('');setFormBusy(true);try{await setLoginPreference();explicitLogin=true;const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await A.signInWithPopup(auth,provider);}catch(e){explicitLogin=false;message(googleLoginMessage(e?.code));}finally{setFormBusy(false);}};
+    let renewing=false;async function refreshPortal(){if(renewing||document.hidden||!auth.currentUser||!profile)return;renewing=true;try{await ensureSession(auth.currentUser,true);}catch(e){if(e.status===401||e.status===403||e.status===409)await deny('Masa sesi habis atau akses berubah. Silakan masuk kembali.');else get('dashboardMessage').textContent='Koneksi terputus. Sesi akan diperiksa kembali.';}finally{renewing=false;}}
     setInterval(refreshPortal,15*60*1000);document.addEventListener('visibilitychange',refreshPortal);
     notice.hidden=true;
-    let users=[], aliases=new Map(), adminLoaded=false, aliasesReady=false, activeTab='apps', editId=null, adminRun=0, saveBusy=false, aliasTarget=null, aliasBusy=false;
+    let users=[], aliases=new Map(), adminLoaded=false, aliasesReady=false, activeTab='apps', editId=null, adminRun=0, adminInFlight=0, saveBusy=false, aliasTarget=null, aliasBusy=false;
     const adminAllowed=()=>auth.currentUser && profileValid(profile) && profile.role==='admin';
-    function closeAdmin(){get('loginHistoryRows').replaceChildren();get('loginHistoryStatus').textContent='';adminRun++;users=[];aliases.clear();aliasesReady=false;aliasTarget=null;get('aliasDialog').close();get('aliasForm').reset();adminLoaded=false;activeTab='apps';get('sectionTabs').hidden=true;get('tabUsers').hidden=true;get('adminSection').hidden=true;get('appSection').hidden=false;get('tabApps').classList.add('selected');get('tabApps').setAttribute('aria-pressed','true');get('tabUsers').classList.remove('selected');get('tabUsers').setAttribute('aria-pressed','false');get('userRows').replaceChildren();get('userDialog').close();get('userForm').reset();get('addUser').disabled=true;}
+    function closeAdmin(){get('loginHistoryRows').replaceChildren();get('loginHistoryStatus').textContent='';adminRun++;adminInFlight=0;get('refreshUsers').disabled=false;users=[];aliases.clear();aliasesReady=false;aliasTarget=null;get('aliasDialog').close();get('aliasForm').reset();adminLoaded=false;activeTab='apps';get('sectionTabs').hidden=true;get('tabUsers').hidden=true;get('adminSection').hidden=true;get('appSection').hidden=false;get('tabApps').classList.add('selected');get('tabApps').setAttribute('aria-pressed','true');get('tabUsers').classList.remove('selected');get('tabUsers').setAttribute('aria-pressed','false');get('userRows').replaceChildren();get('userDialog').close();get('userForm').reset();get('addUser').disabled=true;}
     window.portalAdminReset=closeAdmin;
     window.portalAdminSync=()=>{
       const admin=adminAllowed();
@@ -342,13 +412,14 @@ if(configReady){
       }
       get('adminStatus').textContent=filtered.length?filtered.length+' dari '+users.length+' pengguna':'Tidak ada pengguna yang sesuai.';
     }
-    async function loadUsers(){
-      if(!adminAllowed())return;
-      const run=++adminRun;adminLoaded=false;aliasesReady=false;aliases.clear();get('addUser').disabled=true;get('userRows').replaceChildren();get('adminStatus').textContent='Memuat pengguna…';notifyAdmin('');for(const id of ['statAll','statActive','statInactive'])get(id).textContent='–';
-      try{const snap=await F.getDocsFromServer(F.collection(db,'users'));if(run!==adminRun||!adminAllowed())return;users=snap.docs.map(d=>({ ...d.data(),id:d.id})).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));adminLoaded=true;get('addUser').disabled=false;renderUsers();
-        try{await ensureSession(auth.currentUser);const data=await usernameApi('/api/admin/usernames',{action:'list'});if(run!==adminRun||!adminAllowed())return;aliases=new Map(data.records.map(x=>[x.uid,x]));aliasesReady=true;renderUsers();}
+    async function loadUsers({force=false}={}){
+      if(!adminAllowed()||(adminInFlight&&!force))return;
+      const run=++adminRun;adminInFlight=run;get('refreshUsers').disabled=true;adminLoaded=false;aliasesReady=false;aliases.clear();get('addUser').disabled=true;get('userRows').replaceChildren();get('adminStatus').textContent='Memuat pengguna…';notifyAdmin('');for(const id of ['statAll','statActive','statInactive'])get(id).textContent='–';
+      try{const admin=auth.currentUser;await ensureSession(admin);if(auth.currentUser?.uid!==admin.uid||run!==adminRun||!adminAllowed())return;const snap=await F.getDocsFromServer(F.collection(db,'users'));if(run!==adminRun||!adminAllowed())return;users=snap.docs.map(d=>({ ...d.data(),id:d.id})).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));adminLoaded=true;get('addUser').disabled=false;renderUsers();
+        try{await ensureSession(auth.currentUser);const data=await usernameApi('/api/admin/usernames',{action:'list'},admin.uid);if(run!==adminRun||!adminAllowed())return;aliases=new Map(data.records.map(x=>[x.uid,x]));aliasesReady=true;renderUsers();}
         catch{if(run===adminRun&&adminAllowed())notifyAdmin('Registry username belum dapat dimuat. Muat ulang atau keluar dan masuk kembali. Pengelolaan profil masih tersedia.');}}
       catch(error){if(run!==adminRun)return;get('adminStatus').textContent='Daftar pengguna belum dapat dimuat.';notifyAdmin(error.code==='permission-denied'?'Aturan Firestore masih membatasi akses daftar pengguna. Administrator perlu memasang firestore.rules versi terbaru di Firebase Console.':'Koneksi database gagal. Coba muat ulang.');}
+      finally{if(adminInFlight===run){adminInFlight=0;get('refreshUsers').disabled=false;}}
     }
     function openAlias(u){
       if(!adminAllowed()||!aliasesReady||aliasBusy)return;
@@ -363,9 +434,9 @@ if(configReady){
       const uid=aliasTarget, user=auth.currentUser;aliasBusy=true;get('saveAlias').disabled=true;
       try{
         await recheckAdmin();await ensureSession(user);
-        await usernameApi('/api/admin/usernames',{action:'set',uid,username:get('aliasName').value.trim(),email:get('aliasEmail').value.trim()});
+        await usernameApi('/api/admin/usernames',{action:'set',uid,username:get('aliasName').value.trim(),email:get('aliasEmail').value.trim()},user.uid);
         if(auth.currentUser?.uid!==user.uid||!adminAllowed())return;
-        get('aliasDialog').close();await loadUsers();notifyAdmin('Username berhasil disimpan. Uji login dengan akun tersebut.',true);
+        get('aliasDialog').close();await loadUsers({force:true});notifyAdmin('Username berhasil disimpan. Uji login dengan akun tersebut.',true);
       }catch(e){get('aliasMessage').textContent=e.message||'Username gagal disimpan. Muat ulang daftar.';}
       finally{aliasBusy=false;get('saveAlias').disabled=false;}
     };
@@ -382,11 +453,11 @@ if(configReady){
     get('addUser').onclick=()=>openUser();
     function closeUser(){if(!saveBusy){get('userDialog').close();get('userForm').reset();editId=null;}}
     get('closeDialog').onclick=closeUser;get('cancelUser').onclick=closeUser;get('userDialog').addEventListener('cancel',e=>{if(saveBusy)e.preventDefault();});
-    async function recheckAdmin(){const user=auth.currentUser;if(!user||!adminAllowed())throw new Error('admin');const snap=await F.getDocFromServer(F.doc(db,'users',user.uid));if(!snap.exists()||!profileValid(snap.data())||snap.data().role!=='admin'||auth.currentUser?.uid!==user.uid)throw new Error('admin');return user.uid;}
+    async function recheckAdmin(){const user=auth.currentUser;if(!user||!adminAllowed())throw new Error('admin');await ensureSession(user);const snap=await F.getDocFromServer(F.doc(db,'users',user.uid));if(!snap.exists()||!profileValid(snap.data())||snap.data().role!=='admin'||auth.currentUser?.uid!==user.uid)throw new Error('admin');return user.uid;}
     async function toggleUser(u){
       if(!adminAllowed()||u.id===auth.currentUser.uid)return;
       if(!confirm((u.active===true?'Nonaktifkan':'Aktifkan')+' akses portal untuk '+(u.name||'pengguna ini')+'?'))return;
-      try{await recheckAdmin();await F.updateDoc(F.doc(db,'users',u.id),{active:u.active!==true});await loadUsers();notifyAdmin((u.active===true?'Akses portal dinonaktifkan.':'Akses portal diaktifkan.'),true);}catch{notifyAdmin('Perubahan status gagal. Periksa izin administrator dan koneksi.');}
+      try{await recheckAdmin();await F.updateDoc(F.doc(db,'users',u.id),{active:u.active!==true});await loadUsers({force:true});notifyAdmin((u.active===true?'Akses portal dinonaktifkan.':'Akses portal diaktifkan.'),true);}catch{notifyAdmin('Perubahan status gagal. Periksa izin administrator dan koneksi.');}
     }
     get('userForm').onsubmit=async e=>{
       e.preventDefault();if(saveBusy||!adminAllowed())return;saveBusy=true;get('saveUser').disabled=true;formMsg('Menyimpan…');let secondary=null, createdUid=null;
@@ -404,27 +475,27 @@ if(configReady){
           const ref=F.doc(db,'users',uid);
           await F.runTransaction(db,async tx=>{const existing=await tx.get(ref);if(existing.exists())throw new Error('exists');tx.set(ref,{...data,email});});
         }
-        get('userDialog').close();get('userForm').reset();editId=null;await loadUsers();notifyAdmin('Perubahan pengguna berhasil disimpan. Gunakan tombol Username untuk menetapkan nama login.',true);
+        get('userDialog').close();get('userForm').reset();editId=null;await loadUsers({force:true});notifyAdmin('Perubahan pengguna berhasil disimpan. Gunakan tombol Username untuk menetapkan nama login.',true);
       }catch(error){
         if(createdUid){get('newUid').value=createdUid;get('provisionMode').value='existing';changeMode();formMsg('Akun Authentication telah dibuat, tetapi penyimpanan profil gagal atau belum terkonfirmasi. UID: '+createdUid+'. Muat ulang daftar sebelum mencoba hubungkan kembali.');}
         else{const msg={'auth/email-already-in-use':'Email sudah terdaftar. Gunakan pilihan hubungkan akun dan UID dari Firebase Console.','auth/admin-restricted-operation':'Pembuatan akun dari browser dinonaktifkan. Buat akun di Firebase Console, lalu pilih hubungkan akun.','auth/weak-password':'Password terlalu lemah. Gunakan password unik yang kuat.','auth/invalid-email':'Email tidak valid.','permission-denied':'Akses ditolak oleh Firestore Rules.','exists':'Profil UID ini sudah terdaftar. Gunakan menu Edit.','uid':'UID tidak valid.','admin':'Hak administrator tidak dapat diverifikasi.','invalid':'Nama dan unit kerja harus diisi.'};formMsg(msg[error.code||error.message]||'Gagal menyimpan. Periksa koneksi dan konfigurasi Firebase.');}
       }finally{get('newPassword').value='';if(secondary)try{await deleteApp(secondary);}catch{}saveBusy=false;get('saveUser').disabled=false;}
     };
 
-    async function deny(text) { resetDashboard(); page('loginPage'); setFormBusy(true); try {await backend('/api/logout','POST');}catch{} try {await A.signOut(auth);} catch {} finally {setFormBusy(false); message(text);} }
+    async function deny(text) { const user=auth.currentUser;generation++;if(currentListener){currentListener();currentListener=null;}resetDashboard(); page('loginPage'); setFormBusy(true);try{if(user)await revokeSession(user);}catch{} try {if(auth.currentUser?.uid===user?.uid)await A.signOut(auth);} catch {} finally {setFormBusy(false); message(text);} }
     A.onAuthStateChanged(auth,async user=>{
-      const stamp=++generation;
+      const stamp=++generation;get('password').value='';
       if(currentListener){currentListener();currentListener=null;}
       resetDashboard();
       if(!user){if(stamp!==generation)return;page('loginPage');setFormBusy(false);return;}
       if(pendingUsernameUid&&user.uid!==pendingUsernameUid){await deny('Username atau password tidak valid.');return;}
-      message('');page('loading');
+      const intent=explicitLogin?'login':'renew';explicitLogin=false;message('');page('loading');
       try{
         const reference=F.doc(db,'users',user.uid);
         const snap=await F.getDocFromServer(reference);
         if(stamp!==generation)return;
         if(!snap.exists()||!profileValid(snap.data())){await deny('Akun belum memiliki profil aktif. Hubungi administrator.');return;}
-        await ensureSession(user,true);if(stamp!==generation)return;showDashboard(user,snap.data());openNavigationDestination();
+        await ensureSession(user,true,intent);if(stamp!==generation)return;showDashboard(user,snap.data());openNavigationDestination();
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
@@ -432,7 +503,7 @@ if(configReady){
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());
         },e=>{if(stamp!==generation)return;if(e.code==='permission-denied')deny('Akses profil tidak lagi tersedia. Masuk kembali.');else{resetDashboard();page('loginPage');setFormBusy(false);message('Profil belum dapat diverifikasi. Muat ulang saat koneksi normal.');}});
-      }catch(e){if(stamp!==generation)return;if(e.status===401||e.status===403||e.code==='permission-denied')await deny('Sesi habis atau akses akun tidak lagi tersedia. Masuk kembali.');else{page('loginPage');setFormBusy(false);message('Verifikasi server belum tersedia. Muat ulang setelah koneksi normal.');}}
+      }catch(e){if(stamp!==generation)return;if(e.status===401||e.status===403||e.status===409||e.code==='permission-denied')await deny('Sesi habis atau akses akun tidak lagi tersedia. Masuk kembali.');else{page('loginPage');setFormBusy(false);message('Verifikasi server belum tersedia. Muat ulang setelah koneksi normal.');}}
     });
     form.addEventListener('submit',async e=>{
       e.preventDefault();message('');setFormBusy(true);
@@ -443,10 +514,10 @@ if(configReady){
           const resolved=await usernameApi('/api/login/username',{username:identifier,password});
           pendingUsernameUid=resolved.uid;email=resolved.email;
         }
-        const credential=await A.signInWithEmailAndPassword(auth,email,password);
+        explicitLogin=true;const credential=await A.signInWithEmailAndPassword(auth,email,password);
         if(pendingUsernameUid&&credential.user.uid!==pendingUsernameUid){await deny('Username atau password tidak valid.');return;}
       }catch(err){
-        message(err.status===429||err.code==='auth/too-many-requests'?'Percobaan terlalu banyak. Coba lagi nanti.':err.status===503||err.code==='auth/network-request-failed'?'Layanan sementara tidak tersedia. Coba lagi.':'Username atau password tidak valid, atau akun tidak dapat digunakan.');
+        explicitLogin=false;message(err.status===429||err.code==='auth/too-many-requests'?'Percobaan terlalu banyak. Coba lagi nanti.':err.status===503||err.code==='auth/network-request-failed'?'Layanan sementara tidak tersedia. Coba lagi.':'Username atau password tidak valid, atau akun tidak dapat digunakan.');
       }finally{pendingUsernameUid=null;get('password').value='';setFormBusy(false);}
     });
     get('reset').onclick=()=>{get('resetEmail').value=get('email').value.includes('@')?get('email').value.trim():'';get('resetMessage').textContent='';get('resetDialog').showModal();};
@@ -457,7 +528,7 @@ if(configReady){
       catch(err){msg.textContent=err.code==='auth/user-not-found'?'Jika email terdaftar, tautan pengaturan ulang password akan dikirim.':'Permintaan belum dapat diproses. Silakan coba lagi.';}
       finally{get('sendReset').disabled=false;}
     };
-    get('logout').onclick=async()=>{if(logoutInProgress)return;logoutInProgress=true;get('logout').disabled=true;try{await backend('/api/logout','POST');await A.signOut(auth);message('Anda telah keluar.',true);}catch{get('dashboardMessage').textContent='Gagal keluar. Coba lagi.';}finally{logoutInProgress=false;get('logout').disabled=false;}};
+    get('logout').onclick=async()=>{if(logoutInProgress)return;const user=auth.currentUser;logoutInProgress=true;get('logout').disabled=true;try{await revokeSession(user);if(auth.currentUser?.uid===user?.uid)await A.signOut(auth);message('Anda telah keluar.',true);}catch(e){if(e.status===409&&auth.currentUser?.uid===user?.uid){await A.signOut(auth);message('Akun sesi berubah. Anda telah keluar dari tab ini.',true);}else get('dashboardMessage').textContent='Keluar belum terkonfirmasi oleh server. Coba kembali; jangan tinggalkan perangkat bersama dalam keadaan ini.';}finally{logoutInProgress=false;get('logout').disabled=false;}};
     for(const [id,permission,path] of [['ncpBtn','accessNcp'],['app2Btn','accessApp2'],['asuhanBtn','accessAsuhan'],['suhuBtn','accessSuhu'],['tabDashboard','dashboard','/apps/instalasi?page=home'],...ANTHRO_LINKS]){
       get(id).onclick=async()=>{
         const user=auth.currentUser;if(!user||!appAllowed(profile,permission))return;get(id).disabled=true;

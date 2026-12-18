@@ -1,0 +1,80 @@
+<script>
+// A report for one room, all recorders, exactly 30 WITA civil days.
+// Each readable record appears once in the schedule grid; unassigned records are retained.
+function temperatureReport30({response,room,from,to}){
+ const d=response.dashboard,overview=d?.overview?.find(x=>x.room===room);
+ if(!overview?.available)throw Error('Data ruangan tidak tersedia. Periksa sumber data sebelum membuat laporan.');
+ if(response.truncated||response.total!==response.data.length||response.rekapHarian?.truncated)throw Error('Data melebihi kapasitas ekspor lengkap. Laporan tidak dibuat agar tidak kehilangan catatan.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||tempX(to)-tempX(from)!==29*TEMP_DAY||to>d.today)throw Error('Periode laporan harus tepat 30 hari, tidak melewati hari ini (WITA).');
+ const schedule=d.heatmap?.available?d.heatmap.rows.find(x=>x.room===room):null;
+ const times=schedule?.times||[];
+ if(times.length>6||times.some((t,i)=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)||(i&&t<=times[i-1])))throw Error('Jadwal tidak valid. Periksa konfigurasi admin.');
+ const days=Array.from({length:30},(_,i)=>({date:tempDate(tempX(from)+i*TEMP_DAY),slots:times.map(time=>({time,rows:[],status:''})),other:[]}));
+ const byDay=new Map(days.map(x=>[x.date,x]));
+ for(const r of response.data){
+  if(r.ruangan!==room||!byDay.has(r.tanggal))throw Error('Data tidak sesuai ruang atau periode laporan.');
+  const a=byDay.get(r.tanggal),clock=/^([01]\d|2[0-3]):[0-5]\d$/.test(r.jam||'');
+  const idx=clock?times.findLastIndex(t=>t<=r.jam):-1;
+  if(idx<0)a.other.push(r);else a.slots[idx].rows.push(r);
+ }
+ const sort=(a,b)=>a.timestamp.localeCompare(b.timestamp);
+ for(const day of days){
+  const cutoff=day.date===d.today?d.now:'24:00';
+  for(const [i,slot] of day.slots.entries()){
+   slot.rows.sort(sort);
+   const end=times[i+1]||'24:00';
+   const filled=slot.rows.some(r=>tempNum(r.suhu)&&r.jam<=cutoff);
+   slot.status=filled?'Sudah dicatat':cutoff<slot.time?'Belum waktunya':cutoff>=end?'Terlewat':'Belum dicatat';
+  }
+  day.other.sort(sort);
+ }
+ const counts={filled:0,due:0,planned:30*times.length};
+ for(const day of days)for(const slot of day.slots){if(slot.status==='Sudah dicatat')counts.filled++;if(slot.status!=='Belum waktunya')counts.due++;}
+ const notices=[
+  'Jadwal dan batas suhu sesuai konfigurasi saat laporan dibuat, bukan riwayat konfigurasi pada tanggal pengukuran.',
+  'Termasuk semua petugas dan seluruh catatan terbaca. Nilai kosong tidak dianggap nol; catatan tanpa jam atau sebelum jadwal pertama tetap ditampilkan. Catatan berulang tidak dihapus.',
+  !times.length?'Jadwal aktif tidak tersedia. Semua pengukuran ditampilkan tanpa penilaian kelengkapan slot.':'',
+  d.partial?'PERINGATAN: data parsial; terdapat baris/tab yang tidak dapat dibaca.':'',
+  warnText(response)
+ ].filter(Boolean);
+ return {room,from,to,today:d.today,now:d.now,times,days,overview,counts,notices,records:response.data.length,daily:response.rekapHarian?.rows||[]};
+}
+function temp30ReadingText(r,report){
+ return [(r.jam||'Jam tidak valid')+' WITA · '+(tempNum(r.suhu)?String(r.suhu)+' °C':'Suhu tidak valid'), 'Petugas: '+(r.petugas||'—'), 'Status: '+(r.statusSuhu||'—'), 'Keterangan: '+(r.keterangan||'—'),r.tanggal===report.today&&r.jam>report.now?'Catatan bertanggal waktu mendatang; tidak memenuhi slot.':''].filter(Boolean).join('\n');
+}
+function temp30Headers(report){return ['Tanggal (WITA)',...report.times.map((t,i)=>t+'–'+(report.times[i+1]||'24:00')),'Tanpa slot jadwal / jam tidak valid'];}
+function temp30SlotText(slot,report){return [slot.status,...slot.rows.map(r=>temp30ReadingText(r,report))].join('\n\n');}
+function temp30Grid(report){return report.days.map(d=>[d.date,...d.slots.map(s=>temp30SlotText(s,report)),d.other.map(r=>temp30ReadingText(r,report)).join('\n\n')||'—']);}
+function temp30Metadata(report){
+ const a=report.overview,c=report.counts;
+ return [report.room,report.from+' – '+report.to+' (WITA)',a.limit?'Batas saat ini: '+a.limit.min+' – '+a.limit.max+' °C':'Batas belum diatur','Catatan: '+report.records+' · Nilai valid: '+a.valid+' · Min: '+(a.min??'—')+' · Maks: '+(a.max??'—')+' · Rata-rata: '+(a.mean??'—')+' °C · Penyimpangan: '+(a.limit?a.outside:'Tidak dinilai'),report.times.length?'Slot tercatat/jatuh tempo: '+c.filled+'/'+c.due+' (total jadwal '+c.planned+')':'Kelengkapan slot tidak dinilai', 'Posisi waktu server: '+report.today+' '+report.now+' WITA'];
+}
+function temp30ExcelRows(report){
+ const detail=[];
+ for(const d of report.days){
+  for(const s of d.slots){
+   const list=s.rows.length?s.rows:[null];
+   for(const r of list)detail.push([d.date,s.time,s.status,r?.jam??'',r?.suhu??'',r?.petugas??'',r?.statusSuhu??'',r?.keterangan??'']);
+  }
+  for(const r of d.other)detail.push([d.date,'Tanpa slot','Tidak dinilai',r.jam,r.suhu??'',r.petugas,r.statusSuhu,r.keterangan]);
+  if(!d.slots.length&&!d.other.length)detail.push([d.date,'','Tidak ada catatan','','','','','']);
+ }
+ const grid=temp30Grid(report).map(row=>row.map(v=>typeof v==='string'&&v.length>32767?'Isi panjang; seluruh pengukuran tersedia pada Rincian numerik.':v));
+ if(detail.some(row=>row.some(v=>typeof v==='string'&&v.length>32767)))throw Error('Ada catatan yang melampaui batas panjang sel Excel. Gunakan laporan PDF.');
+ return [['SI-PAPI GIZI — Laporan pengukuran 30 hari'],...temp30Metadata(report).map(v=>[v]),...report.notices.map(v=>[v]),[],temp30Headers(report),...grid,[],['Rincian numerik (seluruh pengukuran dan slot kosong)'],['Tanggal WITA','Mulai slot','Status slot','Jam aktual','Suhu °C','Petugas','Status suhu','Keterangan'],...detail];
+}
+</script>
+<style>
+@page temperature30{size:A4 landscape;margin:9mm}
+@media print{
+ body.printing #tempPrint.full30.active{page:temperature30;padding:0!important;width:100%!important}
+ #tempPrint.full30 .temp30-chart{display:block;width:100%;max-height:75mm;object-fit:contain;break-inside:avoid}
+ #tempPrint.full30 .temp30-grid{table-layout:fixed;font-size:8pt!important}
+ #tempPrint.full30 .temp30-grid td,#tempPrint.full30 .temp30-grid th{white-space:pre-wrap;vertical-align:top;overflow-wrap:anywhere;line-height:1.3}
+ #tempPrint.full30 .temp30-grid th:first-child{width:21mm}
+ #tempPrint.full30 .temp30-title{font-size:14pt}
+ #tempPrint.full30 .temp30-meta{font-size:10pt;line-height:1.35;margin:3px 0}
+ #tempPrint.full30 .temp30-notice{font-size:8pt;line-height:1.35;margin:3px 0}
+ #tempPrint.full30 .temp30-grid th{background:#edf4f3!important;color:#15383a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>

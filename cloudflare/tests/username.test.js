@@ -40,7 +40,7 @@ test('rate limit persists, expires and resets without storing raw IP or password
 });
 function envFor(){
  const objects=new Map();
- return {APP_ORIGIN:origin,SESSION_SECRET_V2:secret,FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
+ return {APP_ORIGIN:origin,SESSION_SECRET:secret,SESSION_SECRET_V2:'b'.repeat(64),FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
  SHEETS_DB:{idFromName:n=>n,get:n=>{if(!objects.has(n))objects.set(n,new SheetsDatabase({storage:store()},{}));return {fetch:(url,opts)=>objects.get(n).fetch(new Request(url,opts))}}}};
 }
 const userReq=new Request(origin+'/api/login/username',{headers:{'CF-Connecting-IP':'192.0.2.1'}});
@@ -82,7 +82,7 @@ test('registry change during password verification invalidates in-flight alias l
 });
 test('Worker protects alias admin routes, requires origin, no public DO access',async()=>{
  const env=envFor();let role='user',managed=0,logged=0;
- const h=makeWorker({read:async raw=>{if(!raw)throw new Problem(401,'unauth');return 'token';},verify:async()=>({uid:'test',p:{role,active:true}}),manage:async()=>{managed++;return {ok:true};},login:async()=>{logged++;return {ok:true};}});
+ const h=makeWorker({sessionControl:async()=>({remember:true}),read:async raw=>{if(!raw)throw new Problem(401,'unauth');return 'token';},verify:async()=>({uid:'test',p:{role,active:true}}),manage:async()=>{managed++;return {ok:true};},login:async()=>{logged++;return {ok:true};}});
  const call=(path,{cookie=false,requestOrigin=origin,method='POST'}={})=>h(new Request(origin+path,{method,headers:{'Content-Type':'application/json',Origin:requestOrigin,...(cookie?{Cookie:'x=1'}:{})},...(method==='POST'?{body:'{}'}:{})}),env);
  assert.equal((await call('/api/admin/usernames')).status,401);
  assert.equal((await call('/api/admin/usernames',{cookie:true})).status,403);
@@ -103,7 +103,7 @@ test('client cannot forge username/UID of spreadsheet write',async()=>{
  let forwarded=null,resolved=null;
  const env=envFor();
  env.SHEETS_DB={idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{forwarded=JSON.parse(opts.body);return json({ok:true});}})};
- const h=makeWorker({read:async()=> 'token',verify:async()=>({uid:'real-uid',p:{role:'user',active:true,accessApp2:true}}),
+ const h=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'token',verify:async()=>({uid:'real-uid',p:{role:'user',active:true,accessApp2:true}}),
  resolveActor:async uid=>{resolved=uid;return {uid,username:'realuser'};}});
  const r=await h(new Request(origin+'/api/pasien',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'savePatient',args:[{username:'fake'},[],''],actor:{uid:'fake',username:'fake'}})}),env);
  assert.equal(r.status,200);assert.equal(resolved,'real-uid');assert.deepEqual(forwarded.actor,{uid:'real-uid',username:'realuser'});

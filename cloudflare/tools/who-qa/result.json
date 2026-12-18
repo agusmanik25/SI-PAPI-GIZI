@@ -1,0 +1,97 @@
+{
+  "datasets": [
+    {
+      "key": "IMTUM",
+      "rows": 1857,
+      "sha256": "94865b7149a8d30fde85f9f8ae8de26aba343e9cba16f5e8f130f1ed2945f100",
+      "maximumAbsoluteZError": 0.0005729065175890113,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "IMTUF",
+      "rows": 1857,
+      "sha256": "929dce7af83b03fe42d18aa74d21f74acdff229481953705abe9f4580bf4b3e4",
+      "maximumAbsoluteZError": 0.0005506360975631175,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "LKUM",
+      "rows": 1857,
+      "sha256": "3dcbc76d386279e4e2574dd27f1459277c68ac9201004dd2ece2c64f060899c9",
+      "maximumAbsoluteZError": 0.0004282348145981619,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "LKUF",
+      "rows": 1857,
+      "sha256": "15cb4d228ccecfe4553a1bdb5b79d64eda4a5b7022029a3d45994adbae135d6f",
+      "maximumAbsoluteZError": 0.00043431669263248063,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "TBUM",
+      "rows": 1857,
+      "sha256": "f1d4c0444f515c7141dfc743b8b773b51eabed1ee665874d6a2b528fa26c7faf",
+      "maximumAbsoluteZError": 0.00026307683384542554,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "TBUF",
+      "rows": 1857,
+      "sha256": "e59724e091c7233f8d9a6d1b8ac7f98621d1523dbe8e507d352531ea7f6d25f6",
+      "maximumAbsoluteZError": 0.00026425182357535024,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBUM",
+      "rows": 1857,
+      "sha256": "e9790beb9aa0b268e2865e0efa4ae6573928d7fc7535df725c0c1002df744958",
+      "maximumAbsoluteZError": 0.0013673772112592353,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBUF",
+      "rows": 1857,
+      "sha256": "4cc5917a6cb395b5012501e80940f893f8d35615706ad53d036d0294c2e1ff35",
+      "maximumAbsoluteZError": 0.001402191260383212,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBTBM",
+      "rows": 551,
+      "sha256": "0b2c2d94b52d3df86a6545fed0350708da6a51f47c9d1352b3e0cec154a59d6f",
+      "maximumAbsoluteZError": 0.001094722891789246,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBTBF",
+      "rows": 551,
+      "sha256": "681abaf421bfb78f4f99cc367f5c7cfb4681a046f99b4933dd751ab8a6a09027",
+      "maximumAbsoluteZError": 0.0010084755535255674,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBPBM",
+      "rows": 651,
+      "sha256": "5430f2f6a81e9fa1532f57f369d6fc67a9eca448bdef87b55aa554ef874dee1a",
+      "maximumAbsoluteZError": 0.0030480902046559066,
+      "maximumAbsoluteUnitError": 0.0005000000000023874
+    },
+    {
+      "key": "BBPBF",
+      "rows": 651,
+      "sha256": "5dc6cc14fe0afedcd4903d330ad01af6da22024523acb7b48fa6612fdb7a8808",
+      "maximumAbsoluteZError": 0.00284310792240694,
+      "maximumAbsoluteUnitError": 0.0005000000000006111
+    }
+  ],
+  "rows": 17260,
+  "lmsParameters": 51780,
+  "publishedSdChecks": 155340,
+  "maximumAbsoluteZError": 0.0030480902046559066,
+  "maximumAbsoluteUnitError": 0.0005000000000023874,
+  "syntheticObservations": 38,
+  "syntheticIndicatorChecks": 190,
+  "syntheticNumericChecks": 170,
+  "maximumSyntheticZError": 6.599088680017684e-14
+}

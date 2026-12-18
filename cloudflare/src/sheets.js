@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { Problem } from './errors.js';
 import { KEYS,HDR_PASIEN,HDR_UKUR } from './schema.js';
+import { growthContext,growthNumber,growthMeasures,growthColumns,growthToday } from './monitoring-growth.js';
 const key = (v) => String(v ?? '').replace(/[\s|]/g,'').toUpperCase();
 const txt = v => String(v ?? '');
 const signature = (p, rows) => createHash('sha256').update(JSON.stringify([p,rows])).digest('hex');
@@ -15,10 +16,16 @@ function checkInput(f,log,version) {
   if(!f || typeof f!=='object' || Array.isArray(f) || !Array.isArray(log) || log.length>200 || typeof version!=='string' || (version!==''&&!/^[a-f0-9]{64}$/.test(version))) invalid();
   for(const k of [...KEYS,'bk']) if(typeof f[k]!=='string'||f[k].length>(k==='nm'?200:120)) invalid();
   const rm=key(f.rm), bk=key(f.bk);
-  if(!rm||!f.nm.trim()||!['M','F'].includes(f.sex)||!goodDate(f.dob)||!goodDate(f.dt)) invalid();
+  if(!rm||!f.nm.trim()||!['M','F'].includes(f.sex)||!goodDate(f.dob)||!goodDate(f.dt)||f.dt<f.dob||f.dt>growthToday()) invalid();
+  // Preserve incomplete historic forms, but do not use an absent GA or invalid values for growth scoring.
+  if(f.gw!==''&&!growthContext(f,f.dt)) invalid();
+  if(f.gd!==''&&(!Number.isInteger(growthNumber(f.gd))||growthNumber(f.gd)>6)) invalid();
+  if(!growthMeasures({w:f.bw0,l:f.l0,h:f.h0})||!growthMeasures({w:f.bw1,l:f.l1,h:f.h1})) invalid();
+  for(const k of ['gain','td'])if(f[k]!==''&&growthNumber(f[k])===null)invalid();
+
   const seen=new Set();
   for(const e of log) {
-    if(!e || !goodDate(e.d) || seen.has(e.d)) invalid();
+    if(!e || !goodDate(e.d) || e.d<f.dob || e.d>growthToday() || seen.has(e.d) || !growthMeasures(e)) invalid();
     seen.add(e.d);
     for(const k of ['w','l','h','pma','xc','zw','zl','zh','zwl']) safeNum(e[k]);
     if((e.w||0)<0||(e.l||0)<0||(e.h||0)<0) invalid();
@@ -80,7 +87,19 @@ function planWrite({p,m,pId,mId,mNextRow,mGridRows},f,log,version,stamp,actor) {
   const record=findRecord(p,m,rm,bk);
   if(record.version!==version || (!record.patient && record.measurements.length)) throw new Problem(409,'Data sudah ada atau berubah. Muat ulang pasien sebelum menyimpan; tidak ada data yang ditimpa.');
   const pValues=KEYS.map(k=>k==='rm'?rm:f[k]).concat([stamp,bk],provenance(record.patient?.cells,19,actor));
-  const mValues=log.map(e=>[rm,f.nm,e.d,safeNum(e.w),safeNum(e.l),safeNum(e.h),bk,safeNum(e.pma),safeNum(e.xc),safeNum(e.zw),safeNum(e.zl),safeNum(e.zh),safeNum(e.zwl),e.zs||'']);
+  const oldByDate=new Map(record.measurements.map(x=>[date(x.cells[2]),x.cells]));
+  const oldPatient=record.patient?.cells;
+  const sameGrowthBasis=oldPatient&&txt(oldPatient[2])===f.sex&&date(oldPatient[3])===f.dob&&txt(oldPatient[4])===f.gw&&txt(oldPatient[5])===f.gd;
+  const mValues=log.map(e=>{
+    const old=oldByDate.get(e.d);
+    const sameRaw=old&&[3,4,5].every((i,j)=>storedMeasurement(old[i])===Number(e[['w','l','h'][j]]||0));
+    // A routine save is not a data migration. Retain historic scores and blank cells
+    // on unchanged measurements. New/edited measurements use server-derived values only.
+    if(sameGrowthBasis&&sameRaw)return [rm,f.nm,e.d,...Array.from({length:3},(_,i)=>old[i+3]??''),bk,...Array.from({length:7},(_,i)=>old[i+7]??'')];
+    if(![e.w,e.l,e.h].some(v=>typeof v==='number'&&v>0))invalid();
+    const z=growthColumns(f,e);
+    return [rm,f.nm,e.d,safeNum(e.w),safeNum(e.l),safeNum(e.h),bk,z.pma,z.xc,z.zw,z.zl,z.zh,z.zwl,z.zs];
+  });
   const update=(id,row,values)=>({updateCells:{range:{sheetId:id,startRowIndex:row,endRowIndex:row+1,startColumnIndex:0,endColumnIndex:values.length},rows:[cells(values)],fields:'userEnteredValue'}});
   const append=(id,values)=>({appendCells:{sheetId:id,rows:values.map(cells),fields:'userEnteredValue'}});
   const requests=[record.patient?update(pId,record.patient.row,pValues):append(pId,[pValues])];
@@ -117,6 +136,8 @@ function planWrite({p,m,pId,mId,mNextRow,mGridRows},f,log,version,stamp,actor) {
   }
   return {requests,rm,bk,stamp,measurementWrites,expected,patientAudit:pValues.slice(19)};
 }
+const patientList=p=>p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
+const patientOption=r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])});
 function makeSheets({transport,lock}) {
   const request=transport;
   async function snapshot() {
@@ -160,12 +181,21 @@ function makeSheets({transport,lock}) {
         if(safeToRelease) await lock.release(wr);
       }
     }
-    if(['ping','listPatients'].includes(action)&&args.length!==0) invalid();
+    if(action==='listPatients'&&args.length!==0) invalid();
+    if(action==='ping'&&(args.length>1||(args.length===1&&(!args[0]||Object.keys(args[0]).length!==1||args[0].includePatients!==true))))invalid();
     if(action==='searchPatients'&&(args.length!==1||typeof args[0]!=='string'||args[0].length>120)) invalid();
     if(action==='getPatient'&&(args.length!==2||args.some(x=>typeof x!=='string'||x.length>120)||!key(args[0]))) invalid();
     if(action==='summaryMonitoring'&&(!Array.isArray(args)||args.length!==1||!['day','month','year'].includes(args[0]?.period)))invalid();
-    const data=await snapshot();
-    if(action==='ping') return {name:data.title,ver:'sipapi-1.2.1'};
+    if(action==='searchPatients'){
+      const q=args[0].trim().toLowerCase();if(q.length<2||!key(q))return [];
+    }
+    const patientListOnly=action==='listPatients'||action==='searchPatients';
+    const data=patientListOnly?{p:readRows((await request('/values/Pasien!A1:W?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER')).values,HDR_PASIEN)}:await snapshot();
+    if(action==='ping') {
+      const result={name:data.title,ver:'sipapi-1.2.1'};
+      if(args[0]?.includePatients===true)result.patients=patientList(data.p).slice(0,500).map(patientOption);
+      return result;
+    }
     if(action==='getPatient') return serialize(findRecord(data.p,data.m,key(args[0]),key(args[1])));
     if(action==='summaryMonitoring'){
       const {period}=args[0],parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])),today=parts.year+'-'+parts.month+'-'+parts.day,prefix=today.slice(0,period==='day'?10:period==='month'?7:4);
@@ -174,8 +204,8 @@ function makeSheets({transport,lock}) {
       for(const {cells:r} of data.m){const d=date(r[2]),id=JSON.stringify([key(r[0]),key(r[6])]);if(goodDate(d)&&d.startsWith(prefix)&&d<=today&&patients.has(id)){seen.add(id);measurements++;const k=period==='year'?d.slice(0,7):d;series.set(k,(series.get(k)||0)+1);}}
       return {success:true,patients:patients.size,patientsInPeriod:seen.size,measurements,period,prefix,series:[...series].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count}))};
     }
-    const list=data.p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
-    if(action==='listPatients') return list.slice(0,500).map(r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])}));
+    const list=patientList(data.p);
+    if(action==='listPatients') return list.slice(0,500).map(patientOption);
     if(action==='searchPatients') {
       const q=args[0].trim().toLowerCase(),qn=key(q).toLowerCase();
       if(q.length<2||!qn)return [];

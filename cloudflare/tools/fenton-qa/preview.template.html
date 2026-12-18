@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>SI-PAPI GIZI — Simulasi Fenton 2025</title>
+<style>
+:root{color-scheme:light;--bg:#f0f6f5;--surface:#fff;--text:#17383c;--muted:#496569;--line:#cbdcda;--accent:#0b776c;--warn:#885e1a;--warnbg:#fff4da;--focus:#18988c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#11252b;--surface:#1b343b;--text:#edf8f6;--muted:#bad2d3;--line:#4a6970;--accent:#91dfce;--warn:#ffde9e;--warnbg:#463b22;--focus:#8fe0cd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line)}.bar,main{max-width:1100px;margin:auto;padding:18px 24px} .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:750;letter-spacing:.02em;font-size:18px}.sub{font-size:12px;color:var(--muted)}
+main{display:grid;gap:16px;padding-bottom:48px}.card{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:22px;min-width:0}
+h1{font-size:clamp(23px,4vw,32px);margin:0 0 8px}h2{font-size:19px;margin:0 0 12px}p{margin:.4em 0;color:var(--muted)}
+.alert{border:1px solid var(--warn);color:var(--warn);background:var(--warnbg);padding:12px 15px;border-radius:10px;font-weight:650}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+label{display:block;font-weight:650;margin-bottom:6px}button,select,input{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+button{cursor:pointer;font-weight:650}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=file],select{width:100%}button:disabled,select:disabled{opacity:.6;cursor:default}
+#status{overflow-wrap:anywhere;color:var(--muted);margin-top:10px}.success{color:var(--accent)!important}.error{color:var(--warn)!important}
+canvas{display:block;background:white;width:100%;height:auto;min-width:620px;border-radius:8px;border:1px solid #b8cfcd}
+.scroller{overflow:auto;max-width:100%} table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:640px}
+th,td{border-bottom:1px solid var(--line);text-align:left;padding:12px 10px}th{font-size:13px;background:var(--bg)}.muted{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.stat{min-width:140px;flex:1;border:1px solid var(--line);padding:12px;border-radius:9px}.stat b{font-size:22px;display:block;color:var(--accent)}
+@media(max-width:600px){.bar,main{padding:12px}.card{padding:16px}.controls{grid-template-columns:1fr}.stat{min-width:110px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div><div class="brand">SI-PAPI GIZI</div><div class="sub">Pemantauan Status Gizi Neonatus dan Balita</div></div><button type="button" id="theme">Mode gelap</button></div></header>
+<main>
+<section class="card">
+<h1>Pratinjau Fenton 2025</h1>
+<div class="alert">SIMULASI TEKNIS · Dataset publik belum terverifikasi klinis. Jangan gunakan hasil untuk pasien.</div>
+<p>Pratinjau lokal tanpa koneksi ke server. Hanya menggunakan empat pengukuran fiktif yang telah disediakan, bukan data pasien. Tidak ada penyimpanan atau pengiriman data.</p>
+</section>
+<section class="card">
+<h2>1. Muat dataset publik</h2>
+<label for="csv">Pilih file CSV Fenton 2025 yang telah diaudit</label><input type="file" id="csv" accept=".csv,text/csv">
+<div role="status" aria-live="polite" id="status">Belum ada dataset. Pilih salinan CSV yang sudah disediakan.</div>
+<div id="stats" class="summary" hidden><div class="stat">Baris LMS<b id="nRows">—</b></div><div class="stat">Uji matematika<b id="nChecks">—</b></div><div class="stat">Status klinis<b style="font-size:16px">Belum terverifikasi</b></div></div>
+</section>
+<section class="card">
+<h2>2. Kurva dan pengukuran fiktif</h2>
+<div class="controls"><div><label for="sex">Jenis kelamin</label><select id="sex" disabled><option value="M">Laki-laki</option><option value="F">Perempuan</option></select></div><div><label for="metric">Indikator pertumbuhan</label><select id="metric" disabled><option value="w">Berat badan (g)</option><option value="l">Panjang badan (cm)</option><option value="h">Lingkar kepala (cm)</option></select></div></div>
+<p class="muted">Garis referensi simulasi −3 sampai +3 SD. Titik biru adalah pengukuran fiktif bayi lahir pada 28+0 minggu; tidak menunjukkan hasil pasien atau ukuran saat lahir.</p>
+<div class="scroller" id="chartZone" hidden><canvas id="graph" width="960" height="550" role="img" aria-label="Kurva LMS simulasi Fenton 2025">Kurva tersedia dalam tabel di bawah.</canvas></div>
+<div role="status" id="graphStatus">Muat CSV untuk menampilkan kurva.</div>
+<div class="scroller" id="tableZone" hidden><table aria-label="Nilai simulasi"><thead><tr><th>PMA</th><th>Usia kronologis</th><th>Ukuran fiktif</th><th>Median P50</th><th>Z-score uji</th><th>Persentil uji</th></tr></thead><tbody id="points"></tbody></table></div>
+</section>
+<section class="card"><h2>Catatan sumber dan cakupan</h2><p>Salinan CSV pihak ketiga berisi enam seri LMS. PMA harian untuk BB dan LK: 22+4 sampai 50+0; PB: 23+4 sampai 50+0. Tidak melakukan ekstrapolasi atau klasifikasi KMK/SMK/BMK. BB menggunakan metode restricted LMS di luar ±3 SD, PB dan LK memakai LMS biasa.</p><p class="muted">Rujukan: Fenton TR, Elmrayed S, Alshaikh BN. DOI 10.1111/ppe.70035; PediTools Sources and Methods; dataset publik perterm-percentiles-fenton/data/fenton2025_lmsdata.csv. Hak penggunaan dan kesesuaian koefisien dengan penulis belum dikonfirmasi. Ini bukan aplikasi produksi.</p></section>
+</main>
+<script>
+/* BEGIN QA ENGINE */
+/* END QA ENGINE */
+const el=id=>document.getElementById(id);
+let index=null,attempt=0;
+const samples=[
+ {age:17,w:1400,l:40,h:28},
+ {age:42,w:2150,l:44,h:31},
+ {age:84,w:3200,l:49,h:35},
+ {age:154,w:5100,l:56,h:39}
+];
+const pma=d=>Math.floor(d/7)+'+'+d%7;
+const fmt=(n,d=1)=>n.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=p=>p<.1?'<0,1':p>99.9?'>99,9':fmt(p);
+function reset(){
+ index=null;el('stats').hidden=true;el('sex').disabled=el('metric').disabled=true;el('chartZone').hidden=el('tableZone').hidden=true;el('points').replaceChildren();el('graphStatus').textContent='Muat CSV untuk menampilkan kurva.';
+}
+async function loadFile(){
+ const a=++attempt;reset();el('status').className='';el('status').textContent='Memeriksa file…';
+ try{
+  const f=el('csv').files[0];if(!f){el('status').textContent='Belum ada dataset.';return}
+  if(f.size>250000)throw Error('Ukuran CSV tidak sesuai.');
+  const bytes=await f.arrayBuffer();
+  if(!window.crypto?.subtle)throw Error('Pemeriksaan SHA-256 tidak tersedia. Gunakan Chrome/Edge modern atau audit Node.js.');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(a!==attempt)return;
+  if(hash!==FENTON_PUBLIC_SHA256)throw Error('SHA-256 berbeda. Gunakan file salinan yang telah diaudit; jangan mengganti koefisien tanpa audit.');
+  const t=parseFentonPublicCSV(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),report=auditFenton(t);
+  index=t;el('status').className='success';el('status').textContent='SHA-256 cocok. Struktur dan uji matematika lulus; belum tervalidasi klinis.';
+  el('nRows').textContent=report.rows.toLocaleString('id-ID');el('nChecks').textContent=report.checks.toLocaleString('id-ID');el('stats').hidden=false;
+  el('sex').disabled=el('metric').disabled=false;render();
+ }catch(e){if(a!==attempt)return;reset();el('status').className='error';el('status').textContent=e.message;}
+}
+function render(){
+ if(!index)return;const sex=el('sex').value,key=el('metric').value,metric=FENTON_METRICS[key];
+ const points=samples.map(s=>({s,o:fentonTestPoint(index,sex,key,196,s.age,s[key],metric.unit)}));
+ el('chartZone').hidden=el('tableZone').hidden=false;el('points').replaceChildren();
+ for(const {s,o} of points){
+  const values=[pma(196+s.age),s.age+' hari',fmt(s[key],key==='w'?0:1)+' '+metric.unit,o.reason?'—':fmt(o.M,key==='w'?0:1)+' '+metric.unit,o.reason||fmt(o.z,2),o.reason?'—':pct(o.p)];
+  const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('points').append(tr);
+ }
+ const ctx=el('graph').getContext('2d'),left=88,right=895,top=70,bottom=480,min=metric.minDay,max=350;
+ const series=Array.from({length:7},(_,j)=>({z:j-3,xy:Array.from({length:max-min+1},(_,i)=>[i+min,fentonValue(fentonLms(index,sex,key,i+min),j-3)])}));
+ const vals=series.flatMap(s=>s.xy.map(v=>v[1])).filter(Number.isFinite).concat(points.filter(p=>!p.o.reason).map(({s})=>s[key]));
+ if(!vals.length)return;const lo=Math.max(0,Math.min(...vals)*.9),hi=Math.max(...vals)*1.07,X=x=>left+(x-min)/(max-min)*(right-left),Y=y=>bottom-(y-lo)/(hi-lo)*(bottom-top);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,960,550);ctx.font='bold 17px system-ui';ctx.fillStyle='#193b42';ctx.fillText(metric.label+' ('+metric.unit+') · '+(sex==='M'?'Laki-laki':'Perempuan'),left,32);
+ ctx.font='13px system-ui';ctx.fillStyle='#92551b';ctx.fillText('SIMULASI · BELUM TERVERIFIKASI KLINIS',left,54);
+ const line=(x,y,a,b)=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()};
+ ctx.lineWidth=1;ctx.strokeStyle='#dbe7e5';ctx.fillStyle='#476366';ctx.textAlign='center';
+ const ages=[min,...Array.from({length:7},(_,i)=>(24+4*i)*7).filter(d=>d>min&&d<max),max].filter((x,i,a)=>!i||x!==a[i-1]);
+ for(const d of ages){const x=X(d);line(x,top,x,bottom);ctx.fillText(pma(d),x,502)}
+ ctx.textAlign='right';for(let i=0;i<=5;i++){const y=lo+(hi-lo)*i/5;line(left,Y(y),right,Y(y));ctx.fillText(fmt(y,key==='w'?0:1),left-8,Y(y)+4)}
+ ctx.textAlign='center';ctx.fillText('PMA (minggu + hari)',(left+right)/2,535);
+ ctx.textAlign='left';
+ for(const s of series){ctx.strokeStyle=s.z===0?'#08766b':Math.abs(s.z)===3?'#b54848':Math.abs(s.z)===2?'#ac7923':'#91a5a5';ctx.lineWidth=s.z===0?3:1.5;ctx.beginPath();let drawn=false;for(const [d,v] of s.xy){if(v===null){drawn=false;continue}if(drawn)ctx.lineTo(X(d),Y(v));else ctx.moveTo(X(d),Y(v));drawn=true;}ctx.stroke();const val=s.xy.at(-1)[1];if(val!==null){ctx.fillStyle=ctx.strokeStyle;ctx.fillText((s.z>0?'+':'')+s.z,right+8,Y(val)+4);}}
+ ctx.strokeStyle='#2349a4';ctx.lineWidth=2.5;ctx.beginPath();let first=true;
+ for(const {s,o} of points){if(o.reason){first=true;continue}if(first)ctx.moveTo(X(o.day),Y(s[key]));else ctx.lineTo(X(o.day),Y(s[key]));first=false}ctx.stroke();
+ for(const {s,o} of points)if(!o.reason){ctx.fillStyle='#2349a4';ctx.beginPath();ctx.arc(X(o.day),Y(s[key]),5.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
+ el('graphStatus').textContent='Cakupan '+pma(min)+'–'+pma(max)+' minggu PMA. '+points.filter(p=>!p.o.reason).length+' titik fiktif digambar. Tidak tersimpan.';
+}
+el('csv').addEventListener('change',loadFile);el('sex').addEventListener('change',render);el('metric').addEventListener('change',render);
+el('theme').addEventListener('click',()=>{const d=document.documentElement,active=d.dataset.theme==='dark';d.dataset.theme=active?'light':'dark';el('theme').textContent=active?'Mode gelap':'Mode terang';});
+</script>
+</body>
+</html>

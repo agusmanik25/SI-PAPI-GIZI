@@ -1,0 +1,86 @@
+<style>
+#summaryTiles:empty{display:none}
+.dashboard-modern{max-width:1320px;padding-top:20px}
+.dashboard-modern .banner{border:1px solid #1e7e83;border-radius:18px;padding:24px 26px;margin-bottom:20px;background:linear-gradient(115deg,#07545e,#148782);box-shadow:0 8px 22px #0b626419}
+.dashboard-modern .banner h1{font-size:clamp(24px,3.5vw,34px);margin:0 0 8px;color:#fff}
+.dashboard-modern .banner p{color:#e4faf7;margin-bottom:0;max-width:720px}
+.dashboard-modern .hero-action{margin-top:18px}
+.dashboard-modern .banner .btn{font-size:14px;min-height:42px;border:1px solid #d0eee7;background:#fff;color:#075c62}
+.dashboard-modern .dashboard-controls{display:flex;justify-content:space-between;gap:18px;align-items:flex-end;margin:0 0 20px;flex-wrap:wrap}
+.dashboard-modern .dashboard-controls .user{font-size:14px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.dashboard-modern .dashboard-controls .field{margin:0;width:min(100%,240px)}
+.dashboard-modern .panel,.dashboard-modern .tile{border-radius:14px;box-shadow:0 3px 15px #153e4609}
+.dashboard-modern .panel .grid{margin-bottom:16px}
+.dashboard-modern .metric{font-variant-numeric:tabular-nums}
+.dashboard-modern .modules-title{margin:24px 0 14px}
+.dashboard-modern .dashboard-modules{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
+.dashboard-modern .dashboard-module{--module-accent:#087c78;display:flex;flex-direction:column;align-items:flex-start;padding:20px;border-top:3px solid var(--module-accent);min-height:164px;transition:border-color .15s,box-shadow .15s}
+.dashboard-modern .dashboard-module[data-tone="blue"]{--module-accent:#327e9b}
+.dashboard-modern .dashboard-module[data-tone="green"]{--module-accent:#38966c}
+.dashboard-modern .dashboard-module[data-tone="violet"]{--module-accent:#7a6bb1}
+.dashboard-modern .dashboard-module[data-tone="amber"]{--module-accent:#b98543}
+.dashboard-modern .dashboard-module h2{font-size:17px;line-height:1.35;margin-bottom:8px}
+.dashboard-modern .dashboard-module p{font-size:14px;line-height:1.5;margin-bottom:16px}
+.dashboard-modern .dashboard-module strong{margin-top:auto;color:#086269;font-size:14px}
+.dashboard-modern .dashboard-module:hover{box-shadow:0 6px 18px #124b5520;border-color:var(--module-accent)}
+.dashboard-modern .schedule-panel{margin-bottom:24px}
+.dashboard-modern .schedule-date{font-size:13px;font-weight:650;white-space:normal;color:var(--muted)}
+.dashboard-modern #scheduleSummary{font-size:14px;line-height:1.5;margin:0 0 14px}
+.dashboard-modern .schedule-wrap{border:1px solid var(--line);border-radius:11px}
+.dashboard-modern .schedule-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto;font-size:14px;min-width:0}
+.dashboard-modern .schedule-table thead th{text-transform:none;letter-spacing:0;vertical-align:middle;font-size:13px;color:#3d6068;background:#eef6f6;white-space:normal}
+.dashboard-modern .schedule-table :is(th,td){padding:12px;vertical-align:middle;border-bottom:1px solid var(--line)}
+.dashboard-modern .schedule-table tbody tr:last-child :is(th,td){border-bottom:0}
+.dashboard-modern .schedule-table .schedule-room{font-weight:650;text-transform:none;letter-spacing:0;color:var(--ink);background:transparent;font-size:14px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.dashboard-modern .schedule-table .schedule-slot,.dashboard-modern .schedule-table .schedule-missing{text-align:center}
+.dashboard-modern .schedule-table thead th:not(:first-child){text-align:center}
+.dashboard-modern .schedule-time{display:block;font-size:12px;color:var(--muted);margin:0 0 4px;font-weight:650;white-space:nowrap}
+.dashboard-modern .schedule-status{display:inline-block;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:650;line-height:1.4;white-space:normal;border:1px solid transparent;background:#e4eaec;color:#49636a}
+.dashboard-modern .schedule-status[data-level="done"]{background:#e8f6ee;color:#19623e;border-color:#cae7d5}
+.dashboard-modern .schedule-status[data-level="pending"]{background:#fff4d9;color:#7c4b08;border-color:#ead6a5}
+.dashboard-modern .schedule-status[data-level="missed"]{background:#fce7e8;color:#a42530;border-color:#f0c6ca}
+.dashboard-modern .schedule-status[data-level="upcoming"]{background:#eef2f4;color:#4d626b;border-color:#dbe5e9}
+.dashboard-modern .schedule-note{margin:12px 0 0;font-size:12px}
+.dashboard-modern .schedule-empty{text-align:center;color:var(--muted);padding:20px!important}
+@media(min-width:761px){.dashboard-modern .schedule-table.schedule-standard .schedule-time{display:none}}
+html[data-sipapi-theme="dark"] .dashboard-modern .banner{background:linear-gradient(115deg,#1b3339,#164d4b)!important;border-color:#4b7776!important}
+html[data-sipapi-theme="dark"] .dashboard-modern .banner p{color:#d4eeeb}
+html[data-sipapi-theme="dark"] .dashboard-modern .banner .btn{background:#d9f3ee;color:#0e514c}
+html[data-sipapi-theme="dark"] .dashboard-modern .dashboard-module{border-top-color:var(--module-accent)!important}
+html[data-sipapi-theme="dark"] .dashboard-modern .dashboard-module p{color:#c5dbdc}
+html[data-sipapi-theme="dark"] .dashboard-modern .dashboard-module strong,html[data-sipapi-theme="dark"] .dashboard-modern .metric{color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-table thead th{background:#29474b!important;color:#d9f0ef!important}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-table tbody :is(th,td){background:#1b3339!important}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status{background:#34474d;color:#e1eeee;border-color:#607880}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status[data-level="done"]{background:#204a3e;color:#d2f4df;border-color:#507f68}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status[data-level="pending"]{background:#534523;color:#ffe5a3;border-color:#987f46}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status[data-level="missed"]{background:#59333c;color:#ffdce1;border-color:#a56875}
+html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status[data-level="upcoming"]{background:#34474e;color:#d3e5ea;border-color:#60747e}
+@media(max-width:760px){
+ .dashboard-modern{padding-top:12px}
+ .dashboard-modern .banner{padding:19px}
+ .dashboard-modern .dashboard-controls{align-items:stretch;margin-bottom:16px;gap:10px}
+ .dashboard-modern .dashboard-controls .field{width:min(100%,240px)}
+ .dashboard-modern .dashboard-module{min-height:0}
+ .dashboard-modern .schedule-wrap{border:0;overflow:visible}
+ .dashboard-modern .schedule-table,.dashboard-modern .schedule-table tbody{display:block;width:100%;min-width:0;background:transparent!important}
+ .dashboard-modern .schedule-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .dashboard-modern .schedule-table tbody tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:7px;padding:12px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px}
+ .dashboard-modern .schedule-table .schedule-room,.dashboard-modern .schedule-table .schedule-empty{grid-column:1/-1;padding:0 0 4px;border:0}
+ .dashboard-modern .schedule-table .schedule-slot{padding:8px 3px;border:0;text-align:left}
+ .dashboard-modern .schedule-table .schedule-missing{display:none}
+ .dashboard-modern .schedule-table .schedule-status{padding:5px 6px;font-size:12px}
+}
+@media(max-width:480px){.dashboard-modern .dashboard-controls .field{width:100%}.dashboard-modern .hero-action .btn{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.dashboard-modern .dashboard-module{transition:none}}
+@media print{
+ .dashboard-modern .schedule-wrap{overflow:visible}
+ .dashboard-modern .schedule-table,.dashboard-modern .schedule-table tbody{display:table;width:100%;min-width:0}
+ .dashboard-modern .schedule-table tbody{display:table-row-group}
+ .dashboard-modern .schedule-table thead{display:table-header-group;position:static;clip-path:none;width:auto;height:auto;overflow:visible}
+ .dashboard-modern .schedule-table tbody tr{display:table-row;padding:0;border:0}
+ .dashboard-modern .schedule-table :is(th,td),.dashboard-modern .schedule-table .schedule-missing{display:table-cell;padding:6px;border:1px solid #ddd;text-align:left}
+ .dashboard-modern .schedule-status{background:white!important;color:#111!important;border-color:#ccc!important}
+ .dashboard-modern .schedule-table.schedule-standard .schedule-time{display:none}
+}
+</style>

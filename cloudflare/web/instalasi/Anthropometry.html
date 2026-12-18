@@ -4,10 +4,48 @@
 
 .formula-filter .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.formula-output{padding:14px;border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--bg)}.formula-expression{display:block;font:600 1rem/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--teal-dark);margin:.55rem 0}.formula-reference{overflow-wrap:anywhere}.formula-reference details{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.formula-reference summary{cursor:pointer;font-weight:600;color:var(--teal-dark)}.formula-reference code{overflow-wrap:anywhere;white-space:pre-wrap}.formula-reference li{margin:0 0 .75rem}.formula-status{font-weight:600}.formula-lookup{margin:8px 0}.formula-detail-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}.formula-detail-grid>*{min-width:0}@media(max-width:760px){.formula-detail-grid{grid-template-columns:1fr}}
 @media print{#formulaMode{display:none!important}body.formula-view main{display:none!important}}
+/* Clinical calculator launchpad, using SI-PAPI Healthcare Modern colors. */
+.calculator-menu{padding:4px 0 12px}.calculator-menu h2{margin:12px 0 14px;font-size:1.15rem}
+.calculator-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+.calculator-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:10px;width:100%;min-height:148px;border:1px solid var(--line);border-left:4px solid var(--card-accent,#087c83);border-radius:14px;padding:18px;background:var(--white);color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 4px 14px #183b4310;transition:border-color .15s,box-shadow .15s,background .15s;overflow-wrap:anywhere}
+.calculator-card:hover{border-color:var(--card-accent,#087c83);box-shadow:0 5px 18px #183b4320;background:#f9fdfd}
+.calculator-card:focus-visible{outline:3px solid #078c91;outline-offset:3px}
+.calculator-mark{display:grid;place-items:center;min-width:50px;height:44px;padding:0 8px;border-radius:10px;background:#e4f4f1;color:#086269;font-weight:750;font-size:.95rem}
+.calculator-name{font-size:1.05rem;font-weight:700;line-height:1.3;color:var(--ink)}
+.calculator-description{font-size:.84rem;color:var(--muted);line-height:1.4}
+.calculator-card[data-kind="bb"]{--card-accent:#b17a38}.calculator-card[data-kind="bb"] .calculator-mark{background:#fff0d9;color:#79521f}
+.calculator-card[data-kind="tb"]{--card-accent:#287d98}.calculator-card[data-kind="tb"] .calculator-mark{background:#e7f3f9;color:#21647a}
+.calculator-card[data-kind="gizi"]{--card-accent:#3b8b69}.calculator-card[data-kind="gizi"] .calculator-mark{background:#e9f5eb;color:#276b49}
+.calculator-card[data-kind="all"]{--card-accent:#697f8a}.calculator-card[data-kind="all"] .calculator-mark{background:#eaf1f3;color:#405c66}
+.calculator-workbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+.calculator-workbar h2{font-size:1.16rem;margin:0}.calculator-workbar p{margin:4px 0 0;font-size:.8rem;color:var(--muted)}
+.clinical-extras{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.clinical-extras summary{font-size:.94rem;font-weight:650;cursor:pointer;color:var(--teal-dark)}.clinical-extras[open] summary{margin-bottom:12px}
+html[data-sipapi-theme="dark"] .calculator-card{background:#1b3339;color:#e5f1f0;border-color:#476269;border-left-color:#77c8bd}
+html[data-sipapi-theme="dark"] .calculator-card:hover{background:#25444a;border-color:#77c8bd}
+html[data-sipapi-theme="dark"] .calculator-card .calculator-mark{background:#294e50;color:#b5f0e4}
+html[data-sipapi-theme="dark"] .calculator-card[data-kind="bb"] .calculator-mark{background:#534222;color:#ffe1a0}
+html[data-sipapi-theme="dark"] .calculator-card[data-kind="tb"] .calculator-mark{background:#294a60;color:#c4eaf9}
+html[data-sipapi-theme="dark"] .calculator-card[data-kind="gizi"] .calculator-mark{background:#244a39;color:#aef0c4}
+html[data-sipapi-theme="dark"] .calculator-card[data-kind="all"] .calculator-mark{background:#29474b;color:#d4edef}
+html[data-sipapi-theme="dark"] .calculator-description,html[data-sipapi-theme="dark"] .calculator-workbar p{color:#b6d0d2}
+html[data-sipapi-theme="dark"] .clinical-extras summary,html[data-sipapi-theme="dark"] .advanced summary{color:#a1eadc}
+html[data-sipapi-theme="dark"] #anthroModes .btn[aria-pressed="true"]{background:#0b716c!important;color:white!important;border-color:#79bcb3!important}
+@media(max-width:600px){.calculator-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.calculator-card{padding:12px;min-height:140px;gap:8px}.calculator-name{font-size:.93rem}.calculator-description{font-size:.8rem}.calculator-workbar{align-items:flex-start;flex-direction:column}#anthroModes button{flex:1 1 auto;font-size:.85rem}}
+@media(max-width:340px){.calculator-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.calculator-card{transition:none}}
+@media print{#calculatorMenu,#calculatorWorkbar{display:none!important}}
 </style></head><body>
 <!--SIPAPI_NAV-->
-<main class="wrap"><div class="intro"><h1>Kalkulator antropometri</h1><p>Pilih tujuan perhitungan, jenis kelamin, rentang usia, dan metode.</p></div>
+<main class="wrap"><div class="intro"><h1>Kalkulator antropometri</h1><p>Pilih kalkulator sesuai kebutuhan asesmen.</p></div>
 <div class="mode-picker" id="anthroModes" role="group" aria-label="Mode antropometri"><button type="button" class="btn secondary" id="clinicalTab" aria-pressed="true">Mode klinis</button><button type="button" class="btn secondary" id="simulationTab" aria-pressed="false">Simulasi — semua metode</button><button type="button" class="btn secondary" id="formulaTab" aria-pressed="false">Katalog Rumus dan Referensi</button></div>
+<section id="calculatorMenu" class="calculator-menu" aria-labelledby="calculatorMenuTitle" hidden>
+<h2 id="calculatorMenuTitle" tabindex="-1">Pilih kalkulator</h2>
+<div id="calculatorCards" class="calculator-grid"></div>
+</section>
+<div id="calculatorWorkbar" class="calculator-workbar" hidden>
+<div><h2 id="calculatorTitle" tabindex="-1"></h2><p>Gunakan pengukuran baru saat berganti pasien. Perubahan kategori, jenis kelamin, atau usia juga membersihkan isian dan perbandingan.</p></div>
+<div class="actions"><button id="newMeasurement" type="button" class="btn secondary">Mulai pengukuran baru</button><button id="calculatorBack" type="button" class="btn secondary">← Pilihan kalkulator</button></div>
+</div>
 <section id="categoryControls" class="panel category-controls" aria-label="Pemilihan metode antropometri">
 <div class="fields">
 <div class="field"><label for="categoryFilter">Tujuan perhitungan</label><select id="categoryFilter"><option value="">Semua kategori</option><option>Perhitungan IMT</option><option>Estimasi berat badan</option><option>Estimasi tinggi badan</option><option>Penilaian status gizi</option><option>Lainnya</option></select></div>
@@ -16,13 +54,13 @@
 <div class="field calculator-method" id="clinicalSelect"><label for="method">Metode perhitungan</label><select id="method"><option value="">Pilih metode</option></select></div>
 <div class="field calculator-method" id="simulationSelect" hidden><label for="simMethod">Metode simulasi</label><select id="simMethod"><option value="">Pilih metode</option></select></div>
 </div>
-<p class="category-context">Rentang usia hanya untuk menyaring metode, bukan kriteria klinis. Kelompok “Periksa cakupan” memerlukan verifikasi manual sebelum digunakan. Isi usia aktual jika diminta rumus.</p>
+<p class="category-context">Rentang usia memakai tahun penuh (misalnya 17,6 tahun termasuk 13–17); hanya untuk menyaring metode, bukan syarat klinis. Kelompok “Periksa cakupan” memerlukan verifikasi manual sebelum digunakan. Isi usia aktual jika diminta rumus.</p>
 <div id="catalogStatus" class="notice" role="status">Memuat metode…</div><div id="simCatalogStatus" class="notice" role="status" hidden></div>
 <details class="advanced" id="clinicalAdvanced"><summary>Filter dan pengaturan lanjutan</summary><div class="fields"><div class="field"><label for="clinicalSearch">Cari metode</label><input id="clinicalSearch" type="search" placeholder="Nama atau ID metode" autocomplete="off"></div><div class="field"><label for="groupFilter">Kelompok pasien</label><select id="groupFilter"><option value="">Semua kelompok</option></select></div></div><div class="actions"><button id="refreshMethods" class="btn secondary" type="button">Muat ulang metode</button><!--ROLE:admin--><a class="btn" href="/apps/instalasi?page=antropometri_admin">Manajemen antropometri</a><!--/ROLE--></div></details>
 <details class="advanced" id="simulationAdvanced" hidden><summary>Filter dan pengaturan lanjutan</summary><div class="fields"><div class="field"><label for="simSearch">Cari metode</label><input type="search" id="simSearch" placeholder="Nama atau ID metode" autocomplete="off"></div><div class="field"><label for="simGroup">Kelompok pasien</label><select id="simGroup"><option value="">Semua kelompok</option></select></div><div class="field"><label for="simFilter">Status versi terbaru</label><select id="simFilter"><option value="">Semua status</option><option value="active">Aktif klinis</option><option value="draft">Draf</option><option value="source_pending">Sumber perlu dilengkapi</option><option value="simulation_only">Khusus simulasi</option><option value="inactive">Nonaktif</option><option value="blocked">Publikasi diblokir</option></select></div></div><button class="btn secondary" id="refreshSimulation" type="button">Muat ulang metode</button></details>
 </section>
 <div id="clinicalMode"><div id="dynamicPanel" class="layout section-space" hidden><section class="panel"><h2 id="methodTitle">Pengukuran</h2><p id="scope"></p><p id="demographicScope" class="notice" role="status"></p><p id="instructions" class="hint"></p><form id="dynamicForm"><div id="dynamicInputs" class="fields"></div><div class="actions"><button type="submit" id="calcMethod" class="btn">Hitung sesuai metode</button><button type="reset" class="btn secondary">Bersihkan</button></div><div class="notice" id="calcStatus" role="status"></div></form></section>
-<section class="panel"><h2>Hasil metode</h2><div id="resultVersion" class="hint"></div><div class="tablewrap"><table><thead><tr><th>Hasil</th><th>Nilai</th><th>Kategori</th><th>Referensi</th></tr></thead><tbody id="dynamicResults"></tbody></table></div><h3>Referensi versi ini</h3><ul id="methodSources"></ul><div class="notice warn">Pengukuran dikirim hanya ke server SI-PAPI untuk perhitungan dan tidak disimpan. Status sesuai kriteria versi metode, bukan pengganti penilaian klinis. Hasil tanpa kecocokan tidak dianggap normal.</div><button id="printResult" class="btn secondary" type="button" disabled>Cetak hasil metode</button><button id="compareAdd" class="btn secondary" type="button" disabled>Tambah perbandingan</button><div class="field"><label><input type="checkbox" id="reuseMeasurements" style="width:auto"> Isi otomatis pengukuran numerik yang identik saat memilih metode berikutnya</label></div><div class="notice" id="compareStatus"></div><h3>Perbandingan metode klinis</h3><p class="hint">Untuk pasien yang sama. Periksa cakupan tiap metode; tidak ada rekomendasi atau rata-rata otomatis. Bersihkan saat berganti pasien.</p><div class="tablewrap"><table><thead><tr><th>Metode</th><th>Hasil</th><th>Pengukuran</th></tr></thead><tbody id="compareRows"></tbody></table></div><button class="btn secondary" id="compareClear" type="button">Bersihkan perbandingan</button></section></div>
+<section class="panel"><h2>Hasil metode</h2><div id="resultVersion" class="hint"></div><div class="tablewrap"><table><thead><tr><th>Hasil</th><th>Nilai</th><th>Kategori</th><th>Referensi</th></tr></thead><tbody id="dynamicResults"></tbody></table></div><details class="clinical-extras" id="clinicalSources"><summary>Referensi versi ini</summary><ul id="methodSources"></ul></details><div class="notice warn">Pengukuran dikirim hanya ke server SI-PAPI untuk perhitungan dan tidak disimpan. Status sesuai kriteria versi metode, bukan pengganti penilaian klinis. Kategori memakai nilai sebelum pembulatan. Hasil tanpa kecocokan tidak dianggap normal.</div><button id="printResult" class="btn secondary" type="button" disabled>Cetak hasil metode</button><details class="clinical-extras" id="comparisonDetails"><summary>Perbandingan metode klinis</summary><button id="compareAdd" class="btn secondary" type="button" disabled>Tambah perbandingan</button><div class="field"><label><input type="checkbox" id="reuseMeasurements" style="width:auto"> Isi otomatis pengukuran numerik yang identik saat memilih metode berikutnya</label></div><div class="notice" id="compareStatus"></div><p class="hint">Untuk pasien yang sama. Periksa cakupan tiap metode; tidak ada rekomendasi atau rata-rata otomatis. Bersihkan saat berganti pasien.</p><div class="tablewrap"><table><thead><tr><th>Metode</th><th>Hasil</th><th>Pengukuran</th></tr></thead><tbody id="compareRows"></tbody></table></div><button class="btn secondary" id="compareClear" type="button">Bersihkan perbandingan</button></details></section></div>
 <div id="basicImt"><section class="section-space"><h2>IMT numerik dasar</h2><p class="hint">Perhitungan tambahan lokal tanpa klasifikasi, tetap tersedia seperti versi sebelumnya.</p></section><div class="layout"><section class="panel"><h2>Pengukuran</h2><form id="measure"><div class="fields">
 <div class="field"><label for="bb">Berat badan aktual (kg)</label><input id="bb" type="number" min="0.001" step="any" required inputmode="decimal"></div><div class="field"><label for="tb">Tinggi badan aktual (cm)</label><input id="tb" type="number" min="0.001" step="any" required inputmode="decimal"></div>
 </div><details class="advanced"><summary>Pengukuran tambahan (opsional)</summary><div class="fields"><div class="field"><label for="lk">Lingkar kepala (cm)</label><input id="lk" type="number" min="0.001" step="any" inputmode="decimal"></div><div class="field"><label for="ulna">Panjang ULNA (cm)</label><input id="ulna" type="number" min="0.001" step="any" inputmode="decimal"></div>
@@ -72,7 +110,7 @@ form.addEventListener('input',clear);form.addEventListener('reset',clear);
 form.addEventListener('submit',e=>{e.preventDefault();const w=$('bb').valueAsNumber,h=$('tb').valueAsNumber/100,v=w/(h*h);if(!Number.isFinite(v)||w<=0||h<=0){clear();status($('status'),'Berat dan tinggi harus berupa angka positif yang valid.','error');return;}$('bmi').textContent=v.toLocaleString('id-ID',{maximumFractionDigits:2,minimumFractionDigits:2});status($('status'),'IMT numerik dihitung. Verifikasi pengukuran; klasifikasi status gizi belum tersedia.','ok');});
 </script>
 <script>
-let mode='clinical',methods=[],clinicalLoaded=false,current=null,lastResult=null,lastInput=null,calcToken=0,loadToken=0,loading=false;const inputFields=new Map();
+let mode='clinical',methods=[],clinicalLoaded=false,clinicalUnavailable=0,current=null,lastResult=null,lastInput=null,calcToken=0,loadToken=0,loading=false;const inputFields=new Map();
 const methodKey=m=>m.id+'@'+m.version;
 const categories=['Perhitungan IMT','Estimasi berat badan','Estimasi tinggi badan','Penilaian status gizi','Lainnya'];
 const categoryLinks=new Map([['imt',categories[0]],['bb',categories[1]],['tb',categories[2]],['gizi',categories[3]]]);
@@ -87,16 +125,31 @@ function methodFit(m){
   if(!m.sexOptions.length)reasons.push('jenis kelamin belum dinyatakan');
  }
  if(age){
-  const r=m.ageRange;
-  if(r?.empty)return {visible:false,reasons};
-  if(!r)reasons.push('usia belum dinyatakan');
-  else if(r.max<age[0]||r.min>age[1])return {visible:false,reasons};
-  else if(r.min>age[0]||r.max<age[1])reasons.push('hanya sebagian rentang usia');
+  const exact=m.ageInterval;
+  if(exact){
+   if(exact.empty)return {visible:false,reasons};
+   const end=age[1]===Infinity?Infinity:age[1]+1;
+   // Selected completed years cover [start, end), including fractional ages.
+   if(exact.min>=end||exact.max<age[0]||exact.max===age[0]&&!exact.hi)return {visible:false,reasons};
+   if(exact.min>age[0]||exact.min===age[0]&&!exact.lo||exact.max<end)reasons.push('hanya sebagian rentang usia');
+  }else{
+   // Compatibility with previous server responses: legacy integer metadata.
+   const r=m.ageRange;
+   if(r?.empty)return {visible:false,reasons};
+   if(!r)reasons.push('usia belum dinyatakan');
+   else if(r.max<age[0]||r.min>age[1])return {visible:false,reasons};
+   else if(r.min>age[0]||r.max<age[1])reasons.push('hanya sebagian rentang usia');
+  }
  }
  return {visible:true,reasons};
 }
 function categoryMatch(m){const c=$('categoryFilter').value;return (!c||m.category===c)&&methodFit(m).visible;}
-function methodAgeLabel(m){return m.ageRange?.empty?'Tidak ada usia tahun penuh':m.ageRange?(m.ageRange.min===m.ageRange.max?m.ageRange.min:m.ageRange.min+'–'+m.ageRange.max)+' th':'Usia belum dinyatakan';}
+function methodAgeLabel(m){
+ const r=m.ageInterval;
+ if(r){if(r.empty)return 'Tidak ada usia yang memenuhi syarat';if(r.min===r.max)return r.min+' th';
+ return r.lo&&r.hi?r.min+'–'+r.max+' th':(r.lo?'≥ ':'> ')+r.min+' dan '+(r.hi?'≤ ':'< ')+r.max+' th';}
+ return m.ageRange?.empty?'Tidak ada usia tahun penuh':m.ageRange?(m.ageRange.min===m.ageRange.max?m.ageRange.min:m.ageRange.min+'–'+m.ageRange.max)+' th':'Usia belum dinyatakan';
+}
 function demographicNotice(el,m){const fit=methodFit(m),sex=m.sexOptions.length?m.sexOptions.join(' / '):'Jenis kelamin belum dinyatakan';status(el,sex+' · '+methodAgeLabel(m)+(fit.reasons.length?' · Periksa cakupan: '+fit.reasons.join(', '):' · Periksa populasi, cara ukur, dan sumber metode.'),fit.reasons.length?'warn':'');}
 function categoryOrder(a,b){const i=categories.indexOf(a),j=categories.indexOf(b);return (i<0?categories.length:i)-(j<0?categories.length:j)||a.localeCompare(b,'id');}
 function refreshCategories(){const sel=$('categoryFilter'),selected=sel.value,labels=[...new Set([...categories,...methods.map(m=>m.category),...simMethods.map(m=>m.category),...(selected?[selected]:[])])].sort(categoryOrder);options(sel,labels,'Semua kategori');}
@@ -104,34 +157,91 @@ function groupMethods(el,rows,label){const prev=el.value,groups=new Map();el.rep
  for(const m of [...rows].sort((a,b)=>methodFit(a).reasons.length-methodFit(b).reasons.length||categoryOrder(a.category,b.category)||a.name.localeCompare(b.name,'id'))){const reasons=methodFit(m).reasons,key=reasons.length?'Periksa cakupan — '+m.category:m.category;let g=groups.get(key);if(!g){g=document.createElement('optgroup');g.label=key;groups.set(key,g);el.append(g);}g.append(new Option(label(m)+($('ageFilter').value?' · '+methodAgeLabel(m):'')+(reasons.length?' · '+reasons.join(', '):''),methodKey(m)));}
  if(rows.some(m=>methodKey(m)===prev))el.value=prev;
 }
-function showBasic(){const visible=!$('categoryFilter').value||$('categoryFilter').value===categories[0];if(!visible&&!$('basicImt').hidden){form.reset();clear();}$('basicImt').hidden=!visible;}
+function showBasic(){const visible=(!$('categoryFilter').value||$('categoryFilter').value===categories[0])&&!$('method').value;if(!visible&&!$('basicImt').hidden){form.reset();clear();}$('basicImt').hidden=!visible;}
+
+// Launchpad is navigation only. Existing method selection, authorization and calculation remain unchanged.
+let calculatorMenuOpen=!$('categoryFilter').value;
+const calculatorMeta=new Map([
+ [categories[0],{kind:'imt',mark:'kg/m²',name:'Perhitungan IMT',description:'IMT numerik dan metode IMT terdaftar'}],
+ [categories[1],{kind:'bb',mark:'kg',name:'Estimasi berat badan',description:'Perkiraan BB dari pengukuran yang sesuai'}],
+ [categories[2],{kind:'tb',mark:'cm',name:'Estimasi tinggi badan',description:'Perkiraan TB atau panjang badan'}],
+ [categories[3],{kind:'gizi',mark:'SG',name:'Penilaian status gizi',description:'Metode dan interpretasi yang terpublikasi'}],
+ ['',{kind:'all',mark:'A–Z',name:'Semua metode',description:'Cari seluruh metode aktif klinis'}]
+]);
+function renderCalculatorCards(){
+ const names=[...new Set([...categories.slice(0,4),...methods.map(m=>m.category)])].sort(categoryOrder);
+ const grid=$('calculatorCards');grid.replaceChildren();
+ for(const value of [...names,'']){
+  const meta=calculatorMeta.get(value)||{kind:'other',mark:'+',name:value,description:'Metode aktif dalam kategori ini'};
+  const card=document.createElement('button');card.type='button';card.className='calculator-card';card.dataset.kind=meta.kind;
+  for(const [cls,txt] of [['calculator-mark',meta.mark],['calculator-name',meta.name],['calculator-description',meta.description]]){
+   const span=document.createElement('span');span.className=cls;span.textContent=txt;
+   if(cls==='calculator-mark')span.setAttribute('aria-hidden','true');
+   card.append(span);
+  }
+  card.addEventListener('click',()=>openCalculator(value));grid.append(card);
+ }
+}
+function syncCalculatorView(){
+ const home=mode==='clinical'&&calculatorMenuOpen;
+ $('calculatorMenu').hidden=!home;
+ $('calculatorWorkbar').hidden=mode!=='clinical'||home;
+ $('categoryControls').hidden=mode==='formula'||home;
+ $('clinicalMode').hidden=mode!=='clinical'||home;
+ $('calculatorTitle').textContent=$('categoryFilter').value||'Semua metode';
+}
+function resetCalculatorSelection(){
+ clearComparison();resetResult();form.reset();clear();
+ $('method').value='';$('sexFilter').value='';$('ageFilter').value='';
+ $('clinicalSearch').value='';$('groupFilter').value='';$('clinicalAdvanced').open=false;
+ $('clinicalSources').open=false;$('comparisonDetails').open=false;
+ $('anthroPrint').replaceChildren();
+}
+function openCalculator(category){
+ if(mode!=='clinical')return;
+ if(![...$('categoryFilter').options].some(o=>o.value===category))return;
+ resetCalculatorSelection();$('categoryFilter').value=category;calculatorMenuOpen=false;
+ drawMethods();syncCalculatorView();$('calculatorTitle').focus();
+}
+function backToCalculators(){
+ if(mode!=='clinical')return;
+ resetCalculatorSelection();$('categoryFilter').value='';calculatorMenuOpen=true;
+ drawMethods();renderCalculatorCards();syncCalculatorView();$('calculatorMenuTitle').focus();
+}
+$('calculatorBack').addEventListener('click',backToCalculators);
+$('newMeasurement').addEventListener('click',()=>{
+ if(mode!=='clinical'||calculatorMenuOpen)return;
+ resetCalculatorSelection();drawMethods();syncCalculatorView();$('sexFilter').focus();
+});
+
 
 const comparison=[],carry=new Map();const carryKey=f=>JSON.stringify([f.id,f.label,f.unit,f.type]);
 function resetResult(){$('compareAdd')&&($('compareAdd').disabled=true);++calcToken;lastResult=lastInput=null;$('dynamicResults').replaceChildren();$('resultVersion').textContent='';$('printResult').disabled=true;status($('calcStatus'),'');$('calcMethod').disabled=false;}
 function drawMethods(){const group=$('groupFilter').value,q=$('clinicalSearch').value.trim().toLowerCase(),visible=methods.filter(m=>categoryMatch(m)&&(!group||m.group===group)&&[m.name,m.id,m.group,m.category].some(v=>v.toLowerCase().includes(q)));
  groupMethods($('method'),visible,m=>m.name+' · v'+m.version);drawMethod();showBasic();
- if(clinicalLoaded)status($('catalogStatus'),visible.length+' dari '+methods.length+' metode aktif klinis · '+visible.filter(m=>methodFit(m).reasons.length).length+' perlu periksa cakupan.'+(!visible.length?' Tidak ada metode aktif yang cocok. Pilih Simulasi — semua metode untuk memasukkan data sintetis.':''),visible.length?'ok':'warn');
+ if(clinicalLoaded)status($('catalogStatus'),visible.length+' dari '+methods.length+' metode aktif klinis · '+visible.filter(m=>methodFit(m).reasons.length).length+' perlu periksa cakupan.'+(!visible.length?' Tidak ada metode aktif yang cocok. Pilih Simulasi — semua metode untuk memasukkan data sintetis.':''),visible.length&&!clinicalUnavailable?'ok':'warn');
+ if(clinicalLoaded&&clinicalUnavailable)status($('catalogStatus'),$('catalogStatus').textContent+' '+clinicalUnavailable+' versi aktif tidak memenuhi syarat saat ini; hubungi administrator.','warn');
 }
 function drawMeasurementInputs(fields,container,fieldMap,prefix){
  for(const f of fields){const wrap=document.createElement('div');wrap.className='field';const label=document.createElement('label'),input=document.createElement(f.type==='select'?'select':'input');input.id=prefix+f.id;label.htmlFor=input.id;label.textContent=f.label+(f.unit?' ('+f.unit+')':'');input.required=true;input.autocomplete='off';if(f.type==='number'){input.type='number';input.step='any';input.min=f.min;input.max=f.max;input.inputMode='decimal';}else{input.append(new Option('Pilih',''));f.options.forEach(x=>input.append(new Option(x,x)));if(['jk','sex','gender','jenis_kelamin'].includes(f.id)||/^jenis kelamin$/i.test(f.label)){const sex=$('sexFilter').value;const matches=f.options.filter(v=>sex==='Laki-laki'?/^(laki[ -]*laki|pria|male)$/i.test(v.trim()):sex==='Perempuan'?/^(wanita|perempuan|female)$/i.test(v.trim()):false);if(matches.length===1)input.value=matches[0];}}wrap.append(label,input);container.append(wrap);fieldMap.set(f.id,{input,f});}
 }
-function drawMethod(){resetResult();inputFields.clear();$('dynamicInputs').replaceChildren();$('methodSources').replaceChildren();current=methods.find(m=>methodKey(m)===$('method').value)||null;$('dynamicPanel').hidden=!current;if(!current)return;
+function drawMethod(){resetResult();showBasic();inputFields.clear();$('dynamicInputs').replaceChildren();$('methodSources').replaceChildren();current=methods.find(m=>methodKey(m)===$('method').value)||null;$('dynamicPanel').hidden=!current;if(!current)return;
  $('methodTitle').textContent=current.name+' · v'+current.version+' · '+current.category;$('scope').textContent=current.scope;demographicNotice($('demographicScope'),current);$('instructions').textContent=current.notes||'';
  drawMeasurementInputs(current.fields,$('dynamicInputs'),inputFields,'anthroInput_');
  if($('reuseMeasurements').checked){for(const {input,f} of inputFields.values()){const v=carry.get(carryKey(f));if(f.type==='number'&&typeof v==='number'&&v>=f.min&&v<=f.max)input.value=String(v);}}
  for(const x of current.sources){const li=document.createElement('li');li.textContent=x.id+' — '+x.title+' — '+x.author+', '+x.location+(x.url?' · '+x.url:'');$('methodSources').append(li);}
 }
-async function loadMethods(){if(loading)return;loading=true;const token=++loadToken;clinicalLoaded=false;methods=[];drawMethods();$('refreshMethods').disabled=true;status($('catalogStatus'),'Memuat metode…');try{const r=must(await run('getAnthroCatalog'));if(token!==loadToken)return;methods=r.methods;clinicalLoaded=true;refreshCategories();options($('groupFilter'),[...new Set(methods.map(m=>m.group))],'Semua kelompok');drawMethods();}catch(e){status($('catalogStatus'),e.message+' IMT dasar tetap dapat digunakan.','error');}finally{loading=false;$('refreshMethods').disabled=false;}}
+async function loadMethods(){if(loading||mode!=='clinical')return;loading=true;const token=++loadToken;clinicalLoaded=false;clinicalUnavailable=0;methods=[];drawMethods();$('refreshMethods').disabled=true;status($('catalogStatus'),'Memuat metode…');try{const r=must(await run('getAnthroCatalog'));if(token!==loadToken||mode!=='clinical')return;methods=r.methods;clinicalUnavailable=r.unavailableCount||0;clinicalLoaded=true;refreshCategories();renderCalculatorCards();options($('groupFilter'),[...new Set(methods.map(m=>m.group))],'Semua kelompok');drawMethods();}catch(e){if(token===loadToken&&mode==='clinical')status($('catalogStatus'),e.message+' IMT dasar tetap dapat digunakan.','error');}finally{if(token===loadToken){loading=false;$('refreshMethods').disabled=false;}}}
 $('clinicalSearch').addEventListener('input',drawMethods);$('groupFilter').addEventListener('change',drawMethods);$('method').addEventListener('change',drawMethod);$('refreshMethods').addEventListener('click',loadMethods);$('dynamicForm').addEventListener('input',resetResult);$('dynamicForm').addEventListener('reset',resetResult);
 $('dynamicForm').addEventListener('submit',async e=>{e.preventDefault();if(mode!=='clinical'||!current||$('calcMethod').disabled)return;const method=current,input=Object.create(null);for(const [id,{input:el,f}] of inputFields)input[id]=f.type==='number'?el.valueAsNumber:el.value;
- resetResult();const token=++calcToken;$('calcMethod').disabled=true;status($('calcStatus'),'Menghitung versi '+method.version+'…');try{const r=must(await run('calculateAnthro',{methodId:method.id,version:method.version,input}));if(token!==calcToken)return;lastResult=r;lastInput=input;$('compareAdd').disabled=false;carry.clear();if($('reuseMeasurements').checked)for(const f of method.fields)if(f.type==='number')carry.set(carryKey(f),input[f.id]);$('resultVersion').textContent=r.method.name+' · versi '+r.method.version+' · dipublikasikan '+witaDateTime(r.method.publishedAt);fillTable($('dynamicResults'),r.results,['label',x=>x.display+' '+x.unit,x=>x.category??(x.classification==='outside'?'Di luar rentang klasifikasi':'Tidak ada klasifikasi'),x=>[x.source,x.categorySource].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')]);$('printResult').disabled=false;status($('calcStatus'),r.results.some(x=>x.classification==='outside')?'Perhitungan selesai; sebagian hasil di luar cakupan klasifikasi. Periksa referensi.':'Perhitungan selesai. Verifikasi hasil sebelum penggunaan. ',r.results.some(x=>x.classification==='outside')?'warn':'ok');}catch(err){if(token===calcToken)status($('calcStatus'),err.message,'error');}finally{if(token===calcToken)$('calcMethod').disabled=false;}});
-$('compareAdd').addEventListener('click',()=>{if(mode!=='clinical'||!lastResult||!current)return;const m=lastResult.method;if(comparison.some(x=>x.category!==m.category)){status($('compareStatus'),'Perbandingan harus dalam kategori yang sama. Bersihkan dahulu.','warn');return;}if(comparison.length>=8){status($('compareStatus'),'Maksimum 8 hasil. Bersihkan dahulu.','warn');return;}comparison.push({category:m.category,method:m.name+' · v'+m.version,result:lastResult.results.map(x=>x.label+': '+x.display+' '+x.unit).join(' | '),input:current.fields.map(f=>f.label+': '+lastInput[f.id]+' '+(f.unit||'')).join(' | ')});fillTable($('compareRows'),comparison,['method','result','input']);$('compareAdd').disabled=true;status($('compareStatus'),'Hasil ditambahkan untuk perbandingan.','ok');});
+ resetResult();const token=++calcToken;$('calcMethod').disabled=true;status($('calcStatus'),'Menghitung versi '+method.version+'…');try{const r=must(await run('calculateAnthro',{methodId:method.id,version:method.version,input}));if(token!==calcToken||mode!=='clinical')return;if(r.method?.id!==method.id||r.method?.version!==method.version)throw Error('Respons metode atau versi tidak cocok. Muat ulang metode.');lastResult=r;lastInput=input;$('compareAdd').disabled=false;carry.clear();if($('reuseMeasurements').checked)for(const f of method.fields)if(f.type==='number')carry.set(carryKey(f),input[f.id]);$('resultVersion').textContent=r.method.name+' · versi '+r.method.version+' · dipublikasikan '+witaDateTime(r.method.publishedAt);fillTable($('dynamicResults'),r.results,['label',x=>x.display+' '+x.unit,x=>x.category??(x.classification==='outside'?'Di luar rentang klasifikasi':'Tidak ada klasifikasi'),x=>[x.source,x.categorySource].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')]);$('printResult').disabled=false;status($('calcStatus'),r.results.some(x=>x.classification==='outside')?'Perhitungan selesai; sebagian hasil di luar cakupan klasifikasi. Periksa referensi.':'Perhitungan selesai. Verifikasi hasil sebelum penggunaan. ',r.results.some(x=>x.classification==='outside')?'warn':'ok');}catch(err){if(token===calcToken)status($('calcStatus'),err.message,'error');}finally{if(token===calcToken)$('calcMethod').disabled=false;}});
+$('compareAdd').addEventListener('click',()=>{if(mode!=='clinical'||!lastResult||!current)return;const m=lastResult.method;if(comparison.some(x=>x.category!==m.category)){status($('compareStatus'),'Perbandingan harus dalam kategori yang sama. Bersihkan dahulu.','warn');return;}if(comparison.length>=8){status($('compareStatus'),'Maksimum 8 hasil. Bersihkan dahulu.','warn');return;}comparison.push({category:m.category,method:m.name+' · v'+m.version,result:lastResult.results.map(x=>x.label+': '+x.display+' '+x.unit+' · '+(x.category??(x.classification==='outside'?'Di luar rentang klasifikasi':'Tidak ada klasifikasi'))).join(' | '),input:current.fields.map(f=>f.label+': '+lastInput[f.id]+' '+(f.unit||'')).join(' | ')});fillTable($('compareRows'),comparison,['method','result','input']);$('compareAdd').disabled=true;status($('compareStatus'),'Hasil ditambahkan untuk perbandingan.','ok');});
 function clearComparison(){comparison.length=0;carry.clear();$('compareRows').replaceChildren();$('compareStatus').textContent='';$('reuseMeasurements').checked=false;}
 $('compareClear').addEventListener('click',()=>{clearComparison();drawMethod();});
 $('reuseMeasurements').addEventListener('change',()=>{carry.clear();if($('reuseMeasurements').checked&&lastInput&&current)for(const f of current.fields)if(f.type==='number')carry.set(carryKey(f),lastInput[f.id]);});
-$('printResult').addEventListener('click',()=>{if(mode!=='clinical'||!lastResult||!current)return;const m=lastResult.method,rows=[['Metode',m.name+' v'+m.version],['Kategori',m.category],['Kelompok',m.group],['Cakupan',m.scope],...current.fields.map(f=>[f.label,lastInput[f.id]+(f.unit?' '+f.unit:'')]),...lastResult.results.map(x=>[x.label,x.display+' '+x.unit+' • '+(x.category??(x.classification==='outside'?'Di luar cakupan':'Tidak ada klasifikasi'))+' • Sumber '+x.source+(x.categorySource?' / '+x.categorySource:'')]),...m.sources.map(x=>[x.id,x.title+' — '+x.author+'; '+x.location])];printReport('anthroPrint','SI-PAPI GIZI — Hasil metode antropometri','Versi '+m.version+' • Perlu verifikasi klinis; tidak disimpan dalam sistem',['Komponen','Nilai / referensi'],rows);});
+$('printResult').addEventListener('click',()=>{if(mode!=='clinical'||!lastResult||!current)return;const m=lastResult.method,rows=[['Metode',m.name+' v'+m.version],['Kategori',m.category],['Kelompok',m.group],['Cakupan',m.scope],...current.fields.map(f=>[f.label,lastInput[f.id]+(f.unit?' '+f.unit:'')]),...lastResult.results.map(x=>[x.label,x.display+' '+x.unit+' • '+(x.category??(x.classification==='outside'?'Di luar cakupan':'Tidak ada klasifikasi'))+' • Sumber '+x.source+(x.categorySource?' / '+x.categorySource:'')]),...m.sources.map(x=>[x.id,x.title+' — '+x.author+'; '+x.location+(x.url?' · '+x.url:'')])];printReport('anthroPrint','SI-PAPI GIZI — Hasil metode antropometri','Versi '+m.version+' • Kategori berdasarkan nilai sebelum pembulatan • Perlu verifikasi klinis; tidak disimpan dalam sistem',['Komponen','Nilai / referensi'],rows);});
 const simLabels={active:'Aktif klinis',draft:'Draf — belum dipublikasikan',source_pending:'Sumber perlu dilengkapi',simulation_only:'Khusus simulasi',inactive:'Nonaktif',blocked:'Publikasi diblokir'};
-let simMethods=[],simLoaded=false,simCurrent=null,simToken=0,simLoadToken=0;
+let simMethods=[],simLoaded=false,simUnavailable=0,simCurrent=null,simToken=0,simLoadToken=0;
 const simulationFields=new Map();
 function syncSimButtons(){
  const manual=$('simCase').value==='manual';
@@ -155,14 +265,15 @@ function drawSimMethod(){simCurrent=simMethods.find(m=>methodKey(m)===$('simMeth
 }
 function drawSimMethods(){const group=$('simGroup').value,filter=$('simFilter').value,q=$('simSearch').value.trim().toLowerCase(),visible=simMethods.filter(m=>categoryMatch(m)&&(!group||m.group===group)&&(!filter||m.status===filter)&&[m.name,m.id,m.group,m.category].some(v=>v.toLowerCase().includes(q)));
  groupMethods($('simMethod'),visible,m=>m.name+' · v'+m.version+' · '+simLabels[m.status]);drawSimMethod();
- if(simLoaded)status($('simCatalogStatus'),visible.length+' dari '+simMethods.length+' metode terdaftar · '+visible.filter(m=>methodFit(m).reasons.length).length+' perlu periksa cakupan.',visible.length?'ok':'warn');
+ if(simLoaded)status($('simCatalogStatus'),visible.length+' dari '+simMethods.length+' metode terdaftar · '+visible.filter(m=>methodFit(m).reasons.length).length+' perlu periksa cakupan.',visible.length&&!simUnavailable?'ok':'warn');
+ if(simLoaded&&simUnavailable)status($('simCatalogStatus'),$('simCatalogStatus').textContent+' '+simUnavailable+' definisi tidak valid; periksa Katalog Rumus dan hubungi administrator.','warn');
 }
-async function loadSimulation(){const token=++simLoadToken;simLoaded=false;simMethods=[];drawSimMethods();$('refreshSimulation').disabled=true;status($('simCatalogStatus'),'Memuat seluruh metode…');try{
- const r=must(await run('getAnthroSimulationCatalog'));if(token!==simLoadToken)return;simMethods=r.methods;simLoaded=true;refreshCategories();options($('simGroup'),[...new Set(simMethods.map(m=>m.group))],'Semua kelompok');drawSimMethods();
- }catch(e){if(token===simLoadToken)status($('simCatalogStatus'),e.message,'error');}finally{if(token===simLoadToken)$('refreshSimulation').disabled=false;}
+async function loadSimulation(){if(mode!=='simulation')return;const token=++simLoadToken;simLoaded=false;simUnavailable=0;simMethods=[];drawSimMethods();$('refreshSimulation').disabled=true;status($('simCatalogStatus'),'Memuat seluruh metode…');try{
+ const r=must(await run('getAnthroSimulationCatalog'));if(token!==simLoadToken||mode!=='simulation')return;simMethods=r.methods;simUnavailable=r.unavailableCount||0;simLoaded=true;refreshCategories();options($('simGroup'),[...new Set(simMethods.map(m=>m.group))],'Semua kelompok');drawSimMethods();
+ }catch(e){if(token===simLoadToken&&mode==='simulation')status($('simCatalogStatus'),e.message,'error');}finally{if(token===simLoadToken)$('refreshSimulation').disabled=false;}
 }
 $('runSim').addEventListener('click',async()=>{if(mode!=='simulation'||!simCurrent||$('runSim').disabled||$('simCase').value==='manual')return;const m=simCurrent,caseIndex=Number($('simCase').value);resetSim();const token=++simToken;$('runSim').disabled=true;status($('simCalcStatus'),'Menghitung kasus sintetis…');
- try{const r=must(await run('runAnthroSimulationCase',{methodId:m.id,version:m.version,caseIndex}));if(token!==simToken||mode!=='simulation')return;
+ try{const r=must(await run('runAnthroSimulationCase',{methodId:m.id,version:m.version,caseIndex}));if(token!==simToken||mode!=='simulation')return;if(r.mode!=='simulation'||r.method?.id!==m.id||r.method?.version!==m.version||r.caseIndex!==caseIndex)throw Error('Respons kasus simulasi tidak cocok.');
   fillTable($('simInputs'),r.inputs,['label',x=>x.value+(x.unit?' '+x.unit:'')]);
   fillTable($('simResults'),r.results,['label',x=>x.display+' '+x.unit+(x.category?' · '+x.category:''),x=>x.expected+' ± '+x.tolerance+' '+x.unit+(x.expectedCategory?' · '+x.expectedCategory:''),x=>x.passed?'Lulus':'Tidak lulus'],r.calculationFailed?'Perhitungan kasus uji gagal.':'Tidak ada hasil.');
   status($('simCalcStatus'),r.passed?'Uji aritmetika lulus — bukan validasi klinis.':r.calculationFailed?'Perhitungan kasus uji gagal. Hubungi administrator.':'Hasil tidak cocok dengan harapan kasus uji. Periksa definisi bersama administrator.',r.passed?'ok':'warn');
@@ -179,7 +290,7 @@ $('simManualForm').addEventListener('submit',async e=>{
  try{
   const r=must(await run('runAnthroSimulationInput',{methodId:m.id,version:m.version,input,syntheticConfirmed:true}));
   if(token!==simToken||mode!=='simulation'||$('simCase').value!=='manual')return;
-  if(r.mode!=='simulation'||r.synthetic!==true)throw Error('Respons simulasi tidak valid.');
+  if(r.mode!=='simulation'||r.synthetic!==true)throw Error('Respons simulasi tidak valid.');if(r.method?.id!==m.id||r.method?.version!==m.version)throw Error('Respons metode simulasi tidak cocok.');
   fillTable($('simInputs'),r.inputs,['label',x=>x.value+(x.unit?' '+x.unit:'')]);
   fillTable($('simResults'),r.results,['label',x=>x.display+' '+x.unit+(x.category?' · Kategori simulasi: '+x.category:''),()=> '—',()=> 'Simulasi']);
   status($('simCalcStatus'),'Perhitungan selesai — hasil sintetis, belum dinilai terhadap nilai harapan dan bukan hasil klinis.','warn');
@@ -263,9 +374,13 @@ async function loadFormulaCatalog(){
 for(const id of ['formulaSearch','formulaCategory','formulaFilter'])$(id).addEventListener(id==='formulaSearch'?'input':'change',()=>{if(!formulaLoading)drawFormulaList();});
 $('formulaMethod').addEventListener('change',loadFormulaDetail);$('refreshFormulaCatalog').addEventListener('click',loadFormulaCatalog);
 
-function setMode(next){if(mode===next)return;mode=next;clearComparison();resetResult();resetManualFields();resetSim();form.reset();clear();$('method').value='';drawMethod();$('anthroPrint').replaceChildren();document.body.classList.toggle('simulating',mode==='simulation');document.body.classList.toggle('formula-view',mode==='formula');$('formulaMode').hidden=mode!=='formula';$('categoryControls').hidden=mode==='formula';$('formulaTab').setAttribute('aria-pressed',String(mode==='formula'));if(mode!=='formula'){++formulaLoadToken;formulaLoading=false;$('refreshFormulaCatalog').disabled=false;resetFormulaDetail();}$('clinicalMode').hidden=mode!=='clinical';$('simulationMode').hidden=mode!=='simulation';for(const id of ['clinicalSelect','clinicalAdvanced','catalogStatus'])$(id).hidden=mode!=='clinical';for(const id of ['simulationSelect','simulationAdvanced','simCatalogStatus'])$(id).hidden=mode!=='simulation';$('clinicalTab').setAttribute('aria-pressed',String(mode==='clinical'));$('simulationTab').setAttribute('aria-pressed',String(mode==='simulation'));if(mode==='simulation')loadSimulation();else if(mode==='formula')loadFormulaCatalog();else loadMethods();}
-$('categoryFilter').addEventListener('change',()=>{if(mode==='clinical')drawMethods();else drawSimMethods();showBasic();});
-for(const id of ['sexFilter','ageFilter'])$(id).addEventListener('change',()=>{if(mode==='clinical')drawMethods();else drawSimMethods();});
+function setMode(next){if(mode===next)return;mode=next;if(mode!=='clinical'){++loadToken;loading=false;$('refreshMethods').disabled=false;}if(mode!=='simulation'){++simLoadToken;$('refreshSimulation').disabled=false;} clearComparison();resetResult();resetManualFields();resetSim();form.reset();clear();$('method').value='';drawMethod();$('anthroPrint').replaceChildren();document.body.classList.toggle('simulating',mode==='simulation');document.body.classList.toggle('formula-view',mode==='formula');$('formulaMode').hidden=mode!=='formula';$('categoryControls').hidden=mode==='formula';$('formulaTab').setAttribute('aria-pressed',String(mode==='formula'));if(mode!=='formula'){++formulaLoadToken;formulaLoading=false;$('refreshFormulaCatalog').disabled=false;resetFormulaDetail();}$('clinicalMode').hidden=mode!=='clinical';$('simulationMode').hidden=mode!=='simulation';for(const id of ['clinicalSelect','clinicalAdvanced','catalogStatus'])$(id).hidden=mode!=='clinical';for(const id of ['simulationSelect','simulationAdvanced','simCatalogStatus'])$(id).hidden=mode!=='simulation';$('clinicalTab').setAttribute('aria-pressed',String(mode==='clinical'));$('simulationTab').setAttribute('aria-pressed',String(mode==='simulation'));syncCalculatorView();if(mode==='simulation')loadSimulation();else if(mode==='formula')loadFormulaCatalog();else{renderCalculatorCards();loadMethods();}}
+function demographicFilterChanged(){
+ if(mode==='clinical'){clearComparison();form.reset();clear();drawMethods();}
+ else if(mode==='simulation')drawSimMethods();
+ syncCalculatorView();
+}
+for(const id of ['categoryFilter','sexFilter','ageFilter'])$(id).addEventListener('change',demographicFilterChanged);
 $('clinicalTab').addEventListener('click',()=>setMode('clinical'));$('simulationTab').addEventListener('click',()=>setMode('simulation'));$('formulaTab').addEventListener('click',()=>setMode('formula'));
-loadMethods();
+renderCalculatorCards();syncCalculatorView();loadMethods();
 </script></body></html>

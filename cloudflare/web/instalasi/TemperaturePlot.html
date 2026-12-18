@@ -1,0 +1,111 @@
+<script>
+// Temperature-only chart. Civil WITA time is represented as a numeric axis, not a device-local date.
+const TEMP_DAY=86400000;
+const tempColors=['#087c83','#6758c7','#b76a1e','#2a7850','#b34f8b','#315f9f'];
+const tempNum=v=>typeof v==='number'&&Number.isFinite(v);
+const tempX=(date,time='00:00')=>Date.parse(date+'T'+time+':00Z');
+const tempDate=x=>new Date(x).toISOString().slice(0,10);
+const tempClock=x=>new Date(x).toISOString().slice(11,16);
+const tempMonthLast=s=>tempDate(Date.UTC(Number(s.slice(0,4)),Number(s.slice(5,7)),0));
+function temperaturePlotModel({records=[],daily=[],monthly=[],overview=[],rooms=[],view='raw',from='',to=''}){
+ const source=view==='raw'?records:view==='day'?daily:monthly;
+ const series=rooms.map((room,i)=>{
+  const summary=overview.find(x=>x.room===room),points=[];
+  for(const r of source){
+   if(r.ruangan!==room)continue;
+   if(view==='raw'){
+    if(!tempNum(r.suhu)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.jam||''))continue;
+    points.push({x:tempX(r.tanggal,r.jam),y:r.suhu,period:r.tanggal,date:r.tanggal,label:r.timestamp,room,staff:r.petugas||'—',note:r.keterangan||'',status:r.statusSuhu,outside:['Di atas batas','Di bawah batas'].includes(r.statusSuhu)});
+   }else{
+    if(!r.valid||!tempNum(r.mean)||!tempNum(r.min)||!tempNum(r.max))continue;
+    const period=r.periode,date=view==='month'?period+'-01':period;
+    points.push({x:tempX(date),y:r.mean,min:r.min,max:r.max,period,date,label:period,room,valid:r.valid,count:r.jumlah,outsideCount:r.luarBatas,outside:r.luarBatas>0,noLimit:r.tanpaBatas});
+   }
+  }
+  return {room,color:tempColors[i%tempColors.length],limit:summary?.limit||null,points:points.filter(p=>Number.isFinite(p.x)).sort((a,b)=>a.x-b.x)};
+ });
+ const pts=series.flatMap(s=>s.points);
+ let lo=from?tempX(view==='month'?from.slice(0,7)+'-01':from):Infinity;
+ let hi=to?(view==='raw'?tempX(to)+TEMP_DAY-1:tempX(view==='month'?to.slice(0,7)+'-01':to)):-Infinity;
+ for(const p of pts){lo=Math.min(lo,p.x);hi=Math.max(hi,p.x);}
+ if(!Number.isFinite(lo)||!Number.isFinite(hi)){lo=0;hi=TEMP_DAY;}
+ if(hi<=lo){lo-=TEMP_DAY/2;hi+=TEMP_DAY/2;}
+ const limit=series.length===1?series[0].limit:null;
+ let min=Infinity,max=-Infinity;
+ for(const p of pts){min=Math.min(min,p.min??p.y);max=Math.max(max,p.max??p.y);}
+ if(limit&&pts.length){min=Math.min(min,limit.min);max=Math.max(max,limit.max);}
+ if(!Number.isFinite(min)){min=0;max=1;}
+ const pad=min===max?Math.max(Math.abs(min)*.08,.5):(max-min)*.12;
+ return {series,view,lo,hi,min:min-pad,max:max+pad,limit,empty:pts.length===0,from,to};
+}
+function tempAdjacent(a,b,view){
+ if(view==='raw')return b.x-a.x<=TEMP_DAY; // No invented continuous measurements across long gaps.
+ if(view==='day')return b.x-a.x===TEMP_DAY;
+ const index=p=>Number(p.period.slice(0,4))*12+Number(p.period.slice(5,7));
+ return index(b)-index(a)===1;
+}
+function tempPointText(p){
+ if(p.min!==undefined)return p.room+' · '+p.label+' · Min '+p.min+' °C / Rata-rata '+p.y+' °C / Maks '+p.max+' °C · '+p.valid+'/'+p.count+' nilai valid · '+p.outsideCount+' di luar batas'+(p.noLimit?' · '+p.noLimit+' tanpa batas':'');
+ return p.room+' · '+p.label+' WITA · '+p.y+' °C · '+(p.status||'')+' · '+p.staff+(p.note?' · '+p.note:'');
+}
+class TemperaturePlot {
+ constructor(canvas,tip,model,onPick){
+  this.canvas=canvas;this.tip=tip;this.model=model;this.onPick=onPick;this.dots=[];
+  this.move=e=>{const p=this.nearest(e);if(!p){tip.hidden=true;return;}tip.hidden=false;tip.textContent=tempPointText(p);};
+  this.leave=()=>{tip.hidden=true;};this.click=e=>{const p=this.nearest(e);if(p)onPick(p);};
+  canvas.addEventListener('pointermove',this.move);canvas.addEventListener('pointerleave',this.leave);canvas.addEventListener('click',this.click);
+  this.resize=new ResizeObserver(()=>this.draw());this.resize.observe(canvas.parentElement);this.draw();
+ }
+ nearest(e){const b=this.canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  let best=null,d=Infinity;for(const p of this.dots){const q=Math.hypot(x-p.px,y-p.py);if(q<d){best=p.data;d=q;}}return d<=24?best:null;
+ }
+ destroy(){this.resize.disconnect();this.canvas.removeEventListener('pointermove',this.move);this.canvas.removeEventListener('pointerleave',this.leave);this.canvas.removeEventListener('click',this.click);this.tip.hidden=true;this.dots=[];}
+ draw(widthOverride,densityOverride){
+  const can=this.canvas,cw=Math.floor(widthOverride||can.parentElement?.clientWidth||0),ch=cw<500?300:370;if(cw<60)return;
+  const dpr=Math.min(densityOverride||window.devicePixelRatio||1,2);can.style.width=cw+'px';can.style.height=ch+'px';
+  can.width=Math.round(cw*dpr);can.height=Math.round(ch*dpr);
+  const ctx=can.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,cw,ch);this.dots=[];
+  const m=this.model,L=cw<500?56:67,R=17,T=24,B=52,w=Math.max(1,cw-L-R),h=ch-T-B;
+  const x=v=>L+(v-m.lo)/(m.hi-m.lo)*w,y=v=>T+(m.max-v)/(m.max-m.min)*h;
+  ctx.font='12px system-ui,sans-serif';ctx.fillStyle='#38585f';ctx.textAlign='left';ctx.fillText('Suhu (°C)',8,15);
+  if(m.empty){ctx.textAlign='center';ctx.fillText('Tidak ada nilai suhu yang dapat diplot',cw/2,ch/2);return;}
+  ctx.textAlign='right';ctx.textBaseline='middle';
+  if(m.limit){ctx.fillStyle='#e9f7ee';ctx.fillRect(L,y(m.limit.max),w,Math.max(0,y(m.limit.min)-y(m.limit.max)));}
+  for(let i=0;i<=4;i++){const v=m.min+(m.max-m.min)*i/4,py=y(v);ctx.strokeStyle='#dce7e8';ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(cw-R,py);ctx.stroke();ctx.fillStyle='#38585f';ctx.fillText(Number(v.toPrecision(4)).toLocaleString('id-ID'),L-6,py);}
+  if(m.limit){
+   ctx.strokeStyle='#a95b27';ctx.lineWidth=1.4;ctx.setLineDash([6,4]);
+   for(const v of [m.limit.min,m.limit.max]){ctx.beginPath();ctx.moveTo(L,y(v));ctx.lineTo(cw-R,y(v));ctx.stroke();}
+   ctx.setLineDash([]);
+  }
+  // Axis labels are sampled from actual positions, with explicitly proportional WITA time.
+  const ticks=Math.max(2,Math.min(8,Math.floor(w/85)));
+  ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='#38585f';
+  for(let i=0;i<ticks;i++){
+   const v=m.lo+(m.hi-m.lo)*i/(ticks-1),px=x(v);
+   const a=new Date(v).toISOString(),label=m.view==='month'?a.slice(0,7):a.slice(8,10)+'/'+a.slice(5,7);
+   ctx.save();ctx.translate(px,ch-B+9);ctx.rotate(-.32);ctx.fillText(label,0,0);if(m.view==='raw')ctx.fillText(a.slice(11,16),0,15);ctx.restore();
+  }
+  for(const s of m.series){
+   let run=[];
+   const drawRun=()=>{
+    if(!run.length)return;
+    if(m.view!=='raw'){
+     ctx.fillStyle=s.color+'20';ctx.beginPath();
+     run.forEach((p,i)=>i?ctx.lineTo(x(p.x),y(p.max)):ctx.moveTo(x(p.x),y(p.max)));
+     [...run].reverse().forEach(p=>ctx.lineTo(x(p.x),y(p.min)));ctx.closePath();ctx.fill();
+    }
+    ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.beginPath();run.forEach((p,i)=>i?ctx.lineTo(x(p.x),y(p.y)):ctx.moveTo(x(p.x),y(p.y)));ctx.stroke();run=[];
+   };
+   for(const p of s.points){if(run.length&&!tempAdjacent(run.at(-1),p,m.view))drawRun();run.push(p);}drawRun();
+   for(const p of s.points){
+    const px=x(p.x),py=y(p.y);
+    if(m.view!=='raw'){ctx.strokeStyle=s.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,y(p.min));ctx.lineTo(px,y(p.max));ctx.stroke();
+     if(s.limit){for(const extreme of [p.min,p.max])if(extreme<s.limit.min||extreme>s.limit.max){ctx.fillStyle='#b4232a';ctx.beginPath();ctx.arc(px,y(extreme),4,0,Math.PI*2);ctx.fill();this.dots.push({px,py:y(extreme),data:p});}}
+    }
+    ctx.fillStyle=p.outside?'#b4232a':s.color;ctx.beginPath();ctx.arc(px,py,p.outside?4:3,0,Math.PI*2);ctx.fill();this.dots.push({px,py,data:p});
+   }
+  }
+  ctx.fillStyle='#38585f';ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText(m.view==='raw'?'Waktu (WITA)':m.view==='day'?'Tanggal (WITA)':'Bulan (WITA)',cw-R,ch-3);
+ }
+}
+</script>

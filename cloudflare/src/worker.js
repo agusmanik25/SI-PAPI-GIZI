@@ -1,11 +1,12 @@
 import {Problem,json,errorResponse} from './errors.js';
 import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
+import {controlSession,privateSessionPolicy,sessionPolicyAlarm} from './session-policy.js';
 import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
 import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
-import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock} from './instalasi/routes.js';
+import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock,canViewInstalasi} from './instalasi/routes.js';
 import {privateExtended} from './instalasi/extended.js';
-import {navigationActor,navigationStyle,renderNavigation} from './navigation.js';
+import {navigationActor,navigationStyle,renderNavigation,accessStamp} from './navigation.js';
 import {AppError as InstalasiError} from './instalasi/errors.js';
 export {InstalasiWriteLock};
 const RIGHTS=Object.freeze({ncp:'accessNcp','status-gizi':'accessApp2'});
@@ -29,7 +30,7 @@ function checkOrigin(req,env) {
 }
 async function bodyJson(req,origin,max=262144){
  if(req.method!=='POST')throw new Problem(405,'Metode tidak diizinkan.');
- if(req.headers.get('origin')!==origin)throw new Problem(403,'Asal permintaan tidak diizinkan.');
+ if(req.headers.get('origin')!==origin||(req.headers.has('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin'))throw new Problem(403,'Asal permintaan tidak diizinkan.');
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))throw new Problem(415,'Gunakan JSON.');
  if(Number(req.headers.get('content-length'))>max||!req.body)throw new Problem(413,'Permintaan tidak valid atau terlalu besar.');
  const reader=req.body.getReader();let total=0;const chunks=[];
@@ -53,14 +54,15 @@ async function internal(env,body){
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
  return env.SHEETS_DB.get(id).fetch('https://internal.invalid/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
-export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid,executeInstalasi}={}){
+export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid,sessionControl=controlSession,executeInstalasi}={}){
  return async(req,env)=>{
   const path=new URL(req.url).pathname;
   const app=/^\/apps\/(ncp|status-gizi)\/?$/.exec(path);
   const instalasi=/^\/apps\/instalasi\/?$/.test(path);
   try{
    const origin=checkOrigin(req,env);
-   const session=async()=>{const who=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);const expected=req.headers.get('X-SIPAPI-User');if(expected&&expected!==who.uid)throw new Problem(401,'Akun sesi berubah. Kembali ke portal.');return who;};
+   const identityFromCookie=async()=>{const who=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);if(who?.p?.active!==true||!['admin','user'].includes(who.p.role))throw new Problem(403,'Akun tidak aktif.');const expected=req.headers.get('X-SIPAPI-User');if(expected&&expected!==who.uid)throw new Problem(401,'Akun sesi berubah. Kembali ke portal.');return who;};
+   const session=async()=>{const who=await identityFromCookie();await sessionControl(env,who,'check');return who;};
    if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return secure(await asset(env,origin,'/index.html',req.method),PORTAL_CSP);
    if(path==='/session-renew'&&req.method==='GET'){
     const response=secure(await asset(env,origin,'/session-renew.html','GET'),PORTAL_CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));
@@ -79,7 +81,20 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const who=await verify(b.idToken,env);
     if(b.expectedUid!==undefined&&b.expectedUid!==who.uid)throw new Problem(403,'Akun berubah.');
     if(b.remember!==undefined&&typeof b.remember!=='boolean')throw new Problem(400,'Pilihan sesi tidak valid.');
-    const cookie=await issue(who,env.SESSION_SECRET_V2,undefined,b.remember===undefined?undefined:{remember:b.remember});
+    if(b.intent!==undefined&&!['login','renew'].includes(b.intent))throw new Problem(400,'Operasi sesi tidak valid.');
+    // A background renewal may not replace a different currently authenticated browser session.
+    if(req.headers.get('cookie')){
+     let current=null;
+     try{current=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);}
+     catch(e){if(!(e instanceof Problem)||![401,403].includes(e.status))throw e;}
+     if(current&&(current.uid!==who.uid||current.claims?.auth_time!==who.claims?.auth_time)){
+      if(b.intent!=='login'||!Number.isInteger(who.claims?.auth_time)||Math.floor(Date.now()/1000)-who.claims.auth_time>=300)throw new Problem(409,'Akun sesi berubah. Masuk kembali dari portal.');
+     }
+    }
+    // Validate freshness and signing configuration before creating any policy record.
+    await issue(who,env.SESSION_SECRET_V2,undefined,{remember:true});
+    const policy=await sessionControl(env,who,'open',b.remember===true);
+    const cookie=await issue(who,env.SESSION_SECRET_V2,undefined,{remember:policy.remember});
     if(who.claims&&Number.isInteger(who.claims.auth_time))try{await sessionActivity(env,{action:'record',uid:who.uid,name:who.p.name,authTime:who.claims.auth_time,provider:who.claims.firebase?.sign_in_provider});}catch{/* login is not blocked by unavailable audit storage */}
     return secure(json({ok:true,uid:who.uid},200,{'Set-Cookie':cookie}));
    }
@@ -87,18 +102,48 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     await bodyJson(req,origin);const who=await session();if(who.p.role!=='admin')throw new Problem(403,'Hanya administrator.');
     return secure(await sessionActivity(env,{action:'list'}));
    }
+   if(path==='/api/instalasi/pes-preferences'){
+    const b=await bodyJson(req,origin,8192),who=await session();
+    if(who.p.accessAsuhan!==true||!['personal','shared'].includes(b.kind))throw new Problem(403,'Akses asuhan tidak diberikan.');
+    if(b.action!=='list'&&(who.p.readOnlyAsuhan===true||b.kind==='shared'&&who.p.role!=='admin'))throw new Problem(403,'Hak tulis tidak diberikan.');
+    if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Layanan referensi tidak tersedia.');
+    const id=b.kind==='personal'?'adult-pes-favorites:'+who.uid:'adult-pes-templates';
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName(id));
+    return secure(await obj.fetch('https://internal.invalid/instalasi-pes-preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,uid:who.uid,admin:who.p.role==='admin',readOnly:who.p.readOnlyAsuhan===true})}));
+   }
    if(path==='/api/instalasi/draft'){
-    const b=await bodyJson(req,origin,32768),who=await session();
+    const b=await bodyJson(req,origin,256000),who=await session();
     if(who.p.accessAsuhan!==true||who.p.readOnlyAsuhan===true)throw new Problem(403,'Akses penyimpanan draf tidak diberikan.');
     if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Layanan draf tidak tersedia.');
     const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('adult-draft-v1:'+who.uid));
     return secure(await obj.fetch('https://internal.invalid/instalasi-draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,uid:who.uid})}));
    }
    if(path==='/api/logout'){
-    await bodyJson(req,origin);return secure(json({ok:true},200,{'Set-Cookie':clearCookie()}));
+    const b=await bodyJson(req,origin,8192),expected=b.expectedUid??req.headers.get('X-SIPAPI-User');
+    if(expected!==null&&expected!==undefined&&(typeof expected!=='string'||!expected||expected.length>128))throw new Problem(400,'UID sesi tidak valid.');
+    let tokenWho=null,cookieWho=null;
+    // A fresh Firebase token can revoke the authentication event even when its short cookie expired.
+    if(b.idToken!==undefined){
+     if(!expected)throw new Problem(400,'UID sesi diperlukan.');
+     try{tokenWho=await verify(b.idToken,env);}catch(e){if(!(e instanceof Problem)||![401,403].includes(e.status))throw e;}
+    }
+    if(req.headers.get('cookie')){
+     try{cookieWho=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);}
+     catch(e){if(!(e instanceof Problem)||![401,403].includes(e.status))throw e;}
+    }
+    if(expected&&[tokenWho,cookieWho].some(w=>w&&w.uid!==expected))throw new Problem(409,'Akun sesi berubah.');
+    if(tokenWho&&cookieWho&&(tokenWho.uid!==cookieWho.uid||tokenWho.claims?.auth_time!==cookieWho.claims?.auth_time))throw new Problem(409,'Akun sesi berubah.');
+    const who=tokenWho||cookieWho;
+    if(who)await sessionControl(env,who,'revoke');
+    return secure(json({ok:true,revoked:!!who},200,{'Set-Cookie':clearCookie()}));
    }
    if(path==='/api/session'&&req.method==='GET'){
-    const {uid}=await session();return secure(json({ok:true,uid}));
+    const {uid,p}=await session(),view=new URL(req.url).searchParams.get('view');
+    if(view!==null){
+     if(Object.hasOwn(RIGHTS,view))requireApp(p,view);
+     else if(!canViewInstalasi(view,instalasiActor({uid,p},{includeMonitoring:true})))throw new Problem(403,'Akses halaman tidak diberikan.');
+    }
+    return secure(json({ok:true,uid,access:accessStamp(navigationActor(p))}));
    }
    if(app&&['GET','HEAD'].includes(req.method)){
     const {p,uid}=await session();requireApp(p,app[1]);
@@ -106,7 +151,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(req.method==='HEAD')return secure(response);
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
-    let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
+    let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-view" content="'+app[1]+'"><meta name="sipapi-access" content="'+accessStamp(navigationActor(p))+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
     if(html.includes('<!--SIPAPI_NAV-->'))html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation(navigationActor(p),app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
     return secure(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
    }
@@ -121,7 +166,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const match=/^\/api\/instalasi\/rpc\/([A-Za-z][A-Za-z0-9]*)$/.exec(path);
     if(!match)throw new Problem(404,'Fungsi tidak ditemukan.');
     if(req.headers.get('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin')throw new Problem(403,'Asal permintaan tidak diizinkan.');
-    const b=await bodyJson(req,origin,65536);
+    const b=await bodyJson(req,origin,match[1]==='hitungGiziDewasa'?256000:65536);
     const who=await session();
     return secure(await instalasiRpc(match[1],b.args,who,env,{resolveActor,execute:executeInstalasi}));
    }
@@ -150,7 +195,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
 const handler=makeWorker();
 export default {fetch:handler};
 export class SheetsDatabase {
- constructor(ctx,env){this.ctx=ctx;this.env=env;}
+ constructor(ctx,env,{makeTransport=sheetsTransport}={}){this.ctx=ctx;this.env=env;this.makeTransport=makeTransport;}
  async acquire(){
   const token={id:crypto.randomUUID(),startedAt:Date.now()};
   await this.ctx.storage.transaction(async tx=>{
@@ -165,8 +210,9 @@ export class SheetsDatabase {
    if(current?.id===token.id)await tx.delete('writeLock');
   });
  }
- async alarm(){await usernameAlarm(this.ctx.storage);}
+ async alarm(){await usernameAlarm(this.ctx.storage);await sessionPolicyAlarm(this.ctx.storage);}
  async fetch(req){
+  if(new URL(req.url).pathname==='/session-policy')return privateSessionPolicy(this.ctx.storage,req);
   if(new URL(req.url).pathname==='/session-audit')return privateExtended(this.ctx.storage,req,'login');
   if(['/username-registry','/username-rate'].includes(new URL(req.url).pathname))return usernameInternal(this.ctx.storage,req);
   try{
@@ -183,7 +229,7 @@ export class SheetsDatabase {
     return json({ok:true,result:{cleared:true}});
    }
    if(!API_ACTIONS.includes(action)||!Array.isArray(args))throw new Problem(400,'Operasi tidak dikenal.');
-   const api=makeSheets({transport:sheetsTransport(this.env),lock:{acquire:()=>this.acquire(),release:t=>this.release(t)}});
+   const api=makeSheets({transport:this.makeTransport(this.env),lock:{acquire:()=>this.acquire(),release:t=>this.release(t)}});
    const result=await api.dispatch(action,args,actor);
    return json({ok:true,result});
   }catch(e){return errorResponse(e);}

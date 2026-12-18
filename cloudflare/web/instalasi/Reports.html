@@ -4,17 +4,24 @@
 </style>
 <script>
 // Minimal local OOXML writer. Inline strings are never spreadsheet formulas.
-function makeXlsx(rows){
+function makeXlsx(rows,{temperatureGrid=false}={}){
  const enc=new TextEncoder(),xml=v=>String(v??'').replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const head='<'+'?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
- const sheet=head+'<worksheet xmlns="'+ns+'"><sheetData>'+rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const id=col(j)+(i+1);return typeof v==='number'&&Number.isFinite(v)?'<c r="'+id+'"><v>'+v+'</v></c>':'<c r="'+id+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}).join('')+'</row>').join('')+'</sheetData></worksheet>';
+ const style=temperatureGrid?' s="1"':'';
+ const cols=temperatureGrid?'<cols><col min="1" max="1" width="22" customWidth="1"/><col min="2" max="8" width="32" customWidth="1"/></cols>':'';
+ const sheet=head+'<worksheet xmlns="'+ns+'">'+cols+'<sheetData>'+rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const id=col(j)+(i+1);return typeof v==='number'&&Number.isFinite(v)?'<c r="'+id+'"'+style+'><v>'+v+'</v></c>':'<c r="'+id+'"'+style+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}).join('')+'</row>').join('')+'</sheetData></worksheet>';
  const files={
   '[Content_Types].xml':head+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
   '_rels/.rels':head+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
   'xl/workbook.xml':head+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>',
   'xl/_rels/workbook.xml.rels':head+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
   'xl/worksheets/sheet1.xml':sheet};
+ if(temperatureGrid){
+  files['[Content_Types].xml']=files['[Content_Types].xml'].replace('</Types>','<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+  files['xl/_rels/workbook.xml.rels']=files['xl/_rels/workbook.xml.rels'].replace('</Relationships>','<Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>');
+  files['xl/styles.xml']=head+'<styleSheet xmlns="'+ns+'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ }
  const crc=data=>{let c=0xffffffff;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
  const parts=[],dir=[];let offset=0,size=0;
  for(const [path,content] of Object.entries(files)){
@@ -26,7 +33,7 @@ function makeXlsx(rows){
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,Object.keys(files).length,true);e.setUint16(10,Object.keys(files).length,true);e.setUint32(12,size,true);e.setUint32(16,offset,true);
  const out=new Uint8Array(offset+size+22);let pos=0;for(const p of [...parts,...dir,end]){out.set(p,pos);pos+=p.length;}return out;
 }
-function downloadXlsx(name,rows){const url=URL.createObjectURL(new Blob([makeXlsx(rows)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=name+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function downloadXlsx(name,rows,options){const url=URL.createObjectURL(new Blob([makeXlsx(rows,options)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download=name+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function witaDateTime(value=new Date()){const d=new Date(value);return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Makassar',dateStyle:'medium',timeStyle:'short'}).format(d)+' WITA';}
 function printReport(id,title,description,headers,rows){const el=document.getElementById(id);el.replaceChildren();const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.textContent=description+' | Dicetak '+witaDateTime()+' | Petugas cetak: '+(document.getElementById('reportActor')?.textContent||'—');const kop=document.createElement('div');kop.textContent='RSMS · INSTALASI GIZI';kop.style.cssText='font-weight:700;font-size:15pt;border-bottom:2px solid #333;padding-bottom:7px;margin-bottom:12px';const t=document.createElement('table'),thead=t.createTHead(),tr=thead.insertRow();headers.forEach(s=>{const th=document.createElement('th');th.textContent=s;tr.append(th);});const tb=t.createTBody();for(const row of rows){const r=tb.insertRow();row.forEach(v=>{r.insertCell().textContent=v==null||v===''?'—':String(v);});}el.append(kop,h,p,t);el.classList.add('active');document.body.classList.add('printing');try{window.print();}finally{document.body.classList.remove('printing');el.classList.remove('active');el.replaceChildren();}}
 </script>
