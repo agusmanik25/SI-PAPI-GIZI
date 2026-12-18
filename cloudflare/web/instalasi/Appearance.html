@@ -23,6 +23,44 @@
 #sipapiTheme{background:#0d756c;color:#fff;border:1px solid #519e95;border-radius:9px;padding:8px 11px;font:600 13px system-ui;cursor:pointer;white-space:nowrap;margin:6px}
 @media(max-width:600px){#sipapiTheme{font-size:12px;padding:6px 9px}.tablewrap,.table-wrap,.table-responsive{max-width:100%;overflow:auto}}
 @media print{#sipapiTheme{display:none!important}html[data-sipapi-theme="dark"]{color-scheme:light}html[data-sipapi-theme="dark"] :where(body,.report-print,.report-print *,table,td,th){background:#fff!important;color:#111!important;border-color:#aaa!important}}
+
+/* v1.4.7 visual audit: screen-only shared contrast and small-screen layout. */
+@media screen{
+html[data-sipapi-theme="dark"] :is(.metric,.eyebrow,.formula-expression,.formula-reference summary,.clinical-extras summary){color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .sim-label,html[data-sipapi-theme="dark"] .status-pill[data-level="warn"]{color:#ffe6b5!important}
+html[data-sipapi-theme="dark"] .status-pill[data-level="ok"]{color:#c9f5df!important}
+html[data-sipapi-theme="dark"] :is(.tile,.panel,.card,.tablewrap,.table-responsive){border-color:#476269}
+html[data-sipapi-theme="dark"] :is(.btn.secondary,.table-btn):hover:not(:disabled){background:#294b51!important;color:#e5f1f0!important}
+html[data-sipapi-theme="dark"] :is(.warning,.admin-banner){background:#473c24!important;color:#ffe6b5!important;border-color:#a98b51!important}
+html[data-sipapi-theme="dark"] :is(.card-header,.bg-light,.bg-white,.input-group-text){background:#203b42!important;color:#e5f1f0!important;border-color:#476269!important}
+html[data-sipapi-theme="dark"] :is(.text-muted,.text-secondary,.text-dark){color:#c5dbdc!important}
+html[data-sipapi-theme="dark"] :is(.text-info,.text-primary){color:#a1eadc!important}
+html[data-sipapi-theme="dark"] .text-success{color:#c9f5df!important}
+html[data-sipapi-theme="dark"] .text-warning{color:#ffe6b5!important}
+html[data-sipapi-theme="dark"] .text-danger{color:#ffc4ca!important}
+html[data-sipapi-theme="dark"] .btn-outline-primary:not(.active){background:#203b42!important;color:#a1eadc!important;border-color:#79bcb3!important}
+html[data-sipapi-theme="dark"] .btn-outline-primary:hover:not(:disabled),html[data-sipapi-theme="dark"] .btn-outline-primary.active{background:#086269!important;color:#fff!important}
+html[data-sipapi-theme="dark"] :where(summary):focus-visible{outline:3px solid #a1eadc!important;outline-offset:2px}
+html[data-sipapi-theme="dark"] :is(input,textarea,select):disabled{opacity:.8}
+html[data-sipapi-theme="dark"] button:disabled{cursor:not-allowed}
+html[data-sipapi-theme="dark"] :is(.chartbox,.chart-container) canvas{background:#fff;border-radius:8px}
+html[data-sipapi-theme="dark"] .local-chart-key{background:#203b42;color:#e5f1f0;border-color:#58747b}
+html[data-sipapi-theme="dark"] .local-chart-tip{background:#203b42;color:#e5f1f0;border:1px solid #79bcb3}
+:where(.wrap,.layout,.fields,.filter-row,.panel,.card,.tablewrap,.table-responsive,.grid){min-width:0}
+:where(.tablewrap,.table-wrap,.table-responsive){max-width:100%;overflow-x:auto}
+:where(.formula-expression,.user,.hint,.notice,.status-area){overflow-wrap:anywhere}
+}
+@media screen and (max-width:600px){
+:where(.wrap .grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+:where(.wrap .btn,.wrap button,.wrap select,.wrap input:not([type="checkbox"]):not([type="radio"]),.wrap summary,.card-body .btn,.card-body .form-control,.card-body .form-select){min-height:44px}
+:where(input:not([type="checkbox"]):not([type="radio"]),textarea,select){font-size:16px!important}
+:where(.actions,.dialog-actions,.action-buttons-report){flex-wrap:wrap}
+:where(.actions .btn,.dialog-actions .btn){white-space:normal}
+:where(.panel,.card,.dialog) :is(input[type="checkbox"],input[type="radio"]){width:auto;min-width:18px;min-height:18px}
+}
+@media screen and (max-width:360px){
+.wrap{padding-left:10px;padding-right:10px}
+}
 </style>
 <script>
 (()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();

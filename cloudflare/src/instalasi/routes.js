@@ -1,3 +1,4 @@
+import {privatePES} from './pes-preferences.js';
 // Integration boundary: SI-PAPI's existing verified Firebase session is the sole identity source.
 import {Problem,json} from '../errors.js';
 import {encode64} from '../auth.js';
@@ -12,7 +13,7 @@ export function instalasiActor(who,{includeMonitoring=false}={}){
  const actor={uid,name:p.name,asuhan:p.accessAsuhan===true,suhu:p.accessSuhu===true,admin:p.role==='admin'};
  if(p.readOnlyAsuhan===true)actor.readOnlyAsuhan=true;if(p.readOnlySuhu===true)actor.readOnlySuhu=true;
  // Monitoring permission is used only for page navigation, not Instalasi RPCs.
- if(includeMonitoring){actor.app2=p.accessApp2===true;actor.ncp=p.accessNcp===true;}
+ if(includeMonitoring){actor.app2=p.accessApp2===true;actor.ncp=p.accessNcp===true;if(p.readOnlyApp2===true)actor.readOnlyApp2=true;}
  if(!actor.asuhan&&!actor.suhu&&!actor.app2&&!actor.ncp)throw new Problem(403,'Akses modul Instalasi Gizi tidak diberikan.');
  // Admin status does not implicitly grant access to either clinical/temperature module.
  return actor;
@@ -29,13 +30,16 @@ export function instalasiEnv(env){
    APP_TIMEZONE:env.INSTALASI_TIMEZONE??'Asia/Makassar',
    TEMP_STORAGE_MODE:env.INSTALASI_TEMP_MODE??'PER_ROOM',
    TEMP_MASTER_HAS_HEADER:env.INSTALASI_TEMP_MASTER_HEADER??'false',
-   PES_FROM_HISTORY:env.INSTALASI_PES_FROM_HISTORY??'false'
+   PES_FROM_HISTORY:env.INSTALASI_PES_FROM_HISTORY??'true'
  };
+}
+export function canViewInstalasi(page,actor){
+ return Object.hasOwn(routes,page)&&(page==='home'||((actor.asuhan||actor.suhu)&&(routes[page]==='adminAsuhan'?actor.admin&&actor.asuhan:actor[routes[page]]===true)));
 }
 export function instalasiPage(request,actor){
  const page=String(new URL(request.url).searchParams.get('page')||'home').toLowerCase();
  if(!Object.hasOwn(routes,page))throw new Problem(404,'Halaman tidak ditemukan.');
- const denied=page!=='home'&&((!actor.asuhan&&!actor.suhu)||(routes[page]==='adminAsuhan'?!(actor.admin&&actor.asuhan):!actor[routes[page]]));
+ const denied=!canViewInstalasi(page,actor);
  const nonce=encode64(crypto.getRandomValues(new Uint8Array(18)));
  const csp="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
  return {response:new Response(request.method==='HEAD'?null:renderPage(denied?'denied':page,actor,nonce),{status:denied?403:200,headers:{'Content-Type':'text/html; charset=utf-8'}}),csp};
@@ -60,12 +64,18 @@ function validWriteActor(a){
 // A new private binding/class isolates the append queue from the existing Status Gizi
 // durable lock and from the username registry. No external route exposes this object.
 export class InstalasiWriteLock {
- constructor(ctx,env,{execute=executeRpc}={}){this.ctx=ctx;this.env=env;this.execute=execute;this.tail=Promise.resolve();}
+ constructor(ctx,env,{execute=executeRpc,now=Date.now}={}){this.ctx=ctx;this.env=env;this.execute=execute;this.tail=Promise.resolve();this.pending=0;this.now=now;}
  async alarm(){const previous=this.tail;let release;this.tail=new Promise(r=>{release=r;});try{await previous;await expireDraft(this.ctx.storage);}finally{release();}}
  async fetch(req){
+  // Do not start unbounded work when Sheets is slow. Never interrupt a write already in flight.
+  const busy=()=>json({error:'Sistem sibuk. Permintaan belum dijalankan. Tunggu dan periksa riwayat sebelum mencoba kembali.'},503);
+  if(this.pending>=8)return busy();
+  this.pending++;const queuedAt=this.now();
   const previous=this.tail;let release;this.tail=new Promise(r=>{release=r;});
   try{
    await previous;
+   if(this.now()-queuedAt>=20000)return busy();
+   if(new URL(req.url).pathname==='/instalasi-pes-preferences')return await privatePES(this.ctx.storage,req);
    if(new URL(req.url).pathname==='/instalasi-draft')return await privateExtended(this.ctx.storage,req,'draft');
    if(req.method!=='POST'||new URL(req.url).pathname!=='/instalasi-write')throw new AppError('Akses ditolak.',403);
    const {method,args,actor:raw}=await req.json(),actor=validWriteActor(raw);
@@ -75,6 +85,6 @@ export class InstalasiWriteLock {
   }catch(e){
    const err=publicError(e);
    return json({error:err.message},err.status);
-  }finally{release();}
+  }finally{this.pending--;release();}
  }
 }

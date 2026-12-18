@@ -38,7 +38,7 @@ test('v145 schedule distinguishes valid zero, missed slot, not yet due, missing 
 });
 test('v145 renew bridge exact route only and session UID mismatch never passes authorization',async()=>{
  const origin='https://example.test',env={APP_ORIGIN:origin,ASSETS:{fetch:async()=>new Response('<html>broker</html>')}};
- const handler=makeWorker({read:async()=> 'token',verify:async()=>({uid:'A',p:{active:true,role:'user',accessApp2:true}}),issue:async()=> 'cookie'});
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'token',verify:async()=>({uid:'A',p:{active:true,role:'user',accessApp2:true}}),issue:async()=> 'cookie'});
  const req=(path,opt={})=>handler(new Request(origin+path,opt),env);
  const r=await req('/session-renew');assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'SAMEORIGIN');assert.match(r.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
  assert.equal((await req('/session-renew.html')).status,404);
@@ -50,7 +50,7 @@ test('v145 production SESSION_SECRET_V2 signs and verifies sessions without fall
  const origin='https://example.test',now=Math.floor(Date.now()/1000),legacy='a'.repeat(64),current='b'.repeat(64);
  const env={APP_ORIGIN:origin,SESSION_SECRET:legacy,SESSION_SECRET_V2:current};
  const identity={uid:'A',p:{active:true,role:'user',accessApp2:true},token:'verified-token',claims:{auth_time:now,iat:now,exp:now+3600}};
- const handler=makeWorker({verify:async t=>{assert.equal(t,identity.token);return identity;}});
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),verify:async t=>{assert.equal(t,identity.token);return identity;}});
  const post=()=>new Request(origin+'/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({idToken:identity.token,expectedUid:'A',remember:true})});
  const get=cookie=>new Request(origin+'/api/session',{headers:{Cookie:cookie,'X-SIPAPI-User':'A'}});
  const issued=await handler(post(),env);assert.equal(issued.status,200);

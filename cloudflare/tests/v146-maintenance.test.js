@@ -9,7 +9,7 @@ const part=(s,start,end)=>{const a=s.indexOf(start),b=s.indexOf(end,a+start.leng
 const origin='https://example.workers.dev';
 test('v146 Google CSP fix remains on portal and renewal only; private app carries verified read-only flag',async()=>{
  let profile={role:'user',active:true,accessApp2:true,readOnlyApp2:true},calls=0;
- const handler=makeWorker({read:async()=> 'token',verify:async()=>({uid:'test-uid',p:profile})});
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'token',verify:async()=>({uid:'test-uid',p:profile})});
  const env={APP_ORIGIN:origin,ASSETS:{fetch:async()=>new Response('<html><head></head><body>Test</body></html>')},SHEETS_DB:{idFromName:()=>1,get:()=>({fetch:async()=>{calls++;return new Response('{}')}})}};
  const get=p=>handler(new Request(origin+p,{headers:{Cookie:'test=1'}}),env);
  for(const path of ['/','/session-renew']){
@@ -37,12 +37,12 @@ test('v146 rendered Instalasi capabilities come from server flags; legacy flags 
  for(const page of ['admin','antropometri_admin'])assert.match(renderPage(page,{admin:true,asuhan:true,readOnlyAsuhan:true},'safe'),/name="sipapi-readonly-asuhan" content="true"/);
 });
 test('v146 temperature save is disabled until session and rooms verified, and disabled for read-only users',()=>{
- const nodes={};const ctx=vm.createContext({$:k=>nodes[k]??(nodes[k]={}),readOnlySuhu:false,sessionReady:false,ready:true,busy:false,loading:false,timeBusy:false});
+ const nodes={};const ctx=vm.createContext({$:k=>nodes[k]??(nodes[k]={}),noteAndRoomInfo:()=>true,readOnlySuhu:false,sessionReady:false,ready:true,busy:false,loading:false,timeBusy:false});
  vm.runInContext(part(read('web/instalasi/IndexSuhu.html'),'function controls()','async function load('),ctx);
  ctx.controls();assert.equal(nodes.save.disabled,true);
  ctx.sessionReady=true;ctx.controls();assert.equal(nodes.save.disabled,false);
  ctx.readOnlySuhu=true;ctx.controls();assert.equal(nodes.save.disabled,true);assert.equal(nodes.readonlyNotice.hidden,false);
- ctx.readOnlySuhu=false;ctx.busy=true;ctx.controls();assert.equal(nodes.save.disabled,true);
+ ctx.readOnlySuhu=false;ctx.busy=true;ctx.controls();assert.equal(nodes.save.disabled,true);for(const k of ['room','temp','date','time'])assert.equal(nodes[k].disabled,true);ctx.busy=false;ctx.controls();for(const k of ['room','temp','date','time'])assert.equal(nodes[k].disabled,false);
 });
 test('v146 search ignores older results and errors, including after clearing the query',()=>{
  const nodes={qs:{value:'First'},sr:{textContent:'',innerHTML:''}},pending=[];

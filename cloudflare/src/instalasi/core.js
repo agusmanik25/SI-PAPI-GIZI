@@ -1,5 +1,9 @@
+import {adultNutrition,BMI_KEMENKES} from './nutrition.js';
+import {PES_CATALOG} from './pes-catalog.js';
+import {rankPES} from './pes-suggestions.js';
 import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,previewPublication,publishBatch,deactivateVersion,catalog,formulaCatalog,formulaDetail,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
 import {AppError} from './errors.js';
+import {temperatureOverview,temperatureHeatmap} from './temperature-dashboard.js';
 import {activeMaster,masterInfo,updateMaster,previewRename,renameMaster,updateLimit,readLimits,readAudit,evaluateTemperature,summarizeTemperature,schedulesFor,updateSchedule,scheduleStatus} from './management.js';
 // Port of the v2.0.0 business rules. Clinical formulas and column mapping retained.
 // Runs with a request-local snapshot and typed Google Sheets API writes, not Apps Script.
@@ -48,7 +52,7 @@ function dateString_(value) {
 function timeString_(value) {
   if (value instanceof Date && !isNaN(value.getTime())) return runtime.formatDate(value,'HH:mm');
   if (typeof value === 'number' && value >= 0 && value < 1) { const min = Math.min(1439,Math.floor(value * 1440 + 0.00001)); return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'); }
-  const m = String(value == null ? '' : value).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  const m = String(value == null ? '' : value).trim().match(/^(\d{1,2}):(\d{2})(?::[0-5]\d)?$/);
   return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? m[1].padStart(2,'0')+':'+m[2] : '';
 }
 function safeCell_(v) { return v; } // Explicit stringValue/numberValue in Sheets adapter, never formulaValue.
@@ -113,7 +117,7 @@ function validateAsuhan_(data) {
   if (!Number.isFinite(d.bb/Math.pow(d.tb/100,2))) throw new Error('BB atau TB di luar rentang numerik.');
   d.tglLahir=isoDate_(data.tglLahir,'Tgl lahir');
   d.diagnosisGizi=Array.isArray(data.diagnosisGizi)? data.diagnosisGizi.map(v=>text_(v,'Diagnosis gizi',false,2000)).filter(Boolean):[text_(data.diagnosisGizi,'Diagnosis gizi',false,2000)].filter(Boolean);
-  if (d.diagnosisGizi.length>30 || d.diagnosisGizi.join(' | ').length>10000) throw new Error('Diagnosis gizi terlalu panjang.');
+  if (d.diagnosisGizi.join(' | ').length>45000) throw new Error('Total teks diagnosis melebihi kapasitas penyimpanan satu asesmen (45.000 karakter). Tidak ada diagnosis yang disimpan.');
   if (!d.diagnosisGizi.length) throw new Error('Diagnosis gizi wajib diisi.');
   const ss=spreadsheet_('asuhan');
   if (!activeMaster(ss,'asuhan','room',true).includes(d.ruangan)) throw new Error('Ruangan tidak tersedia pada daftar referensi.');
@@ -125,6 +129,7 @@ function validateAsuhan_(data) {
   if(hitungUmurBulan_(d.tglLahir,d.tglAssesment)<216) throw new Error('Usia pasien belum 18 tahun. Periksa kategori.');
   d.metodeBMR=text_(data.metodeBMR,'Metode BMR',true,20);
   if(!['mifflin','harris','perkeni'].includes(d.metodeBMR)) throw new Error('Metode BMR tidak valid.');
+  if(d.metodeBMR==='perkeni') throw new Error('Metode PERKENI lama belum memuat seluruh koreksi pedoman diabetes. Pilih metode estimasi lain atau konsultasikan protokol klinis.');
   d.aktivitas=num_(data.aktivitas,'Aktivitas fisik',true); d.faktorStres=num_(data.faktorStres,'Faktor stres',true);
   if(![1.2,1.375,1.55,1.725].includes(d.aktivitas)) throw new Error('Aktivitas fisik tidak valid.');
   if(![1,1.1,1.2,1.3].includes(d.faktorStres)) throw new Error('Faktor stres tidak valid.');
@@ -157,21 +162,13 @@ function cariPasienDewasaByRM(noRM) {
 function getDaftarReferensiPESDewasa() {
   authorize_('asuhan');
   try {
-    const base={success:true,etiologies:['penurunan nafsu makan / anoreksia','mual dan muntah','kesulitan menelan (disfagia)','peningkatan kebutuhan metabolik akibat infeksi / demam'],signs:['asupan makanan < 50% dari kebutuhan','penurunan berat badan','status gizi kurang / buruk']};
-    // Opsional: pertahankan saran PES historis setelah administrator meninjau privasi.
-    if(prop_('PES_FROM_HISTORY','false').toLowerCase()!=='true')return base;
-    const ss=spreadsheet_('asuhan'), et=new Set(base.etiologies), signs=new Set(base.signs);
-    [['Input_Dewasa',20,17]].forEach(x=>{
-      if(!ss.getSheetByName(x[0]))return;
-      rows_(ss,x[0],x[1]).forEach(r=>String(r[x[2]]||'').split(' | ').forEach(d=>{
-        const p=d.split(/berkaitan dengan|disebabkan oleh/i);
-        if(p.length<2)return;
-        const q=p[1].split(/ditandai dengan|yang dibuktikan dengan/i);
-        if(q[0]&&q[0].trim())et.add(q[0].trim());
-        if(q[1]&&q[1].trim())signs.add(q[1].trim());
-      }));
-    });
-    return {success:true,etiologies:Array.from(et),signs:Array.from(signs)};
+    const catalog=getDaftarNCPT();
+    const enabled=prop_('PES_FROM_HISTORY','true').toLowerCase()==='true';
+    const ss=enabled?spreadsheet_('asuhan'):null;
+    const sheet=ss?.getSheetByName('Input_Dewasa');
+    const last=sheet?.getLastRow()||0;
+    const rows=last>1?sheet.getRange(2,18,last-1,1).getValues().map(row=>row[0]):[];
+    return {success:true,historyEnabled:enabled,...rankPES(catalog,rows)};
   } catch(e){return fail_(e);}
 }
 
@@ -189,36 +186,9 @@ function hitungGiziDewasa(data) {
 
     var usia = Math.floor(hitungUmurBulan_(data.tglLahir,data.tglAssesment)/12);
 
-    var tbMeter = tb / 100;
-    var imt = bb / (tbMeter * tbMeter);
-
-    var katGizi = "";
-    if (imt < 17.0) katGizi = "Sangat Kurus";
-    else if (imt <= 18.4) katGizi = "Kurus";
-    else if (imt <= 25.0) katGizi = "Normal";
-    else if (imt <= 27.0) katGizi = "Gemuk (Overweight)";
-    else katGizi = "Obesitas";
-
-    var bbi = (tb - 100) - (0.10 * (tb - 100));
-    if ((jk === "Laki - Laki" && tb < 160) || (jk === "Perempuan" && tb < 150)) {
-      bbi = tb - 100;
-    }
-
-    var bmr = 0;
-    if (metodeBMR === "mifflin") {
-      bmr = (jk === "Laki - Laki") ? (10 * bb) + (6.25 * tb) - (5 * usia) + 5 : (10 * bb) + (6.25 * tb) - (5 * usia) - 161;
-    } else if (metodeBMR === "harris") {
-      bmr = (jk === "Laki - Laki") ? 88.362 + (13.397 * bb) + (4.799 * tb) - (5.677 * usia) : 447.593 + (9.247 * bb) + (3.098 * tb) - (4.330 * usia);
-    } else if (metodeBMR === "perkeni") {
-      bmr = (jk === "Laki - Laki") ? bbi * 30 : bbi * 25;
-    }
-
-    var tdee = bmr * fAktivitas * fStres;
-    var protein = (tdee * 0.15) / 4;
-    var lemak = (tdee * 0.25) / 9;
-    var karbo = (tdee * 0.60) / 4;
-    var air = bb * 30;
-    if(![imt,bbi,bmr,tdee,protein,lemak,karbo,air].every(Number.isFinite) || bmr<=0 || tdee<=0) throw new Error("Data pengukuran tidak menghasilkan nilai perhitungan yang valid.");
+    const {imt,bbi,statusGizi:katGizi,bmr,tdee,protein,lemak,karbo,air,notes}=adultNutrition({
+      bb,tb,usia,jk,metodeBMR,aktivitas:fAktivitas,faktorStres:fStres
+    });
 
     var diagnosisGiziGabungan = Array.isArray(data.diagnosisGizi) ? data.diagnosisGizi.join(" | ") : (data.diagnosisGizi || "-");
 
@@ -226,7 +196,8 @@ function hitungGiziDewasa(data) {
       ruangan: data.ruangan || "-",
       nama: data.nama || "-", noRM: data.noRM || "-", tglLahir: data.tglLahir || "-",
       jenisKelamin: jk, tglMasukRS: data.tglMasukRS || "-", tglAssesment: data.tglAssesment || "-",
-      bb: bb, tb: tb, imt: imt.toFixed(2), bbi: bbi.toFixed(1), statusGizi: katGizi,
+      bb: bb, tb: tb, imt: imt.toFixed(2), bbi: bbi===null?"-":bbi.toFixed(1), statusGizi: katGizi,
+      standarIMT:BMI_KEMENKES, usia, aktivitas:fAktivitas, catatanPerhitungan:notes.join(" "),
       metodeBMR: metodeBMR, faktorStres: fStres,
       biokimia: data.biokimia || "-", fisikKlinis: data.fisikKlinis || "-",
       diagnosisGizi: diagnosisGiziGabungan, diet: data.diet || "-",
@@ -272,7 +243,7 @@ function getRiwayatDewasa() {
   try {
     const ss=spreadsheet_('asuhan');
     if(!ss.getSheetByName('Input_Dewasa')) return {success:true,data:[]};
-    const data=rows_(ss,'Input_Dewasa',20,3).filter(r=>r[2]).map(r=>({ruangan:r[1]||'-',nama:r[2],noRM:r[3]||'-',jk:r[5]||'-',tglAssesment:dateString_(r[7])||'-',bb:r[8],tb:r[9],imt:r[10],bbi:r[11],statusGizi:r[12]||'-',diagnosisGizi:r[17]||'-',diet:r[18]||'-',nutrisionis:r[19]||'-'})).sort((a,b)=>b.tglAssesment.localeCompare(a.tglAssesment));
+    const data=rows_(ss,'Input_Dewasa',20,3).filter(r=>r[2]).map(r=>({ruangan:r[1]||'-',nama:r[2],noRM:r[3]||'-',jk:r[5]||'-',tglAssesment:dateString_(r[7])||'-',bb:r[8],tb:r[9],imt:r[10],bbi:r[11],statusGizi:r[12]||'-',biokimia:r[15]??'',fisikKlinis:r[16]??'',diagnosisGizi:r[17]||'-',diet:r[18]||'-',nutrisionis:r[19]||'-'})).sort((a,b)=>b.tglAssesment.localeCompare(a.tglAssesment));
     return {success:true,data:data};
   } catch(e){return fail_(e);}
 }
@@ -294,27 +265,56 @@ function tempMaster_(ss,includeLegacyStaff=false) {
   return {rooms,staff,activeRooms:activeMaster(ss,'suhu','room',skip),limits:readLimits(ss)};
 }
 function normRoom_(s){return String(s).trim().replace(/\s+/g,' ').toLowerCase();}
+// Validate actual header labels before reading/writing positional legacy columns.
+const tempAliases={
+ timestamp:['timestamp','waktu','waktupencatatan','tanggaljam','datetime'],
+ date:['tanggal','tgl','tanggalpengukuran','tanggalpencatatan'],
+ time:['jam','jampengukuran','jampencatatan','waktupengukuran','waktupencatatan','waktu'],
+ room:['ruangan','namaruangan','alat','ruanganalat','ruang','ruanganlemaripendingin'],
+ temp:['suhu','suhuc','suhucelsius','temperatur','temperature','suhupengukuran','suhuderajatc','suhucelcius'],
+ staff:['petugas','namapetugas','pencatat','pencatatsuhu','namapencatatsuhu','namapencatat','petugaspencatat'],
+ note:['keterangan','catatan','tindaklanjut','keteranganopsional','catatanopsional','keterangansuhu','catatansuhu','keterangancatatan'],no:['no','nomor','nourut','nomorurut']
+};
+const headerKey_=v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,'');
+// Timestamp aliases take precedence in the central schema. In PER_ROOM "Waktu" in C is a clock.
 function roomSheet_(ss,room) {
   const matches=ss.getSheets().filter(sh=>normRoom_(sh.getName())===normRoom_(room));
   if(matches.length!==1) throw new Error('Sheet ruangan tidak ditemukan atau memiliki nama ambigu.');
-  if(matches[0].getLastRow()<1 || matches[0].getLastColumn()<5) throw new Error('Header sheet ruangan belum sesuai format A–E.');
-  return matches[0];
+  const sh=matches[0];
+  if(sh.getLastRow()<1 || sh.getLastColumn()<5 ||
+     sh.getRange(1,1,1,5).getDisplayValues()[0].some((v,i)=>!tempAliases[['no','date','time','temp','staff'][i]].includes(headerKey_(v)))) {
+    throw new Error('Header sheet ruangan tidak sesuai urutan A–E (No, Tanggal, Jam, Suhu, Petugas).');
+  }
+  return sh;
 }
+function roomNote_(sh){return sh.getLastColumn()>=6&&tempAliases.note.includes(headerKey_(sh.getRange(1,6).getDisplayValue()));}
 function centralSchema_(ss, writing) {
   const sh=ss.getSheetByName('Pencatatan_Suhu');
   if(!sh || sh.getLastRow()<1) throw new Error('Sheet Pencatatan_Suhu atau header belum tersedia.');
-  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,''));
-  const find=aliases=>headers.findIndex(h=>aliases.includes(h));
-  const c={timestamp:find(['timestamp','waktu','waktupencatatan','tanggaljam','datetime']),date:find(['tanggal','tgl','tanggalpengukuran','tanggalpencatatan']),time:find(['jam','jampengukuran','jampencatatan','waktupengukuran']),room:find(['ruangan','namaruangan','alat','ruanganalat','ruang','ruanganlemaripendingin']),temp:find(['suhu','suhuc','suhucelsius','temperatur','temperature','suhupengukuran','suhuderajatc']),staff:find(['petugas','namapetugas','pencatat','pencatatsuhu','namapencatatsuhu']),note:find(['keterangan','catatan','tindaklanjut']),no:find(['no','nomor','nourut'])};
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(headerKey_);
+  const c=Object.create(null);
+  for(const [key,aliases] of Object.entries(tempAliases)){
+    const allowed=key==='time'?aliases.filter(v=>!tempAliases.timestamp.includes(v)):aliases;
+    const found=headers.flatMap((h,i)=>allowed.includes(h)?[i]:[]);
+    if(found.length>1)throw new Error('Header Pencatatan_Suhu ambigu. Pastikan setiap kolom hanya memiliki satu header yang dikenali.');
+    c[key]=found[0]??-1;
+  }
   if(c.room<0 || c.temp<0 || (c.timestamp<0 && c.date<0)) throw new Error('Header Pencatatan_Suhu tidak dikenali. Periksa panduan format.');
   if(writing && (c.staff<0 || (c.timestamp<0 && c.time<0))) throw new Error('Kolom petugas dan waktu diperlukan untuk menyimpan data suhu terpusat.');
   return {sh:sh,c:c,cols:headers.length};
 }
+function temperatureValue_(value){
+  // Numeric Google cells and unambiguous decimal text; no hexadecimal, scientific notation, or implicit zero.
+  if(typeof value==='number')return Number.isFinite(value)&&Math.abs(value)<=1000000?value:null;
+  if(typeof value!=='string'||!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim()))return null;
+  const n=Number(value.trim().replace(',','.'));
+  return Number.isFinite(n)&&Math.abs(n)<=1000000?n:null;
+}
 function reading_(room,date,time,temp,staff,note) {
   const d=dateString_(date), t=timeString_(time);
   if(!d) return null;
-  const n=temp==null||typeof temp==='boolean'||String(temp).trim()===''?null:Number(temp);
-  return {ruangan:String(room||''),tanggal:d,jam:t,timestamp:d+(t?' '+t:''),suhu:n!==null&&Number.isFinite(n)?n:null,petugas:String(staff||''),keterangan:String(note||'')};
+  const n=temperatureValue_(temp);
+  return {ruangan:String(room||''),tanggal:d,jam:t,timestamp:d+(t?' '+t:''),suhu:n,petugas:String(staff||''),keterangan:String(note||'')};
 }
 function dateTimeParts_(value) {
   if(value instanceof Date && !isNaN(value.getTime())) return [dateString_(value),timeString_(value)];
@@ -329,22 +329,24 @@ function readTemps_(ss, master, query) {
   const from=query.from?isoDate_(query.from,'Tanggal awal'):'';
   const to=query.to?isoDate_(query.to,'Tanggal akhir'):'';
   if(from&&to&&from>to) throw new Error('Rentang tanggal tidak valid.');
-  const rows=[], warnings=[],staffNames=new Set();
-  let total=0,invalid=0;
+  const rows=[],warnings=[],unavailableRooms=[],staffNames=new Set();
+  let total=0,invalid=0,missingTime=0,missingValue=0;
   function accept(r) {
     if(!r){invalid++;return;}
     if(selected&&r.ruangan!==selected) return;
     if(from&&r.tanggal<from || to&&r.tanggal>to) return;
     if(r.petugas)staffNames.add(r.petugas);
     if(selectedStaff&&r.petugas!==selectedStaff)return;
+    if(!r.jam)missingTime++;
+    if(r.suhu===null)missingValue++;
     rows.push({...r,statusSuhu:evaluateTemperature(r.suhu,r.ruangan,master.limits)});
   }
   if(tempMode_()==='PER_ROOM') {
     (selected?[selected]:master.rooms).forEach(room=>{
-      let sh;try { sh=roomSheet_(ss,room); } catch(e) {warnings.push(room+': tab atau header tidak tersedia.'); return;}
+      let sh;try { sh=roomSheet_(ss,room); } catch(e) {warnings.push(room+': tab atau header tidak tersedia/sesuai.');unavailableRooms.push(room); return;}
       const n=sh.getLastRow()-1;
       if(n<=0) return;
-      const hasNote=sh.getLastColumn()>=6 && /keterangan|catatan|tindak\s*lanjut/i.test(sh.getRange(1,6).getDisplayValue());
+      const hasNote=roomNote_(sh);
       const cells=sh.getRange(2,1,n,hasNote?6:5).getValues();
       cells.forEach(r=>{if(r.every(v=>v==='')) return;total++;accept(reading_(room,r[1],r[2],r[3],r[4],r[5]));});
     });
@@ -356,28 +358,64 @@ function readTemps_(ss, master, query) {
       const raw=String(r[c.room]||'').trim();
       const room=master.rooms.find(x=>normRoom_(x)===normRoom_(raw))||raw;
       total++;
-      const p=c.timestamp>=0?dateTimeParts_(r[c.timestamp]):dateTimeParts_(r[c.date]);
-      if(c.time>=0&&r[c.time]!=='') p[1]=timeString_(r[c.time]);
-      if(!room){invalid++;return;}
+      const stamp=c.timestamp>=0&&r[c.timestamp]!==''?dateTimeParts_(r[c.timestamp]):null;
+      const date=c.date>=0&&r[c.date]!==''?dateTimeParts_(r[c.date]):null;
+      if(!room||(stamp&&!stamp[0])||(date&&!date[0])||(stamp&&date&&stamp[0]!==date[0])){invalid++;return;}
+      const p=stamp||date||['',''];
+      if(c.time>=0&&r[c.time]!==''){
+        const clock=timeString_(r[c.time]);
+        if(!clock||(p[1]&&p[1]!==clock)){p[1]='';}else p[1]=clock;
+      }else if(stamp&&date&&date[1]&&stamp[1]&&date[1]!==stamp[1])p[1]='';
       accept(reading_(room,p[0],p[1],r[c.temp],c.staff>=0?r[c.staff]:'',c.note>=0?r[c.note]:''));
     });
   }
   rows.sort((a,b)=>b.timestamp.localeCompare(a.timestamp));
-  return {rows:rows,total:total,invalid:invalid,warnings:warnings,staffNames:[...staffNames]};
+  return {rows,total,invalid,missingTime,missingValue,warnings,unavailableRooms,staffNames:[...staffNames]};
 }
-function getAppData() {
+function getAppData(query) {
   const actor=authorize_('suhu');
   try{
-    const ss=spreadsheet_('suhu'), m=tempMaster_(ss), res=readTemps_(ss,m,{}), dashboard=Object.create(null);
-    m.rooms.forEach(room=>dashboard[room]=res.rows.filter(r=>r.ruangan===room).slice(0,15).reverse());
-    return {success:true,ruangan:m.activeRooms,pencatat:recorderName_(actor),petugas:[recorderName_(actor)],limits:m.limits,dashboard:dashboard,warnings:res.warnings,invalid:res.invalid,mode:tempMode_(),timezone:tz_()};
+    const ss=spreadsheet_('suhu'), m=tempMaster_(ss), referencesOnly=query?.referenceOnly===true;
+    const res=referencesOnly?{rows:[],warnings:[],invalid:0,missingTime:0,missingValue:0}:readTemps_(ss,m,{}), dashboard=Object.create(null);
+    // Keep the legacy all-room response for old clients. New clients load only the selected history.
+    if(!referencesOnly){
+      const grouped=new Map();
+      for(const r of res.rows){let items=grouped.get(r.ruangan);if(!items){items=[];grouped.set(r.ruangan,items);}if(items.length<15)items.push(r);}
+      m.rooms.forEach(room=>dashboard[room]=(grouped.get(room)||[]).reverse());
+    }
+    const roomCapabilities=Object.create(null);
+    for(const room of m.activeRooms){
+      try{
+        const note=tempMode_()==='PER_ROOM'?roomNote_(roomSheet_(ss,room)):centralSchema_(ss,true).c.note>=0;
+        roomCapabilities[room]={writable:true,note};
+      }catch{roomCapabilities[room]={writable:false,note:false};if(referencesOnly)res.warnings.push(room+': tab atau header tidak tersedia/sesuai.');}
+    }
+    return {success:true,ruangan:m.activeRooms,pencatat:recorderName_(actor),petugas:[recorderName_(actor)],limits:m.limits,dashboard,roomCapabilities,...(referencesOnly?{session:getSessionInfo()} : {}),warnings:res.warnings,invalid:res.invalid,missingTime:res.missingTime,missingValue:res.missingValue,mode:tempMode_(),timezone:tz_()};
   }catch(e){return fail_(e);}
 }
 function getSuhuData(query) {
   authorize_('suhu');
   try{
-    const ss=spreadsheet_('suhu'),m=tempMaster_(ss,true),r=readTemps_(ss,m,query);
-    return {success:true,data:r.rows.slice(0,3000),ruangan:[...new Set(m.rooms.concat(r.rows.map(v=>v.ruangan), query&&query.ruangan?[String(query.ruangan)]:[]))],petugas:[...new Set(m.staff.concat(r.staffNames,query?.petugas?[String(query.petugas)]:[]))],limits:m.limits,rekapHarian:summarizeTemperature(r.rows,'day',m.limits),rekapBulanan:summarizeTemperature(r.rows,'month',m.limits),total:r.rows.length,truncated:r.rows.length>3000,warnings:r.warnings,invalid:r.invalid,timezone:tz_()};
+    const ss=spreadsheet_('suhu'),m=tempMaster_(ss,query?.recentOnly!==true),r=readTemps_(ss,m,query);
+    if(query?.dashboard===true&&query?.deviationOnly===true)throw new Error('Data dashboard harus mencakup seluruh pengukuran sesuai filter.');
+    if(query?.deviationOnly===true){
+      r.rows=r.rows.filter(x=>x.statusSuhu==='Di bawah batas'||x.statusSuhu==='Di atas batas');
+      r.missingTime=r.rows.filter(x=>!x.jam).length;r.missingValue=0;
+    }
+    if(query?.recentOnly===true)return {success:true,data:r.rows.slice(0,15),total:r.rows.length,warnings:r.warnings,invalid:r.invalid,missingTime:r.missingTime,missingValue:r.missingValue,timezone:tz_()};
+    const rooms=[...new Set(m.rooms.concat(r.rows.map(v=>v.ruangan),query?.ruangan?[String(query.ruangan)]:[]))];
+    const result={success:true,data:r.rows.slice(0,3000),ruangan:rooms,petugas:[...new Set(m.staff.concat(r.staffNames,query?.petugas?[String(query.petugas)]:[]))],limits:m.limits,rekapHarian:summarizeTemperature(r.rows,'day',m.limits),rekapBulanan:summarizeTemperature(r.rows,'month',m.limits),total:r.rows.length,truncated:r.rows.length>3000,warnings:r.warnings,invalid:r.invalid,missingTime:r.missingTime,missingValue:r.missingValue,timezone:tz_()};
+    if(query?.dashboard===true){
+      const current=new Date(),today=runtime.formatDate(current,'yyyy-MM-dd'),now=runtime.formatDate(current,'HH:mm');
+      const scopedRooms=query.ruangan?rooms.filter(x=>x===String(query.ruangan).trim()):rooms;
+      let heatmap;
+      try{
+        const active=m.activeRooms.filter(x=>scopedRooms.includes(x));
+        heatmap=temperatureHeatmap(r.rows,schedulesFor(ss,active),{from:String(query.from||'').trim(),to:String(query.to||'').trim(),today,now,unavailable:r.unavailableRooms,invalid:r.invalid,staffFiltered:!!query.petugas});
+      }catch(e){heatmap={available:false,reason:'Jadwal ruangan tidak dapat dibaca. Periksa konfigurasi admin.'};}
+      result.dashboard={today,now,overview:temperatureOverview(r.rows,scopedRooms,m.limits,r.unavailableRooms),heatmap,partial:r.unavailableRooms.length>0||r.invalid>0};
+    }
+    return result;
   }catch(e){return fail_(e);}
 }
 // Identity comes only from the verified profile forwarded by the private write lock.
@@ -392,10 +430,12 @@ function saveTemperatureRecord(data) {
     const ss=spreadsheet_('suhu'),m=tempMaster_(ss);
     const room=text_(data.ruangan,'Ruangan',true,150),staff=recorderName_(actor),date=isoDate_(data.tanggal,'Tanggal pencatatan'),clock=timeString_(text_(data.jam,'Jam',true,8)),temp=num_(data.suhu,'Suhu',false),note=text_(data.keterangan,'Keterangan',false,1000);
     if(!clock) throw new Error('Jam tidak valid.');
+    const now=new Date(),today=runtime.formatDate(now,'yyyy-MM-dd'),currentClock=runtime.formatDate(now,'HH:mm');
+    if(date>today||(date===today&&clock>currentClock))throw new Error('Tanggal atau jam pencatatan tidak boleh berada di masa depan (WITA).');
     if(!m.activeRooms.includes(room)) throw new Error('Ruangan tidak terdaftar.');
     if(tempMode_()==='PER_ROOM') {
       const sh=roomSheet_(ss,room);
-      const hasNote=sh.getLastColumn()>=6 && /keterangan|catatan|tindak\s*lanjut/i.test(sh.getRange(1,6).getDisplayValue());
+      const hasNote=roomNote_(sh);
       if(note&&!hasNote) throw new Error('Kolom Keterangan (F) belum tersedia pada sheet ruangan.');
       const values=[0,date,clock,temp,staff];if(hasNote) values.push(note);
       appendRecord_(sh,values);
@@ -424,23 +464,34 @@ function saveTemperatureRecord(data) {
 function getDashboardData(arg={}) {
   const a=authorize_();
   const period=arg?.period??'all';if(!['all','day','month','year'].includes(period))throw new AppError('Periode tidak valid.');
-  const today=runtime.formatDate(new Date(),'yyyy-MM-dd'),now=runtime.formatDate(new Date(),'HH:mm');
+  const current=new Date(),today=runtime.formatDate(current,'yyyy-MM-dd'),now=runtime.formatDate(current,'HH:mm');
   const prefix=today.slice(0,period==='day'?10:period==='month'?7:period==='year'?4:0);
   const inPeriod=d=>d&&d<=today&&d.startsWith(prefix);
   const result={success:true,period,today,totalDewasa:null,totalAsuhanGizi:null,totalSuhu:null,suhuRecords:[],warnings:[]};
   if(a.asuhan) try {
-    const history=getRiwayatDewasa();
-    if(!history.success||!Array.isArray(history.data))throw new AppError('Riwayat asesmen tidak dapat dibaca.');
-    result.totalDewasa=period==='all'?history.data.length:history.data.filter(x=>inPeriod(x.tglAssesment)).length;
+    const ss=spreadsheet_('asuhan'),sh=ss.getSheetByName('Input_Dewasa');
+    let count=0;
+    if(sh){
+      requireSheet_(ss,'Input_Dewasa',20);
+      const n=sh.getLastRow()-1;
+      if(n>0){
+        // Only count names/assessment dates; no allocation/sort of patient details.
+        const names=sh.getRange(2,3,n,1).getValues(),dates=period==='all'?null:sh.getRange(2,8,n,1).getValues();
+        for(let i=0;i<n;i++)if(names[i][0]&&(!dates||inPeriod(dateString_(dates[i][0]))))count++;
+      }
+    }
+    result.totalDewasa=count;
     result.totalAsuhanGizi=result.totalDewasa;
   }catch(e){result.totalDewasa=result.totalAsuhanGizi=null;result.warnings.push('Ringkasan asuhan: '+err_(e));}
   if(a.suhu) try {
     const ss=spreadsheet_('suhu'), m=tempMaster_(ss),r=readTemps_(ss,m,{});
-    result.totalSuhu=period==='all'?r.total:r.rows.filter(x=>inPeriod(x.tanggal)).length;result.suhuRecords=r.rows.slice(0,10);
-    result.outside=r.rows.filter(x=>inPeriod(x.tanggal)&&['Di bawah batas','Di atas batas'].includes(x.statusSuhu)).length;
-    result.schedule=scheduleStatus(schedulesFor(ss,m.activeRooms),r.rows,today,now);
+    result.totalSuhu=r.rows.filter(x=>inPeriod(x.tanggal)).length;result.suhuRecords=r.rows.slice(0,10);
+    result.outside=r.unavailableRooms.length?null:r.rows.filter(x=>inPeriod(x.tanggal)&&['Di bawah batas','Di atas batas'].includes(x.statusSuhu)).length;
+    result.schedule=scheduleStatus(schedulesFor(ss,m.activeRooms),r.rows,today,now,r.unavailableRooms);
     result.warnings=result.warnings.concat(r.warnings);
     if(r.invalid)result.warnings.push(r.invalid+' baris suhu memiliki tanggal/ruangan yang tidak dapat dibaca.');
+    if(r.missingTime)result.warnings.push(r.missingTime+' catatan suhu tanpa jam valid; tidak dihitung sebagai pemenuhan jadwal.');
+    if(r.missingValue)result.warnings.push(r.missingValue+' catatan suhu tanpa nilai valid; tidak dihitung dalam statistik nilai atau pemenuhan jadwal.');
   }catch(e){result.warnings.push('Ringkasan suhu: '+err_(e));}
   return result;
 }
@@ -523,211 +574,17 @@ function getAuditHistory(arg){try{const {a,module,book}=adminModule_(arg);return
 // ================================================================
 function getDaftarNCPT() {
   authorize_("asuhan");
-  return [
-    // Domain: NI (Asupan)
-  { domain: "NI - Asupan", kategori: "Keseimbangan Energi", kode: "NI-1.1", anduid: "10633", nama: "Peningkatan pengeluaran energi" },
-  { domain: "NI - Asupan", kategori: "Keseimbangan Energi", kode: "NI-1.2", anduid: "10634", nama: "Asupan energi tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Keseimbangan Energi", kode: "NI-1.3", anduid: "10635", nama: "Asupan energi berlebihan" },
-  { domain: "NI - Asupan", kategori: "Keseimbangan Energi", kode: "NI-1.4", anduid: "10636", nama: "Prediksi asupan energi tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Keseimbangan Energi", kode: "NI-1.5", anduid: "10637", nama: "Prediksi asupan energi berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.1", anduid: "10639", nama: "Asupan oral tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.2", anduid: "10640", nama: "Asupan oral berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.3", anduid: "10641", nama: "Infus nutrisi enteral tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.4", anduid: "10642", nama: "Infus nutrisi enteral berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.5", anduid: "11142", nama: "Komposisi nutrisi enteral tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.6", anduid: "11143", nama: "Pemberian nutrisi enteral tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.7", anduid: "10644", nama: "Infus nutrisi parenteral tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.8", anduid: "10645", nama: "Infus nutrisi parenteral berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.9", anduid: "11144", nama: "Komposisi nutrisi parenteral tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.10", anduid: "11145", nama: "Pemberian nutrisi parenteral tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Diet Oral atau Dukungan Nutrisi", kode: "NI-2.11", anduid: "10779", nama: "Pola diet tidak seimbang" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Cairan", kode: "NI-3.1", anduid: "10649", nama: "Asupan cairan tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Cairan", kode: "NI-3.2", anduid: "10650", nama: "Asupan cairan berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1", anduid: "10859", nama: "Asupan zat bioaktif tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1.1", anduid: "11077", nama: "Asupan ester stanol tanaman tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1.2", anduid: "11078", nama: "Asupan ester sterol tanaman tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1.3", anduid: "11080", nama: "Asupan protein kedelai tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1.4", anduid: "11079", nama: "Asupan psyllium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.1.5", anduid: "11076", nama: "Asupan beta-glukan tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2", anduid: "10653", nama: "Asupan zat bioaktif berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.1", anduid: "11084", nama: "Asupan ester stanol tanaman berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.2", anduid: "11085", nama: "Asupan ester sterol tanaman berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.3", anduid: "11087", nama: "Asupan protein kedelai berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.4", anduid: "11086", nama: "Asupan psyllium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.5", anduid: "11081", nama: "Asupan beta-glukan berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.6", anduid: "11083", nama: "Asupan aditif makanan berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.2.7", anduid: "11082", nama: "Asupan kafein berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Konstituen Bioaktif", kode: "NI-4.3", anduid: "10654", nama: "Asupan alkohol berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Zat Gizi (Nutrient)", kode: "NI-5.1", anduid: "10656", nama: "Peningkatan kebutuhan zat gizi" },
-  { domain: "NI - Asupan", kategori: "Asupan Zat Gizi (Nutrient)", kode: "NI-5.2", anduid: "10658", nama: "Asupan energi protein tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Zat Gizi (Nutrient)", kode: "NI-5.3", anduid: "10659", nama: "Penurunan kebutuhan zat gizi" },
-  { domain: "NI - Asupan", kategori: "Asupan Zat Gizi (Nutrient)", kode: "NI-5.4", anduid: "10660", nama: "Ketidakseimbangan zat gizi" },
-  { domain: "NI - Asupan", kategori: "Asupan Lemak dan Kolesterol", kode: "NI-5.5.1", anduid: "10662", nama: "Asupan lemak tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Lemak dan Kolesterol", kode: "NI-5.5.2", anduid: "10663", nama: "Asupan lemak berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Lemak dan Kolesterol", kode: "NI-5.5.3", anduid: "10854", nama: "Asupan jenis lemak tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Protein", kode: "NI-5.6.1", anduid: "10666", nama: "Asupan protein tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Protein", kode: "NI-5.6.2", anduid: "10667", nama: "Asupan protein berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Protein", kode: "NI-5.6.3", anduid: "10855", nama: "Asupan jenis protein tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Asam Amino", kode: "NI-5.7.1", anduid: "12007", nama: "Asupan jenis asam amino tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.1", anduid: "10670", nama: "Asupan karbohidrat tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.2", anduid: "10671", nama: "Asupan karbohidrat berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.3", anduid: "10856", nama: "Asupan jenis karbohidrat tidak sesuai dengan kebutuhan" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.4", anduid: "10673", nama: "Asupan karbohidrat tidak konsisten" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.5", anduid: "10675", nama: "Asupan serat tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Karbohidrat dan Serat", kode: "NI-5.8.6", anduid: "10676", nama: "Asupan serat berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1", anduid: "10678", nama: "Asupan vitamin tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.1", anduid: "10679", nama: "Asupan vitamin A tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.2", anduid: "10680", nama: "Asupan vitamin C tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.3", anduid: "10681", nama: "Asupan vitamin D tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.4", anduid: "10682", nama: "Asupan vitamin E tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.5", anduid: "10683", nama: "Asupan vitamin K tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.6", anduid: "10684", nama: "Asupan tiamin tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.7", anduid: "10685", nama: "Asupan riboflavin tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.8", anduid: "10686", nama: "Asupan niasin tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.9", anduid: "10687", nama: "Asupan folat tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.10", anduid: "10688", nama: "Asupan vitamin B6 tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.11", anduid: "10689", nama: "Asupan vitamin B12 tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.12", anduid: "10690", nama: "Asupan asam pantotenat tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.1.13", anduid: "10691", nama: "Asupan biotin tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2", anduid: "10693", nama: "Asupan vitamin berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.1", anduid: "10694", nama: "Asupan vitamin A berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.2", anduid: "10695", nama: "Asupan vitamin C berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.3", anduid: "10696", nama: "Asupan vitamin D berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.4", anduid: "10697", nama: "Asupan vitamin E berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.5", anduid: "10698", nama: "Asupan vitamin K berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.6", anduid: "10699", nama: "Asupan tiamin berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.7", anduid: "10700", nama: "Asupan riboflavin berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.8", anduid: "10701", nama: "Asupan niasin berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.9", anduid: "10702", nama: "Asupan folat berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.10", anduid: "10703", nama: "Asupan vitamin B6 berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.11", anduid: "10704", nama: "Asupan vitamin B12 berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.12", anduid: "10705", nama: "Asupan asam pantotenat berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Vitamin", kode: "NI-5.9.2.13", anduid: "10706", nama: "Asupan biotin berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1", anduid: "10709", nama: "Asupan mineral tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.1", anduid: "10710", nama: "Asupan kalsium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.2", anduid: "10711", nama: "Asupan klorida tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.3", anduid: "10712", nama: "Asupan zat besi tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.4", anduid: "10713", nama: "Asupan magnesium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.5", anduid: "10714", nama: "Asupan kalium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.6", anduid: "10715", nama: "Asupan fosfor tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.7", anduid: "10716", nama: "Asupan natrium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.8", anduid: "10717", nama: "Asupan seng (zinc) tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.9", anduid: "10718", nama: "Asupan sulfat tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.10", anduid: "10719", nama: "Asupan fluorida tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.11", anduid: "10720", nama: "Asupan tembaga (copper) tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.12", anduid: "10721", nama: "Asupan yodium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.13", anduid: "10722", nama: "Asupan selenium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.14", anduid: "10723", nama: "Asupan mangan tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.15", anduid: "10724", nama: "Asupan kromium tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.16", anduid: "10725", nama: "Asupan molibdenum tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.17", anduid: "10726", nama: "Asupan boron tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.1.18", anduid: "10727", nama: "Asupan kobalt tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2", anduid: "10729", nama: "Asupan mineral berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.1", anduid: "10730", nama: "Asupan kalsium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.2", anduid: "10731", nama: "Asupan klorida berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.3", anduid: "10732", nama: "Asupan zat besi berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.4", anduid: "10733", nama: "Asupan magnesium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.5", anduid: "10734", nama: "Asupan kalium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.6", anduid: "10735", nama: "Asupan fosfor berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.7", anduid: "10736", nama: "Asupan natrium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.8", anduid: "10737", nama: "Asupan seng berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.9", anduid: "10738", nama: "Asupan sulfat berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.10", anduid: "10739", nama: "Asupan fluorida berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.11", anduid: "10740", nama: "Asupan tembaga berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.12", anduid: "10741", nama: "Asupan yodium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.13", anduid: "10742", nama: "Asupan selenium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.14", anduid: "10743", nama: "Asupan mangan berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.15", anduid: "10744", nama: "Asupan kromium berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.16", anduid: "10745", nama: "Asupan molibdenum berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.17", anduid: "10746", nama: "Asupan boron berlebihan" },
-  { domain: "NI - Asupan", kategori: "Asupan Mineral", kode: "NI-5.10.2.18", anduid: "10747", nama: "Asupan kobalt berlebihan" },
-
-  { domain: "NI - Asupan", kategori: "Asupan Multi-Zat Gizi", kode: "NI-5.11.1", anduid: "10750", nama: "Prediksi asupan zat gizi tidak adekuat" },
-  { domain: "NI - Asupan", kategori: "Asupan Multi-Zat Gizi", kode: "NI-5.11.2", anduid: "10751", nama: "Prediksi asupan zat gizi berlebihan" },
-
-  // Domain: NC (Klinis)
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.1", anduid: "10754", nama: "Kesulitan menelan" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.2", anduid: "10755", nama: "Kesulitan mengunyah" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.3", anduid: "10756", nama: "Kesulitan menyusui" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.4", anduid: "10757", nama: "Gangguan fungsi gastrointestinal (GI)" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.5", anduid: "11146", nama: "Prediksi kesulitan menyusui" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Fungsional", kode: "NC-1.6", anduid: "82165", nama: "Sarcopenia" },
-
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Biokimia", kode: "NC-2.1", anduid: "10759", nama: "Gangguan utilisasi zat gizi" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Biokimia", kode: "NC-2.2", anduid: "10760", nama: "Perubahan nilai laboratorium terkait gizi" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Biokimia", kode: "NC-2.3", anduid: "10761", nama: "Interaksi makanan dan obat" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Biokimia", kode: "NC-2.4", anduid: "10762", nama: "Prediksi interaksi makanan dan obat" },
-
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.1", anduid: "10764", nama: "Berat badan kurang (Underweight)" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.2", anduid: "10765", nama: "Penurunan berat badan yang tidak disengaja" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3", anduid: "10766", nama: "Berat badan berlebihan/obesitas" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.1", anduid: "10767", nama: "Kelebihan berat badan, dewasa atau anak" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.2", anduid: "82233", nama: "Obesitas, dewasa atau anak" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.2.1", anduid: "10768", nama: "Obesitas anak" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.2.2", anduid: "10769", nama: "Obesitas kelas I" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.2.3", anduid: "10818", nama: "Obesitas kelas II" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.3.2.4", anduid: "10819", nama: "Obesitas kelas III" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.4", anduid: "10770", nama: "Kenaikan berat badan yang tidak disengaja" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.5", anduid: "10802", nama: "Laju pertumbuhan di bawah yang diharapkan" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gizi Berat Badan", kode: "NC-3.6", anduid: "10803", nama: "Laju pertumbuhan berlebihan" },
-
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1", anduid: "10657", nama: "Malnutrisi (kurang gizi)" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.1", anduid: "11130", nama: "Malnutrisi terkait kelaparan (starvation-related malnutrition)" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.1.1", anduid: "13210", nama: "Malnutrisi sedang terkait kelaparan" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.1.2", anduid: "13211", nama: "Malnutrisi berat terkait kelaparan" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.2", anduid: "11131", nama: "Malnutrisi terkait penyakit kronis atau kondisi kronis" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.2.1", anduid: "13212", nama: "Malnutrisi sedang terkait penyakit/kondisi kronis" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.2.2", anduid: "13213", nama: "Malnutrisi berat terkait penyakit/kondisi kronis" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.3", anduid: "11132", nama: "Malnutrisi terkait penyakit akut atau cedera" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.3.1", anduid: "13214", nama: "Malnutrisi sedang terkait penyakit akut atau cedera" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.3.2", anduid: "13215", nama: "Malnutrisi berat terkait penyakit akut atau cedera" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.4", anduid: "13017", nama: "Malnutrisi pediatrik tidak terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.4.1", anduid: "13216", nama: "Malnutrisi pediatrik ringan tidak terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.4.2", anduid: "13217", nama: "Malnutrisi pediatrik sedang tidak terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.4.3", anduid: "13218", nama: "Malnutrisi pediatrik berat tidak terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.5", anduid: "13018", nama: "Malnutrisi pediatrik terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.5.1", anduid: "13219", nama: "Malnutrisi pediatrik ringan terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.5.2", anduid: "13220", nama: "Malnutrisi pediatrik sedang terkait penyakit" },
-  { domain: "NC - Klinis", kategori: "Diagnosis Gangguan Malnutrisi", kode: "NC-4.1.5.3", anduid: "13221", nama: "Malnutrisi pediatrik berat terkait penyakit" },
-
-  // Domain: NB (Perilaku-Lingkungan)
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.1", anduid: "10773", nama: "Defisit pengetahuan terkait makanan dan gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.2", anduid: "10857", nama: "Temuan keyakinan yang menghambat perubahan perilaku makanan dan/atau gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.3", anduid: "10775", nama: "Belum siap untuk perubahan perilaku terkait gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.4", anduid: "10776", nama: "Defisit pemantauan mandiri (self-monitoring)" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.5", anduid: "10777", nama: "Pola makan terganggu (disordered eating pattern)" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.6", anduid: "10778", nama: "Kepatuhan terbatas terhadap rekomendasi terkait gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.7", anduid: "10647", nama: "Penerimaan makanan yang terbatas" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.8", anduid: "82167", nama: "Keterampilan terbatas terkait makanan dan gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Pengetahuan dan Kepercayaan", kode: "NB-1.9", anduid: "82166", nama: "Temuan sikap yang menghambat perubahan perilaku makanan dan/atau gizi" },
-
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.1", anduid: "10782", nama: "Inaktivitas fisik" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.2", anduid: "10783", nama: "Aktivitas fisik berlebihan" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.3", anduid: "10780", nama: "Ketidakmampuan mengelola perawatan diri" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.4", anduid: "10785", nama: "Keterbatasan kemampuan menyiapkan makanan untuk dikonsumsi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.5", anduid: "10786", nama: "Kualitas hidup yang buruk terkait makanan dan/atau gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Aktivitas Fisik dan Fungsi", kode: "NB-2.6", anduid: "10787", nama: "Kesulitan makan sendiri (self-feeding difficulty)" },
-
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Keamanan Pangan dan Akses", kode: "NB-3.1", anduid: "10789", nama: "Asupan makanan yang tidak aman" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Keamanan Pangan dan Akses", kode: "NB-3.2", anduid: "12009", nama: "Kerawanan pangan (food insecurity)" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Keamanan Pangan dan Akses", kode: "NB-3.3", anduid: "10791", nama: "Keterbatasan akses terhadap perlengkapan terkait gizi" },
-  { domain: "NB - Perilaku-Lingkungan", kategori: "Diagnosis Gizi Keamanan Pangan dan Akses", kode: "NB-3.4", anduid: "12010", nama: "Keterbatasan akses terhadap air layak minum" },
-
-  // Domain: NO (Situasi Gizi)
-  { domain: "NO - Situasi Gizi", kategori: "Situasi Gizi", kode: "NO-1", anduid: "10795", nama: "Tidak ada diagnosis gizi saat ini" }
-  ];
+  return PES_CATALOG;
 }
 
+function getAdultReferences() {
+  authorize_('asuhan');
+  return {success:true,ruangan:getDaftarRuangan(),nutrisionis:getDaftarNutrisionis(),ncpt:getDaftarNCPT(),pes:getDaftarReferensiPESDewasa(),session:getSessionInfo()};
+}
 function getSessionInfo() {
-  const a = authorize_();
-  return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin,...(a.readOnlyAsuhan?{readOnlyAsuhan:true}:{}),...(a.readOnlySuhu?{readOnlySuhu:true}:{}), today:runtime.formatDate(new Date(),'yyyy-MM-dd'), now:runtime.formatDate(new Date(),'HH:mm'), timezone:tz_()};
+  const a = authorize_(),current=new Date();
+  return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin,...(a.readOnlyAsuhan?{readOnlyAsuhan:true}:{}),...(a.readOnlySuhu?{readOnlySuhu:true}:{}), today:runtime.formatDate(current,'yyyy-MM-dd'), now:runtime.formatDate(current,'HH:mm'), timezone:tz_()};
 }
 
-return Object.freeze({getSessionInfo,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,setTemperatureSchedule,getAuditHistory,getAnthroCatalog,getAnthroFormulaCatalog,getAnthroFormulaDetail,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,previewAnthroPublication,publishAnthroBatch,publishAnthro,deactivateAnthro});
+return Object.freeze({getSessionInfo,getAdultReferences,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,setTemperatureSchedule,getAuditHistory,getAnthroCatalog,getAnthroFormulaCatalog,getAnthroFormulaDetail,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,previewAnthroPublication,publishAnthroBatch,publishAnthro,deactivateAnthro});
 }

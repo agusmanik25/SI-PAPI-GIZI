@@ -39,7 +39,7 @@ test('v147 nav groups follow verified exact rights and admin status cannot infer
 });
 test('v147 protected NCP and monitoring render server nav and retain original route permissions and CSP',async()=>{
  let profile={...full};
- const handler=makeWorker({read:async()=> 'test',verify:async()=>({uid:'u',p:profile})});
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'test',verify:async()=>({uid:'u',p:profile})});
  const env={APP_ORIGIN:origin,ASSETS:{fetch:async r=>new Response(read('assets'+new URL(r.url).pathname))}};
  const call=path=>handler(new Request(origin+path,{headers:{Cookie:'test=1'}}),env);
  for(const app of ['ncp','status-gizi']){
@@ -64,7 +64,7 @@ test('v147 navigation deep links require verified profile and do not automatical
  ctx.auth.currentUser={uid:'u'};ctx.profile={active:true,role:'user'};ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tidak diberikan/);assert.deepEqual(tabs,[]);
  ctx.profile.role='admin';ctx.openNavigationDestination();assert.deepEqual(tabs,['users']);
  ctx.location.hash='#keluar';ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tekan tombol Keluar/);assert.deepEqual(tabs,['users']);
- assert.match(s,/await ensureSession\(user,true\);if\(stamp!==generation\)return;showDashboard\(user,snap.data\(\)\);openNavigationDestination\(\)/);
+ assert.match(s,/await ensureSession\(user,true,intent\);if\(stamp!==generation\)return;showDashboard\(user,snap.data\(\)\);openNavigationDestination\(\)/);
 });
 test('v147 mobile and dropdown script toggles visibility state, supports Escape and outside click',()=>{
  const findCode=renderNavigation(navigationActor(full),'home').match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -84,4 +84,18 @@ test('v147 mobile and dropdown script toggles visibility state, supports Escape 
  root.emit('keydown',{key:'Escape',preventDefault(){prevented=true}});assert.equal(B.open,false);assert.equal(prevented,true);assert.equal(document.activeElement,summaryB);
  root.emit('keydown',{key:'Escape',preventDefault(){}});assert.equal(toggle.attrs['aria-expanded'],'false');assert.equal(document.activeElement,toggle);
  A.open=true;document.emit('click',{target:{}});assert.equal(A.open,false);
+});
+
+test('v147 menu hotfix uses ID specificity: desktop hides toggle, mobile shows toggle and changes links visibility',()=>{
+ const mobile=navigationStyle.indexOf('@media(max-width:900px)');
+ assert.ok(mobile>0);
+ const desktop=navigationStyle.slice(0,mobile);
+ const responsive=navigationStyle.slice(mobile,navigationStyle.indexOf('@media(max-width:480px)'));
+ // Shared button rule has one ID, one class and one type selector.
+ // Two IDs in the toggle-specific rule must outrank the shared display:flex.
+ assert.match(desktop,/#sipapi-main-nav \.sipapi-tools button,[^{}]*\{[^{}]*display:flex/);
+ assert.match(desktop,/#sipapi-main-nav #sipapi-menu-toggle\{display:none[;}]/);
+ assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\] #sipapi-menu-toggle\{display:flex[;}]/);
+ assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\]\[data-menu-open="false"\] #sipapi-module-links\{display:none\}/);
+ assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\]\[data-menu-open="true"\] #sipapi-module-links\{display:flex\}/);
 });

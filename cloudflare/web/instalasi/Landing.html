@@ -1,27 +1,98 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--><style>#summaryTiles:empty{display:none}</style></head><body>
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--><!--INCLUDE:DashboardStyle--></head><body>
 <!--SIPAPI_NAV-->
 
-<main class="wrap">
-  <section class="banner"><div class="eyebrow">Dashboard Instalasi Gizi</div><h1>Pelayanan asuhan dan pemantauan gizi</h1><p>Buka modul pelayanan dan pemantauan sesuai hak akses Anda.</p><div class="hero-action"><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=asuhan">Buka asuhan gizi dewasa</a><!--/ROLE--><!--ROLE:app2--><a class="btn" href="/apps/status-gizi">Buka pemantauan neonatus dan balita</a><!--/ROLE--><!--ROLE:suhu--><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a><!--/ROLE--></div></section>
-  <div class="user">Akun: <!--USER_NAME--></div><div class="field"><label for="monitorPeriod">Periode ringkasan (WITA)</label><select id="monitorPeriod"><option value="day">Hari ini</option><option value="month" selected>Bulan ini</option><option value="year">Tahun ini</option></select></div>
+<main class="wrap dashboard-modern">
+  <section class="banner"><h1>Dashboard Instalasi Gizi</h1><p>Pelayanan asuhan, pemantauan status gizi, dan pencatatan suhu.</p><div class="hero-action"><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=asuhan">Buka asuhan gizi dewasa</a><!--/ROLE--><!--ROLE:app2--><a class="btn" href="/apps/status-gizi">Buka pemantauan neonatus dan balita</a><!--/ROLE--><!--ROLE:suhu--><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a><!--/ROLE--></div></section>
+  <div class="dashboard-controls"><div class="user">Akun: <strong><!--USER_NAME--></strong></div><div class="field"><label for="monitorPeriod">Periode ringkasan (WITA)</label><select id="monitorPeriod"><option value="day">Hari ini</option><option value="month" selected>Bulan ini</option><option value="year">Tahun ini</option></select></div></div>
   <!--ROLE:instalasi--><div class="topline"><h2 style="margin:0">Ringkasan pencatatan</h2><button class="btn secondary" id="reload" type="button">Muat ulang</button></div><!--/ROLE-->
   <div class="grid" id="summaryTiles"><!--ROLE:asuhan--><div class="tile"><span class="hint">Asesmen dewasa</span><div class="metric" id="totalDewasa">—</div></div><!--/ROLE--><!--ROLE:suhu--><div class="tile"><span class="hint">Pencatatan suhu</span><div class="metric" id="totalSuhu">—</div></div><!--/ROLE--></div>
   <!--ROLE:instalasi--><div id="status" role="status" class="notice">Memuat ringkasan…</div><!--/ROLE-->
   <!--ROLE:app2--><section class="panel section-space"><div class="topline"><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><button id="monitoringSummary" class="btn secondary" type="button">Muat ulang</button></div><div class="grid"><div class="tile"><span class="hint">Pasien terdaftar (seluruh data)</span><div class="metric" id="monAll">—</div></div><div class="tile"><span class="hint">Pasien dipantau dalam periode</span><div class="metric" id="monPatients">—</div></div><div class="tile"><span class="hint">Pengukuran dalam periode</span><div class="metric" id="monMeasurements">—</div></div></div><p id="monStatus" role="status"></p><h3>Tren jumlah pengukuran</h3><div class="tablewrap"><table><thead><tr><th>Periode</th><th>Jumlah</th><th>Grafik</th></tr></thead><tbody id="monTrend"></tbody></table></div></section><!--/ROLE-->
-  <!--ROLE:suhu--><section class="panel section-space"><h2>Pengingat pencatatan suhu hari ini</h2><p id="scheduleSummary" role="status">Memuat jadwal WITA…</p><div class="tablewrap"><table><thead><tr><th>Ruangan / alat</th><th>Mulai WITA</th><th>Status</th></tr></thead><tbody id="dailySchedules"></tbody></table></div><p class="hint">Jadwal baku 06:00, 14:00, 22:00. Waktu dapat diubah administrator. Pengingat tampil saat dashboard dibuka; bukan notifikasi latar belakang.</p></section><!--/ROLE-->
-  <h2>Modul pelayanan</h2><div class="grid"><!--ROLE:ncp--><a class="tile" href="/apps/ncp"><h2>NCP Care Pro Team gizIdes</h2><p>Proses Asuhan Gizi Terstandar. Modul ini tidak menyediakan agregat database terpusat.</p><strong>Buka modul ›</strong></a><!--/ROLE--><!--ROLE:app2--><a class="tile" href="/apps/status-gizi"><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><p>Pencatatan dan pemantauan pertumbuhan melalui aplikasi yang tersedia.</p><strong>Buka modul ›</strong></a><!--/ROLE--><!--ROLE:asuhan--><a class="tile" href="/apps/instalasi?page=asuhan"><h2>Asuhan gizi dewasa</h2><p>Asesmen pasien dewasa, referensi diagnosis eNCPT, serta riwayat.</p><strong>Buka modul ›</strong></a><a class="tile" href="/apps/instalasi?page=antropometri"><h2>Kalkulator antropometri &amp; status gizi</h2><p>IMT, estimasi berat dan tinggi badan, serta status gizi. Pilih mode klinis atau simulasi.</p><strong>Buka menu ›</strong></a><!--/ROLE--><!--ROLE:suhu--><a class="tile" href="/apps/instalasi?page=suhu_form"><h2>Pencatatan suhu</h2><p>Catat hasil pengukuran suhu ruangan atau peralatan.</p><strong>Buka formulir ›</strong></a><a class="tile" href="/apps/instalasi?page=suhu_grafik"><h2>Grafik pemantauan</h2><p>Tinjau hasil pengukuran berdasarkan ruangan dan rentang tanggal.</p><strong>Buka grafik ›</strong></a><!--/ROLE--></div>
+  <!--ROLE:suhu--><section class="panel section-space schedule-panel" aria-labelledby="scheduleTitle">
+    <div class="topline"><h2 id="scheduleTitle" style="margin:0">Pengingat pencatatan suhu hari ini</h2><span id="scheduleDate" class="schedule-date">WITA</span></div>
+    <p id="scheduleSummary" role="status">Memuat jadwal WITA…</p>
+    <div class="tablewrap schedule-wrap"><table id="scheduleTable" class="schedule-table" role="table" aria-labelledby="scheduleTitle">
+      <thead role="rowgroup" id="scheduleHead"><tr role="row"><th scope="col" role="columnheader">Ruangan / alat</th><th scope="col" role="columnheader">Jadwal (WITA)</th></tr></thead>
+      <tbody id="dailySchedules" role="rowgroup"><tr role="row"><td role="cell" colspan="2" class="schedule-empty">Memuat jadwal…</td></tr></tbody>
+    </table></div>
+    <p class="hint schedule-note">Jadwal mengikuti pengaturan administrator (baku 06:00, 14:00, 22:00 WITA). Pengingat berlaku untuk hari ini, terlepas dari periode ringkasan, dan diperbarui saat dashboard dibuka atau setiap 5 menit saat dashboard terlihat.</p>
+  </section><!--/ROLE-->
+  <h2 class="modules-title">Modul pelayanan</h2><div class="grid dashboard-modules"><!--ROLE:ncp--><a class="tile dashboard-module" data-tone="teal" href="/apps/ncp"><h2>NCP Care Pro Team gizIdes</h2><p>Proses Asuhan Gizi Terstandar. Modul ini tidak menyediakan agregat database terpusat.</p><strong>Buka modul ›</strong></a><!--/ROLE--><!--ROLE:app2--><a class="tile dashboard-module" data-tone="blue" href="/apps/status-gizi"><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><p>Pencatatan dan pemantauan pertumbuhan melalui aplikasi yang tersedia.</p><strong>Buka modul ›</strong></a><!--/ROLE--><!--ROLE:asuhan--><a class="tile dashboard-module" data-tone="green" href="/apps/instalasi?page=asuhan"><h2>Asuhan Gizi Dewasa</h2><p>Asesmen pasien dewasa, referensi diagnosis eNCPT, serta riwayat.</p><strong>Buka modul ›</strong></a><a class="tile dashboard-module" data-tone="violet" href="/apps/instalasi?page=antropometri"><h2>Kalkulator Antropometri &amp; Status Gizi</h2><p>IMT, estimasi berat dan tinggi badan, serta status gizi. Pilih mode klinis atau simulasi.</p><strong>Buka menu ›</strong></a><!--/ROLE--><!--ROLE:suhu--><a class="tile dashboard-module" data-tone="amber" href="/apps/instalasi?page=suhu_form"><h2>Pencatatan Suhu</h2><p>Catat hasil pengukuran suhu ruangan atau peralatan.</p><strong>Buka formulir ›</strong></a><a class="tile dashboard-module" data-tone="blue" href="/apps/instalasi?page=suhu_grafik"><h2>Grafik Pemantauan Suhu</h2><p>Tinjau hasil pengukuran berdasarkan ruangan dan rentang tanggal.</p><strong>Buka grafik ›</strong></a><!--/ROLE--></div>
   <!--ROLE:asuhan--><section class="panel section-space"><h2>Kategori antropometri</h2><div class="actions"><a class="btn secondary" href="/apps/instalasi?page=antropometri&amp;category=imt">Perhitungan IMT</a><a class="btn secondary" href="/apps/instalasi?page=antropometri&amp;category=bb">Estimasi berat badan</a><a class="btn secondary" href="/apps/instalasi?page=antropometri&amp;category=tb">Estimasi tinggi badan</a><a class="btn secondary" href="/apps/instalasi?page=antropometri&amp;category=gizi">Penilaian status gizi</a></div></section><!--/ROLE-->
   <!--ROLE:suhu--><section class="panel"><div class="topline"><h2 style="margin:0">10 pencatatan suhu terbaru</h2><a href="/apps/instalasi?page=suhu_grafik">Lihat grafik & riwayat ›</a></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Ruangan / alat</th><th>Suhu</th><th>Petugas</th></tr></thead><tbody id="recent"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div></section><!--/ROLE-->
 <!--ROLE:instalasiAdmin--><section class="panel section-space"><div class="topline"><div><h2 style="margin:0">Pemantauan koneksi database</h2><p class="hint" style="margin:4px 0">Diagnostik baca-saja; tidak memodifikasi database.</p></div><button class="btn secondary" id="check" type="button">Periksa konfigurasi</button></div><div id="configStatus" role="status" class="notice"></div><div class="tablewrap"><table><thead><tr><th>Komponen</th><th>Status</th><th>Detail</th></tr></thead><tbody id="configRows"></tbody></table></div></section><!--/ROLE--></main>
 <!--INCLUDE:Client--><!--INCLUDE:Reports-->
 <script>
-let dashboardSeq=0;async function load(){ const seq=++dashboardSeq;$('reload').disabled=true;for(const k of ['totalDewasa','totalSuhu'])if($(k))$(k).textContent='—';if($('recent'))fillTable($('recent'),[],['timestamp','ruangan',x=>formatTemp(x.suhu),'petugas'],'Memuat…');if($('dailySchedules')){fillTable($('dailySchedules'),[],['room','time','status'],'Memuat…');$('scheduleSummary').textContent='Memuat jadwal…';}status($('status'),'Memuat ringkasan…');try{const r=must(await run('getDashboardData',{period:$('monitorPeriod')?.value||'month'}));if(seq!==dashboardSeq)return;['totalDewasa','totalSuhu'].forEach(k=>{if($(k))$(k).textContent=r[k]==null?'—':Number(r[k]).toLocaleString('id-ID');});if($('recent'))fillTable($('recent'),r.suhuRecords,['timestamp','ruangan',x=>formatTemp(x.suhu),'petugas']);if($('dailySchedules')){const data=r.schedule||[];fillTable($('dailySchedules'),data,['room','time','status']);$('scheduleSummary').textContent=r.schedule?data.filter(x=>['Terlewat','Belum dicatat'].includes(x.status)).length+' jadwal perlu perhatian · '+r.outside+' pengukuran di luar batas dalam periode.':'Jadwal tidak tersedia.';}const warning=warnText(r);status($('status'),warning||'Ringkasan periode berhasil dimuat.',warning?'warn':'ok');}catch(e){if(seq!==dashboardSeq)return;['totalDewasa','totalSuhu'].forEach(k=>{if($(k))$(k).textContent='—';});status($('status'),e.message,'error');if($('recent'))fillTable($('recent'),[],['timestamp','ruangan','suhu','petugas'],'Data belum tersedia.');}finally{if(seq===dashboardSeq)$('reload').disabled=false;}}
+// Present the existing daily WITA schedule grouped by exact room. No status is recalculated here.
+function groupDailySchedules(data){
+  if(!Array.isArray(data))return null;
+  const grouped=new Map();
+  for(const item of data){
+    if(!item||typeof item.room!=='string'||typeof item.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)||typeof item.status!=='string')return null;
+    if(!grouped.has(item.room))grouped.set(item.room,[]);
+    grouped.get(item.room).push({time:item.time,status:item.status});
+  }
+  const rows=Array.from(grouped,([room,slots])=>({room,slots:slots.sort((a,b)=>a.time.localeCompare(b.time))}));
+  const times=rows[0]?.slots.map(x=>x.time)||[],sameTimes=rows.length>0&&rows.every(x=>x.slots.length===times.length&&x.slots.every((slot,i)=>slot.time===times[i]));
+  const count=Math.max(1,...rows.map(x=>x.slots.length));
+  const headings=sameTimes?times:Array.from({length:count},(_,i)=>'Jadwal '+(i+1));
+  return {rows,headings,sameTimes,needsAttention:data.filter(x=>x.status==='Terlewat'||x.status==='Belum dicatat'||x.status==='Data tidak tersedia').length};
+}
+function scheduleTextCell(tag,value,role,scope){
+  const el=document.createElement(tag);el.textContent=value;el.setAttribute('role',role);if(scope)el.setAttribute('scope',scope);return el;
+}
+function scheduleHeader(headings){
+  const tr=document.createElement('tr');tr.setAttribute('role','row');tr.append(scheduleTextCell('th','Ruangan / alat','columnheader','col'));
+  for(const label of headings)tr.append(scheduleTextCell('th',label,'columnheader','col'));
+  $('scheduleHead').replaceChildren(tr);
+}
+function scheduleDateText(today){
+  if(typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today))return 'WITA';
+  const d=new Date(today+'T00:00:00Z');
+  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==today)return 'WITA';
+  return new Intl.DateTimeFormat('id-ID',{timeZone:'UTC',dateStyle:'long'}).format(d)+' · WITA';
+}
+function showDailyScheduleState(message,today){
+  $('scheduleDate').textContent=scheduleDateText(today);$('scheduleSummary').textContent=message;
+  $('scheduleTable').classList.remove('schedule-standard');
+  scheduleHeader(['Jadwal (WITA)']);
+  const tr=document.createElement('tr');tr.setAttribute('role','row');
+  const td=scheduleTextCell('td',message,'cell');td.colSpan=2;td.className='schedule-empty';tr.append(td);$('dailySchedules').replaceChildren(tr);
+}
+function renderDailySchedules(data,today,outside){
+  const model=groupDailySchedules(data);
+  if(!model){showDailyScheduleState('Jadwal tidak tersedia.',today);return;}
+  if(!model.rows.length){showDailyScheduleState('Belum ada jadwal ruangan / alat aktif.',today);return;}
+  $('scheduleDate').textContent=scheduleDateText(today);
+  const outsideText=Number.isFinite(outside)?' · '+outside+' pengukuran di luar batas dalam periode ringkasan.':' · jumlah di luar batas belum dapat dipastikan.';
+  $('scheduleSummary').textContent=model.needsAttention+' jadwal perlu perhatian · '+model.rows.length+' ruangan / alat'+outsideText;
+  $('scheduleTable').classList.toggle('schedule-standard',model.sameTimes);
+  scheduleHeader(model.headings);
+  const levels=new Map([['Sudah dicatat','done'],['Belum dicatat','pending'],['Terlewat','missed'],['Belum waktunya','upcoming'],['Data tidak tersedia','pending']]);
+  const nodes=[];
+  for(const item of model.rows){
+    const row=document.createElement('tr');row.setAttribute('role','row');
+    const name=scheduleTextCell('th',item.room,'rowheader','row');name.className='schedule-room';row.append(name);
+    for(let i=0;i<model.headings.length;i++){
+      const cell=scheduleTextCell('td','','cell'),slot=item.slots[i];
+      if(!slot){cell.className='schedule-missing';cell.textContent='—';row.append(cell);continue;}
+      cell.className='schedule-slot';
+      const time=document.createElement('span');time.className='schedule-time';time.textContent=slot.time+' WITA';
+      const state=document.createElement('span');state.className='schedule-status';state.dataset.level=levels.get(slot.status)||'unknown';state.textContent=slot.status;
+      cell.append(time,state);row.append(cell);
+    }
+    nodes.push(row);
+  }
+  $('dailySchedules').replaceChildren(...nodes);
+}
+
+let dashboardSeq=0;async function load(){ const seq=++dashboardSeq;$('reload').disabled=true;for(const k of ['totalDewasa','totalSuhu'])if($(k))$(k).textContent='—';if($('recent'))fillTable($('recent'),[],['timestamp','ruangan',x=>formatTemp(x.suhu),'petugas'],'Memuat…');if($('dailySchedules'))showDailyScheduleState('Memuat jadwal…');status($('status'),'Memuat ringkasan…');try{const r=must(await run('getDashboardData',{period:$('monitorPeriod')?.value||'month'}));if(seq!==dashboardSeq)return;['totalDewasa','totalSuhu'].forEach(k=>{if($(k))$(k).textContent=r[k]==null?'—':Number(r[k]).toLocaleString('id-ID');});if($('recent'))fillTable($('recent'),r.suhuRecords,['timestamp','ruangan',x=>formatTemp(x.suhu),'petugas']);if($('dailySchedules'))renderDailySchedules(r.schedule,r.today,r.outside);const warning=warnText(r);status($('status'),warning||'Ringkasan periode berhasil dimuat.',warning?'warn':'ok');}catch(e){if(seq!==dashboardSeq)return;['totalDewasa','totalSuhu'].forEach(k=>{if($(k))$(k).textContent='—';});status($('status'),e.message,'error');if($('recent'))fillTable($('recent'),[],['timestamp','ruangan','suhu','petugas'],'Data belum tersedia.');if($('dailySchedules'))showDailyScheduleState('Jadwal tidak tersedia.');}finally{if(seq===dashboardSeq)$('reload').disabled=false;}}
 if($('reload'))$('reload').addEventListener('click',load);
 if($('check'))$('check').addEventListener('click',async()=>{$('check').disabled=true;status($('configStatus'),'Memeriksa konfigurasi…');try{const r=must(await run('getConfigurationStatus'));fillTable($('configRows'),r.checks,['label',x=>x.ok?'OK':'Perlu diperiksa','detail']);status($('configStatus'),'Pemeriksaan terakhir: '+witaDateTime(r.checkedAt)+' — Zona waktu: '+r.timezone+(r.checks.some(x=>!x.ok)?' — masih ada komponen yang perlu diperiksa.':' — struktur minimum tersedia.'),r.checks.some(x=>!x.ok)?'warn':'');}catch(e){$('configRows').replaceChildren();status($('configStatus'),e.message,'error');}finally{$('check').disabled=false;}});
 let monSeq=0;
 async function loadMonitoring(){const seq=++monSeq,period=$('monitorPeriod').value;const btn=$('monitoringSummary');btn.disabled=true;for(const id of ['monAll','monPatients','monMeasurements'])$(id).textContent='—';$('monTrend').replaceChildren();$('monStatus').textContent='Memuat…';try{const res=await fetch('/api/pasien',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({action:'summaryMonitoring',args:[{period}]})});if(!res.ok)throw Error('Data pemantauan belum tersedia. Periksa koneksi atau hak akses.');const raw=await res.json(),r=raw.result??raw;if(seq!==monSeq)return;for(const [id,n] of [['monAll',r.patients],['monPatients',r.patientsInPeriod],['monMeasurements',r.measurements]])$(id).textContent=Number.isFinite(n)?String(n):'—';if(!r.success)throw Error('Ringkasan tidak tersedia.');const body=$('monTrend');body.replaceChildren();const max=Math.max(1,...r.series.map(x=>x.count));for(const x of r.series){const row=body.insertRow();row.insertCell().textContent=x.date;row.insertCell().textContent=x.count;const bar=document.createElement('progress');bar.max=max;bar.value=x.count;row.insertCell().append(bar);}$('monStatus').textContent='Periode '+r.prefix+' · data agregat, tanpa identitas pasien.';}catch(e){if(seq===monSeq){$('monStatus').textContent=e.message;for(const id of ['monAll','monPatients','monMeasurements'])$(id).textContent='—';$('monTrend').replaceChildren();}}finally{if(seq===monSeq)btn.disabled=false;}}
 if($('monitoringSummary')){$('monitoringSummary').addEventListener('click',loadMonitoring);loadMonitoring();}
 if($('monitorPeriod'))$('monitorPeriod').addEventListener('change',()=>{if($('reload'))load();if($('monitoringSummary'))loadMonitoring();});
-if($('reload'))load();if($('check'))$('check').click();
+if($('reload'))load(); // Diagnostics are explicitly initiated by an administrator, not on every visit.
 if($('dailySchedules'))setInterval(()=>{if(!document.hidden&&!$('reload').disabled)load();},300000);
 </script></body></html>

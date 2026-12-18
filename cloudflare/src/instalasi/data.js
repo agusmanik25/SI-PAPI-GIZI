@@ -7,17 +7,17 @@ import {MASTER_CONFIG,TEMP_CONFIG,SCHEDULE_CONFIG,AUDIT_SHEET,appendAudit} from 
 
 export const API=Object.freeze({
  getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:1,optional:true},getConfigurationStatus:{role:'admin',args:0},
- getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
+ getAdultReferences:{role:'asuhan',args:0},getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
  cariPasienDewasaByRM:{role:'asuhan',args:1},
  hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
- getAppData:{role:'suhu',args:0},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
+ getAppData:{role:'suhu',args:1,optional:true},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
  getMasterAdmin:{role:'admin',args:1,moduleArg:true},previewMasterRename:{role:'admin',args:1,moduleArg:true},renameMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setMasterAdmin:{role:'admin',args:1,moduleArg:true,write:true},setTemperatureSchedule:{role:'admin',args:1,module:'suhu',write:true},setTemperatureLimit:{role:'admin',args:1,module:'suhu',write:true},getAuditHistory:{role:'admin',args:1,moduleArg:true},
  getAnthroCatalog:{role:'asuhan',args:0},getAnthroFormulaCatalog:{role:'asuhan',module:'asuhan',args:0},getAnthroFormulaDetail:{role:'asuhan',module:'asuhan',args:1},getAnthroSimulationCatalog:{role:'asuhan',args:0},runAnthroSimulationCase:{role:'asuhan',args:1},runAnthroSimulationInput:{role:'asuhan',module:'asuhan',args:1},calculateAnthro:{role:'asuhan',args:1},getAnthroAdmin:{role:'admin',module:'asuhan',args:0},previewAnthroImport:{role:'admin',module:'asuhan',args:1},importAnthroDrafts:{role:'admin',module:'asuhan',args:1,write:true},getAnthroVersion:{role:'admin',module:'asuhan',args:1},simulateAnthro:{role:'admin',module:'asuhan',args:1},saveAnthroDraft:{role:'admin',module:'asuhan',args:1,write:true},previewAnthroPublication:{role:'admin',module:'asuhan',args:0},publishAnthroBatch:{role:'admin',module:'asuhan',args:1,write:true},publishAnthro:{role:'admin',module:'asuhan',args:1,write:true},deactivateAnthro:{role:'admin',module:'asuhan',args:1,write:true}
 });
 export function authorizeMethod(method,args,actor){
   if(!Object.hasOwn(API,method))throw new AppError('Fungsi tidak ditemukan.',404);
   const spec=API[method];
-  if(!actor?.uid||(!actor.asuhan&&!actor.suhu)|| (spec.role!=='any'&&!actor[spec.role]))throw new AppError('Akses ditolak.',403);
+  if(!actor?.uid||(actor.asuhan!==true&&actor.suhu!==true)|| (spec.role!=='any'&&actor[spec.role]!==true))throw new AppError('Akses ditolak.',403);
   if(!Array.isArray(args)||args.length>spec.args||(!spec.optional&&args.length!==spec.args))throw new AppError('Parameter tidak valid.');
   const module=spec.moduleArg?args[0]?.module:spec.module;
   if((spec.moduleArg||spec.module)&&(!['asuhan','suhu'].includes(module)||actor[module]!==true))throw new AppError('Akses ditolak. Hak modul diperlukan.',403);
@@ -39,11 +39,12 @@ export function formatDate(date,tz,format){
 }
 function asuhanNames(method,arg,env){
   switch(method){
+   case 'getAdultReferences':return [...masters,MASTER_CONFIG];
    case 'getDaftarRuangan':return ['Ruangan',MASTER_CONFIG];
    case 'getDaftarNutrisionis':return ['Nama_Nutrisionis',MASTER_CONFIG];
 
    case 'getRiwayatDewasa':case 'cariPasienDewasaByRM':return [adult];
-   case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','false').toLowerCase()==='true'?[adult]:null;
+   case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'?[adult]:null;
 
    case 'hitungGiziDewasa':return [...masters,adult,MASTER_CONFIG];
    case 'getMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
@@ -70,12 +71,13 @@ async function loadSuhu(client,env,book,method,arg){
   if(method==='getAuditHistory'){await book.load(client,[AUDIT_SHEET]);return;}
   const adminOnly=['getMasterAdmin','setMasterAdmin','setTemperatureSchedule','setTemperatureLimit'].includes(method);
   // Legacy staff master is for historical filters and master administration only.
-  const legacy=method==='getSuhuData'||['getMasterAdmin','setMasterAdmin','previewMasterRename','renameMasterAdmin'].includes(method);
-  await book.load(client,[...tempMaster,...(legacy?['Pencatat_Suhu']:[]),MASTER_CONFIG,TEMP_CONFIG,...(['getDashboardData','getMasterAdmin','setTemperatureSchedule','renameMasterAdmin'].includes(method)?[SCHEDULE_CONFIG]:[])]);
+  const legacy=(method==='getSuhuData'&&arg?.recentOnly!==true)||['getMasterAdmin','setMasterAdmin','previewMasterRename','renameMasterAdmin'].includes(method);
+  await book.load(client,[...tempMaster,...(legacy?['Pencatat_Suhu']:[]),MASTER_CONFIG,TEMP_CONFIG,...(['getDashboardData','getMasterAdmin','setTemperatureSchedule','renameMasterAdmin'].includes(method)||(method==='getSuhuData'&&arg?.dashboard===true)?[SCHEDULE_CONFIG]:[])]);
   if(API[method]?.write)await book.load(client,[AUDIT_SHEET],{headerOnly:true});
   if(adminOnly)return;
   const mode=config(env,'TEMP_STORAGE_MODE','PER_ROOM').toUpperCase();
-  if(mode==='CENTRAL'){await book.load(client,['Pencatatan_Suhu']);return;}
+  const referencesOnly=(method==='getAppData'&&arg?.referenceOnly===true)||method==='getConfigurationStatus';
+  if(mode==='CENTRAL'){await book.load(client,['Pencatatan_Suhu'],referencesOnly?{headerRow:true}:undefined);return;}
   if(mode!=='PER_ROOM')throw new AppError('Mode penyimpanan suhu tidak valid.');
   const master=book.getSheetByName('List_Ruangan');
   if(!master||master.getLastRow()<1)return; // The core supplies master validation/error.
@@ -85,10 +87,12 @@ async function loadSuhu(client,env,book,method,arg){
   const selected=(method==='saveTemperatureRecord'||method==='getSuhuData')&&typeof arg?.ruangan==='string'&&arg.ruangan.trim()!==''?arg.ruangan.trim():null;
   const allowed=(selected?rooms.filter(r=>r===selected):rooms).map(norm).filter(x=>!['list_ruangan','pencatat_suhu','pencatatan_suhu'].includes(x)&&!/^si_papi_/.test(x));
   const names=book.getSheets().filter(s=>allowed.includes(norm(s.getName()))).map(s=>s.getName());
-  await book.load(client,names);
+  await book.load(client,names,referencesOnly?{headerRow:true}:undefined);
 }
 export async function executeRpc(method,args,actor,env,{client,write=false,logger=console}={}){
   const spec=authorizeMethod(method,args,actor);
+  if(method==='getAppData'&&args.length&&(!args[0]||typeof args[0]!=='object'||Array.isArray(args[0])||Object.keys(args[0]).length!==1||args[0].referenceOnly!==true))throw new AppError('Parameter tidak valid.');
+  if(method==='getSuhuData'&&args[0]?.recentOnly===true&&(!args[0].ruangan||args[0].dashboard===true||args[0].deviationOnly===true||args[0].from||args[0].to||args[0].petugas))throw new AppError('Parameter riwayat terakhir tidak valid.');
   if(Boolean(spec.write)!==write)throw new AppError('Jalur operasi tulis tidak valid.',403);
   const tz=config(env,'APP_TIMEZONE','Asia/Makassar');validateTimezone(tz);
   const clientInstance=client||new GoogleSheetsClient(env);
@@ -105,7 +109,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
     }
   };
   // Read only the sheets needed for the permitted endpoint and selected module.
-  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan);if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
+  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan,method==='getDaftarReferensiPESDewasa'?{diagnosisOnly:true}:undefined);if(method==='getAdultReferences'&&config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'){try{await book.load(clientInstance,[adult],{diagnosisOnly:true});}catch{/* Optional suggestions remain unavailable; master references still load. */}}if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
   if(suhu)await stage('suhu',book=>loadSuhu(clientInstance,env,book,method,args[0]));
   const runtime={
     actor,timezone:tz,prop:(name,fallback)=>config(env,name,fallback),

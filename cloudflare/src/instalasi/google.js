@@ -1,5 +1,6 @@
 import {AppError} from './errors.js';
 import {encode64} from '../auth.js';
+import {readWithBackoff,boundedSheetsJson,MAX_SHEETS_BYTES} from '../sheets-read.js';
 const b64url=bytes=>encode64(new Uint8Array(bytes));
 const encoder=new TextEncoder(), oauth='https://oauth2.googleapis.com/token', scope='https://www.googleapis.com/auth/spreadsheets';
 const tokenCache=new Map();
@@ -36,26 +37,18 @@ export async function googleToken(env,fetcher=fetch){
   if(!res.ok)throw new AppError('Autentikasi database Google gagal. Periksa service account.',503);
   let result;try{result=await res.json();}catch{throw new AppError('Autentikasi Google: respons token tidak valid.',503);}
   if(typeof result.access_token!=='string'||!result.access_token||!Number.isFinite(Number(result.expires_in)))throw new AppError('Autentikasi Google: respons token tidak valid.',503);
+  if(tokenCache.size>=8&&!tokenCache.has(cacheKey))tokenCache.delete(tokenCache.keys().next().value);
   tokenCache.set(cacheKey,{token:result.access_token,exp:Date.now()+Math.min(3600,Number(result.expires_in))*1000});
   return result.access_token;
 }
-const MAX_BYTES=24*1024*1024;
-async function boundedJson(response){
-  if(Number(response.headers.get('content-length'))>MAX_BYTES)throw new AppError('Dataset terlalu besar untuk satu permintaan. Hubungi administrator untuk optimasi riwayat.',413);
-  if(!response.body)return {};
-  const reader=response.body.getReader(),parts=[];let size=0;
-  try{
-    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw new AppError('Dataset terlalu besar untuk satu permintaan. Hubungi administrator.',413);}parts.push(value);}
-  }finally{reader.releaseLock();}
-  const buf=new Uint8Array(size);let offset=0;for(const p of parts){buf.set(p,offset);offset+=p.byteLength;}
-  try{return JSON.parse(new TextDecoder().decode(buf));}catch{throw new AppError('Google Sheets - respons database tidak valid.',502);}
-}
+const tooLarge=()=>new AppError('Dataset terlalu besar untuk satu permintaan. Hubungi administrator untuk optimasi riwayat.',413);
+const invalid=()=>new AppError('Google Sheets - respons database tidak valid.',502);
 export class GoogleSheetsClient {
   constructor(env,fetcher=(...args)=>fetch(...args)){this.env=env;this.fetcher=(...args)=>fetcher(...args);this.token=null;}
-  async request(path,{method='GET',body}={}){
+  async request(path,{method='GET',body,onBytes}={}){
     this.token ||= await safeStep('autentikasi token',()=>googleToken(this.env,this.fetcher));
     const send=()=>this.fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+path,{method,headers:{Authorization:'Bearer '+this.token,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'manual',signal:AbortSignal.timeout(25000)});
-    const res=await (method==='GET'?safeStep('koneksi API',send):send());
+    const res=await (method==='GET'?safeStep('koneksi API',()=>readWithBackoff(send)):send());
     if(res.status>=300&&res.status<400)throw new AppError('Google Sheets menolak pengalihan HTTP.',502);
     if(!res.ok){
       if(res.status===403||res.status===404)throw new AppError('Database tidak dapat diakses. Periksa ID dan izin service account.',503);
@@ -63,21 +56,26 @@ export class GoogleSheetsClient {
       if(method==='POST')throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);
       throw new AppError('Google Sheets menolak pembacaan data (HTTP '+res.status+').',502);
     }
-    return method==='GET'?safeStep('baca respons API',()=>boundedJson(res)):boundedJson(res);
+    const decode=()=>boundedSheetsJson(res,tooLarge,invalid,onBytes);
+    return method==='GET'?safeStep('baca respons API',decode):decode();
   }
   validId(id){if(typeof id!=='string'||!(/^[A-Za-z0-9_-]{10,200}$/.test(id)))throw new AppError('Konfigurasi ID database belum valid.',503);return id;}
   metadata(id){
     const query=new URLSearchParams({fields:'properties(timeZone),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount),sheetType))'});
     return this.request(this.validId(id)+'?'+query);
   }
-  async readSheets(id,names,{headerOnly=false}={}){
+  async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false}={}){
     if(!names.length)return [];
-    const all=[];
+    const all=[];let bytes=0,cells=0;
     // Metadata and data fetched by exact user-independent sheet names. No direct arbitrary range RPC.
     for(let i=0;i<names.length;i+=12){
       const query=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,effectiveFormat(numberFormat(type))))))'});
-      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'"+(headerOnly?"!A1:E1":""));
-      const res=await this.request(this.validId(id)+'?'+query);
+      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'"+(headerRow?"!1:1":headerOnly?"!A1:E1":diagnosisOnly?"!R:R":""));
+      const res=await this.request(this.validId(id)+'?'+query,{onBytes:n=>{bytes+=n;if(bytes>MAX_SHEETS_BYTES)throw tooLarge();}});
+      for(const sh of res.sheets||[])for(const block of sh.data||[])for(const row of block.rowData||[]){
+        cells+=(row.values||[]).length;
+        if(cells>750000)throw tooLarge();
+      }
       all.push(...(res.sheets||[]));
     }
     return all;

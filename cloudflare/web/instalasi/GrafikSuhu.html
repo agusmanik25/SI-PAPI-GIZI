@@ -1,26 +1,261 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--><!--INCLUDE:NativeChart--></head><body>
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--><!--INCLUDE:TemperaturePlot--><!--INCLUDE:TemperatureReport-->
+<style>
+.temperature-filter{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+.temp-presets{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 17px}.temp-presets button{font-size:13px;padding:8px 12px}.temp-presets button[aria-pressed=true]{background:#086269;color:#fff!important;border-color:#086269}
+.temp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+.temp-tile{padding:14px;border:1px solid var(--line);background:var(--white);border-radius:12px;min-width:0}.temp-tile strong{display:block;font-size:clamp(18px,2.7vw,28px);line-height:1.3;font-variant-numeric:tabular-nums;margin-top:5px;overflow-wrap:anywhere}
+.temp-tile small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.temp-section-detail{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.temp-section-detail .field{margin:0;flex:1 1 190px;min-width:0}
+.temp-chart-shell{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px;background:#fff}
+.temp-chart-shell canvas{display:block;max-width:100%;touch-action:pan-y}
+.temp-tip{padding:10px 14px;border:1px solid var(--line);border-radius:9px;margin:8px 0;font-size:13px;overflow-wrap:anywhere;background:var(--white)}
+.temp-legend{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0;align-items:center}.temp-key{display:inline-flex;align-items:center;gap:5px;font-size:13px;overflow-wrap:anywhere}.temp-swatch{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none}
+.temp-compare-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:5px;margin:8px 0}.temp-compare-list label{display:flex;align-items:center;gap:7px;min-height:35px;overflow-wrap:anywhere}.temp-compare-list input{width:auto!important;min-height:0!important}
+.temp-status{display:inline-block;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:650}.temp-good{color:#17623c;background:#dff3e5}.temp-bad{color:#9d272e;background:#fde7e9}.temp-warn{color:#81530e;background:#fff2d5}.temp-neutral{color:#455d65;background:#eaf0f2}
+html[data-sipapi-theme=dark] .temp-good{color:#d5f5df;background:#204a3e}html[data-sipapi-theme=dark] .temp-bad{color:#ffd5df;background:#5b333c}html[data-sipapi-theme=dark] .temp-warn{color:#ffe6b5;background:#504227}html[data-sipapi-theme=dark] .temp-neutral{color:#d6e6e9;background:#34474e}
+.temp-bars{display:grid;gap:8px}.temp-bar{display:grid;grid-template-columns:minmax(100px,1fr) minmax(70px,2fr) minmax(100px,auto);align-items:center;gap:8px;font-size:13px}.temp-bar span{overflow-wrap:anywhere}.temp-bar progress{width:100%;accent-color:#b4232a;height:14px}
+.temp-heat{font-size:12px;border-collapse:separate;border-spacing:2px}.temp-heat th{font-size:11px;padding:6px;text-align:center;white-space:nowrap}.temp-heat th:first-child{position:sticky;left:0;z-index:1;background:var(--white);text-align:left;min-width:130px;white-space:normal}.temp-heat td{padding:2px;border:none;text-align:center}.temp-heat button{border:1px solid transparent;border-radius:5px;font:600 12px system-ui;min-height:33px;min-width:43px;cursor:pointer;padding:3px 5px}.temp-heat button:focus-visible{outline:3px solid #087c83;outline-offset:1px}
+.temp-detail[hidden],.temp-tip[hidden],#compareControls[hidden]{display:none!important}
+@media(max-width:900px){.temperature-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.temp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.temperature-filter{grid-template-columns:minmax(0,1fr)}.temp-bar{grid-template-columns:1fr 1fr}.temp-bar span:first-child{grid-column:1/-1}.temp-tile{padding:10px}}
+</style></head><body>
 <!--SIPAPI_NAV-->
-
-<main class="wrap"><div class="topline"><div class="intro" style="margin:0"><div class="eyebrow">Pemantauan suhu</div><h1>Grafik & riwayat suhu</h1><p>Bandingkan pengukuran tanpa mencampur seri antar-ruangan.</p></div><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a></div>
-<section class="panel"><form id="filters" class="filter-row"><div class="field" style="margin:0"><label for="room">Ruangan / alat</label><select id="room"><option value="">Semua ruangan</option></select></div><div class="field" style="margin:0"><label for="staff">Petugas</label><select id="staff"><option value="">Semua petugas</option></select></div><div class="field" style="margin:0"><label for="from">Tanggal mulai</label><input id="from" type="date"></div><div class="field" style="margin:0"><label for="to">Tanggal akhir</label><input id="to" type="date"></div><button class="btn" type="submit" id="load">Terapkan filter</button></form><div id="status" class="notice" role="status">Memuat pengukuran…</div><div class="chartbox"><canvas id="chart" aria-label="Grafik pengukuran suhu per ruangan" role="img"></canvas></div><div id="chartNotice" class="hint"></div></section>
-<section class="panel section-space"><div class="topline"><h2 style="margin:0">Riwayat pengukuran</h2><span id="count" class="hint">—</span></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Ruangan / alat</th><th>Suhu (°C)</th><th>Petugas</th><th>Keterangan</th><th>Status suhu (batas saat ini)</th></tr></thead><tbody id="records"><tr><td colspan="6">Memuat data…</td></tr></tbody></table></div><div class="actions section-space"><button class="btn" id="exportRaw" disabled>Excel riwayat</button><button class="btn secondary" id="printRaw" disabled>Cetak riwayat</button><button class="btn secondary" id="prev">Sebelumnya</button><span id="pageLabel" class="hint"></span><button class="btn secondary" id="next">Berikutnya</button></div></section>
-<section class="panel section-space"><div class="topline"><div><h2 style="margin:0">Rekap suhu</h2><p class="hint">Jumlah, nilai minimum, maksimum, rata-rata dan jumlah di luar batas saat ini.</p></div><div class="field"><label for="period">Periode rekap</label><select id="period"><option value="day">Harian</option><option value="month">Bulanan</option></select></div></div><div id="summaryCount" class="notice" role="status"></div><div class="tablewrap"><table><thead><tr><th>Periode</th><th>Ruangan / alat</th><th>Catatan</th><th>Nilai valid</th><th>Min °C</th><th>Maks °C</th><th>Rata-rata °C</th><th>Di luar batas</th><th>Tanpa batas</th></tr></thead><tbody id="summaryRows"></tbody></table></div><div class="actions section-space"><button class="btn" id="exportSummary" disabled>Excel rekap</button><button class="btn secondary" id="printSummary" disabled>Cetak rekap</button></div></section></main><section id="tempPrint" class="report-print"></section>
+<main class="wrap">
+<div class="topline"><div class="intro" style="margin:0"><div class="eyebrow">Pemantauan suhu</div><h1>Grafik & riwayat suhu</h1><p>Pantau suhu aktual, tren dan kelengkapan pencatatan per ruangan atau alat.</p></div><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a></div>
+<section class="panel" aria-label="Filter pengukuran">
+ <div class="temp-presets" id="presets" aria-label="Rentang tanggal">
+  <button type="button" class="btn secondary" data-days="1" aria-pressed="false">Hari ini</button><button type="button" class="btn secondary" data-days="7" aria-pressed="false">7 hari</button><button type="button" class="btn secondary" data-days="30" aria-pressed="true">30 hari</button><button type="button" class="btn secondary" data-days="90" aria-pressed="false">90 hari</button><button type="button" class="btn secondary" data-days="365" aria-pressed="false">1 tahun (365 hari)</button><button type="button" class="btn secondary" data-days="custom" aria-pressed="false">Periode khusus</button><button type="button" class="btn secondary" data-days="all" aria-pressed="false">Seluruh riwayat</button>
+ </div>
+ <form id="filters" class="filter-row temperature-filter"><div class="field" style="margin:0"><label for="room">Ruangan / alat</label><select id="room"><option value="">Semua ruangan</option></select></div><div class="field" style="margin:0"><label for="staff">Petugas</label><select id="staff"><option value="">Semua petugas</option></select></div><div class="field" style="margin:0"><label for="from">Tanggal mulai</label><input id="from" type="date"></div><div class="field" style="margin:0"><label for="to">Tanggal akhir</label><input id="to" type="date"></div><button class="btn" type="submit" id="load">Terapkan filter</button></form>
+ <div id="status" class="notice" role="status">Memuat pengukuran…</div>
+</section>
+<section class="panel section-space" aria-labelledby="chartTitle">
+ <div class="topline"><div><h2 id="chartTitle">Tren suhu</h2><p id="chartPeriod" class="hint">—</p></div><button type="button" class="btn secondary" id="printGraph" disabled>Cetak grafik / PDF</button></div>
+ <div class="temp-section-detail">
+  <div class="field"><label for="chartRoom">Fokus ruangan / alat</label><select id="chartRoom" disabled><option value="">Pilih ruangan</option></select></div>
+  <div class="field"><label for="plotView">Jenis grafik</label><select id="plotView"><option value="auto">Otomatis menurut periode</option><option value="raw">Pengukuran aktual</option><option value="day">Tren minimum–maksimum harian</option><option value="month">Tren minimum–maksimum bulanan</option></select></div>
+ </div>
+ <details id="compareControls" hidden><summary>Bandingkan peralatan (maksimal 4 seri)</summary><p class="hint">Pilih alat sejenis. Batas setiap alat dievaluasi sendiri; pita batas bersama tidak digambar saat membandingkan.</p><div id="compareList" class="temp-compare-list"></div></details>
+ <div id="metrics" class="temp-tiles" aria-live="polite"></div>
+ <div id="chartLimit" class="hint"></div>
+ <div class="temp-chart-shell"><canvas id="chart" aria-label="Grafik suhu, pilih titik untuk melihat rincian; rincian tanggal dapat diakses di bawah grafik" role="img"></canvas></div>
+ <div id="chartLegend" class="temp-legend"></div>
+ <div id="chartTip" class="temp-tip" role="status" hidden></div><div id="chartNotice" class="hint"></div>
+ <div class="temp-section-detail section-space"><div class="field"><label for="detailDate">Rincian pengukuran tanggal</label><input id="detailDate" type="date"></div><button type="button" class="btn secondary" id="showDetail" disabled>Lihat pengukuran</button></div>
+ <section id="detailsPanel" class="temp-detail section-space" hidden><div class="topline"><h2 id="detailTitle">Rincian</h2><button type="button" id="closeDetail" class="btn secondary">Tutup</button></div><div id="detailStatus" class="notice" role="status"></div><div class="tablewrap"><table><thead><tr><th>Waktu WITA</th><th>Suhu (°C)</th><th>Petugas</th><th>Keterangan</th><th>Status</th></tr></thead><tbody id="detailRows"></tbody></table></div></section>
+</section>
+<div class="layout section-space">
+ <section class="panel"><h2>Penyimpangan per ruangan</h2><p class="hint">Jumlah nilai di luar batas dari semua catatan terbaca dalam filter, menggunakan batas saat ini. Tidak termasuk alat tanpa batas.</p><div id="deviationBars" class="temp-bars"></div><div id="deviationNotice" class="hint"></div></section>
+ <section class="panel"><h2>Ringkasan hari pengukuran</h2><p class="hint" id="daySummaryScope">Fokus ruangan pada grafik.</p><div id="daySummary" class="temp-bars"></div><p class="hint">Hari yang seluruh nilai tercatat dalam batas tidak otomatis berarti jadwal pencatatan lengkap.</p></section>
+</div>
+<section class="panel section-space" aria-labelledby="report30Title"><div class="topline"><div><h2 id="report30Title">Laporan lengkap 30 hari</h2><p class="hint">Grafik tren harian dan tabel pengisian setiap tanggal, termasuk semua slot jadwal, semua petugas, catatan kosong, dan keterangan. Satu ruangan / alat sesuai fokus grafik.</p></div></div><div class="temp-section-detail"><div class="field"><label for="report30End">Tanggal akhir laporan (WITA)</label><input id="report30End" type="date"></div><button type="button" class="btn" id="print30" disabled>Cetak PDF lengkap 30 hari</button><button type="button" class="btn secondary" id="excel30" disabled>Excel tabel 30 hari</button></div><div id="report30Scope" class="hint section-space"></div><div id="report30Status" class="notice" role="status"></div></section>
+<section class="panel section-space"><div class="topline"><h2 style="margin:0">Kelengkapan pencatatan per ruangan</h2><span class="hint" id="heatRange">—</span></div><p class="hint">Maksimal 30 hari terakhir dalam filter, ruangan aktif, dibandingkan dengan <strong>jadwal yang berlaku saat ini</strong>. Hasil masa lalu adalah evaluasi retrospektif, bukan bukti kepatuhan terhadap jadwal lama. Angka = slot tercatat / slot jatuh tempo WITA; semua petugas harus dipilih.</p><div class="temp-legend"><span class="temp-status temp-good">Lengkap</span><span class="temp-status temp-warn">Sebagian</span><span class="temp-status temp-bad">Belum ada catatan valid</span><span class="temp-status temp-neutral">Belum waktu / tidak tersedia</span></div><div id="heatNotice" class="notice" role="status"></div><div class="tablewrap"><table class="temp-heat"><thead id="heatHead"></thead><tbody id="heatRows"></tbody></table></div></section>
+<section class="panel section-space"><div class="topline"><h2 style="margin:0">Riwayat pengukuran</h2><div class="field" style="margin:0"><label for="historyView">Tampilkan</label><select id="historyView" disabled><option value="all">Semua catatan</option><option value="outside">Hanya penyimpangan</option></select></div><span id="count" class="hint">—</span></div><div id="historyNotice" class="notice" role="status"></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Ruangan / alat</th><th>Suhu (°C)</th><th>Petugas</th><th>Keterangan</th><th>Status suhu (batas saat ini)</th></tr></thead><tbody id="records"><tr><td colspan="6">Memuat data…</td></tr></tbody></table></div><div class="actions section-space"><button class="btn" id="exportRaw" disabled>Excel riwayat</button><button class="btn secondary" id="printRaw" disabled>Cetak riwayat</button><button class="btn secondary" id="prev">Sebelumnya</button><span id="pageLabel" class="hint"></span><button class="btn secondary" id="next">Berikutnya</button></div></section>
+<section class="panel section-space"><div class="topline"><div><h2 style="margin:0">Rekap suhu</h2><p class="hint">Jumlah catatan dan statistik seluruh data terbaca sesuai filter (batas saat ini).</p></div><div class="field"><label for="period">Periode rekap</label><select id="period"><option value="day">Harian</option><option value="month">Bulanan</option></select></div></div><div id="summaryCount" class="notice" role="status"></div><div class="tablewrap"><table><thead><tr><th>Periode</th><th>Ruangan / alat</th><th>Catatan</th><th>Nilai valid</th><th>Min °C</th><th>Maks °C</th><th>Rata-rata °C</th><th>Di luar batas</th><th>Tanpa batas</th></tr></thead><tbody id="summaryRows"></tbody></table></div><div class="actions section-space"><button class="btn" id="exportSummary" disabled>Excel rekap</button><button class="btn secondary" id="printSummary" disabled>Cetak rekap</button></div></section>
+</main><section id="tempPrint" class="report-print"></section>
 <!--INCLUDE:Client--><!--INCLUDE:Reports-->
 <script>
-let chart=null, records=[], page=0, daily=null,monthly=null,ready=false,loading=false,desc="";const pageSize=50;
-function renderTable(){const n=Math.max(1,Math.ceil(records.length/pageSize));page=Math.min(Math.max(page,0),n-1);fillTable($('records'),records.slice(page*pageSize,(page+1)*pageSize),['timestamp','ruangan',r=>formatTemp(r.suhu),'petugas','keterangan','statusSuhu']);$('pageLabel').textContent='Halaman '+(page+1)+' dari '+n;$('prev').disabled=page===0;$('next').disabled=page>=n-1;}
-function renderChart(){if(chart){chart.destroy();chart=null;}if(!window.Chart){$('chartNotice').textContent='Grafik tidak dapat dimuat. Tabel tetap tersedia.';return;}const rows=records.filter(r=>r.suhu!==null&&Number.isFinite(r.suhu));if(!rows.length){$('chartNotice').textContent='Tidak ada nilai suhu yang dapat diplot.';return;}$('chartNotice').textContent='Nilai kosong/tidak valid tidak diplot. Sumbu X menunjukkan urutan pencatatan (jarak waktu tidak proporsional). Tanggal tanpa jam ditampilkan sesuai tanggal yang tercatat.';
-const labels=[...new Set(rows.map(r=>r.timestamp))].sort();const rooms=[...new Set(rows.map(r=>r.ruangan))];const colors=['#087c83','#b65b1d','#6152c2','#16703d','#b43765','#416daf'];const datasets=rooms.map((room,i)=>({label:room,data:rows.filter(r=>r.ruangan===room).slice().reverse().map(r=>({x:r.timestamp,y:r.suhu})),borderColor:colors[i%colors.length],backgroundColor:colors[i%colors.length],spanGaps:true,pointRadius:2,tension:.12}));chart=new Chart($('chart'),{type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',intersect:false},scales:{x:{type:'category',ticks:{maxTicksLimit:8}},y:{title:{display:true,text:'Suhu (°C)'}}},plugins:{legend:{position:'bottom'}}}});}
-const rawHeads=['Waktu WITA','Ruangan / alat','Suhu (°C)','Petugas','Keterangan','Status suhu (batas saat ini)'], sumHeads=['Periode','Ruangan / alat','Catatan','Nilai valid','Min °C','Maks °C','Rata-rata °C','Di luar batas','Tanpa batas'];
+let plot=null,plotModel=null,records=[],history=[],historyTotal=0,historyTruncated=false,historyReady=false,page=0,daily=null,monthly=null,dashboard=null,ready=false,loading=false,printing=false,report30Busy=false,desc='',query=null,rawTruncated=false,detailEpoch=0,historyEpoch=0,presetBusy=false,preset='30';
+const pageSize=50,rawHeads=['Waktu WITA','Ruangan / alat','Suhu (°C)','Petugas','Keterangan','Status suhu (batas saat ini)'],sumHeads=['Periode','Ruangan / alat','Catatan','Nilai valid','Min °C','Maks °C','Rata-rata °C','Di luar batas','Tanpa batas'];
 const rawRow=r=>[r.timestamp,r.ruangan,r.suhu,r.petugas,r.keterangan,r.statusSuhu],sumRow=r=>[r.periode,r.ruangan,r.jumlah,r.valid,r.min,r.max,r.mean,r.luarBatas,r.tanpaBatas];
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
+const numText=v=>tempNum(v)?v.toLocaleString('id-ID',{maximumFractionDigits:3}):'—';
+function setPreset(id){preset=id;document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.days===id)));}
+function presetRange(today,days){return {from:tempDate(tempX(today)-(days-1)*TEMP_DAY),to:today};}
+function chosenView(){if($('plotView').value!=='auto')return $('plotView').value;const n=query?.from&&query?.to?Math.round((tempX(query.to)-tempX(query.from))/TEMP_DAY)+1:Infinity;return n<=7?'raw':n<=120?'day':'month';}
+function selectedRooms(){const a=$('chartRoom').value,others=[...$('compareList').querySelectorAll('input:checked')].map(x=>x.value).filter(x=>x!==a);return a?[a,...others.slice(0,3)]:[];}
+function focusRoom(){return dashboard?.overview.find(x=>x.room===$('chartRoom').value);}
+function chartViewName(v){return v==='raw'?'Pengukuran aktual':v==='day'?'Minimum, maksimum dan rata-rata harian':'Minimum, maksimum dan rata-rata bulanan';}
+function renderTable(){
+ const n=Math.max(1,Math.ceil(history.length/pageSize));page=Math.min(Math.max(page,0),n-1);
+ fillTable($('records'),historyReady?history.slice(page*pageSize,(page+1)*pageSize):[],['timestamp','ruangan',r=>formatTemp(r.suhu),'petugas','keterangan','statusSuhu'],historyReady?'Tidak ada catatan sesuai filter.':'Data belum tersedia.');
+ $('pageLabel').textContent='Halaman '+(page+1)+' dari '+n;$('prev').disabled=!historyReady||page===0;$('next').disabled=!historyReady||page>=n-1;
+ $('count').textContent=historyReady?history.length.toLocaleString('id-ID')+' dari '+historyTotal.toLocaleString('id-ID')+' data':'—';
+ $('exportRaw').disabled=$('printRaw').disabled=!ready||!historyReady||!history.length;
+}
+function historyResult(rows,total,truncated,warning=''){
+ history=rows;historyTotal=total;historyTruncated=truncated;historyReady=true;page=0;
+ status($('historyNotice'),[warning,truncated?'Maksimum 3.000 catatan terbaru. Persempit tanggal atau ruangan untuk riwayat lengkap.':''].filter(Boolean).join('\n'),truncated||warning?'warn':'');renderTable();
+}
+async function changeHistory(){
+ const epoch=++historyEpoch;if(!ready)return;
+ historyReady=false;history=[];renderTable();
+ if($('historyView').value==='all'){historyResult(records,query.total,rawTruncated);return;}
+ status($('historyNotice'),'Memuat penyimpangan…');
+ try{const r=must(await run('getSuhuData',{ruangan:query.ruangan,petugas:query.petugas,from:query.from,to:query.to,deviationOnly:true}));if(epoch===historyEpoch&&ready)historyResult(r.data,r.total,r.truncated,warnText(r));}
+ catch(e){if(epoch===historyEpoch)status($('historyNotice'),e.message,'error');}
+}
+function setupComparison(){
+ const primary=$('chartRoom').value,previous=new Set([...$('compareList').querySelectorAll('input:checked')].map(x=>x.value));
+ $('compareList').replaceChildren();const others=(dashboard?.overview||[]).filter(x=>x.room!==primary&&x.available&&x.valid);
+ $('compareControls').hidden=!others.length||!primary;
+ for(const row of others){const check=el('input');check.type='checkbox';check.value=row.room;check.checked=previous.has(row.room);check.setAttribute('aria-label','Bandingkan '+row.room);const label=el('label');label.append(check,el('span',row.room));$('compareList').append(label);check.addEventListener('change',()=>{if(selectedRooms().length>=4&&[...$('compareList').querySelectorAll('input:checked')].length>3){check.checked=false;status($('chartLimit'),'Maksimal 4 seri agar grafik tetap terbaca.','warn');}renderChart();});}
+ // Avoid retaining an illegal fourth comparison when the primary changes.
+ [...$('compareList').querySelectorAll('input:checked')].slice(3).forEach(c=>c.checked=false);
+}
+function tile(label,value,detail=''){const t=el('div',undefined,'temp-tile');t.append(el('span',label,'hint'),el('strong',value),el('small',detail));return t;}
+function renderMetrics(){
+ const a=focusRoom(),valid=a?.available&&a.valid>0;$('metrics').replaceChildren(
+  tile('Nilai terakhir (valid)',valid?numText(a.latest.suhu)+' °C':'—',valid?a.latest.timestamp+' WITA · '+a.latest.status:(a?.available===false?'Data tidak tersedia':'Tidak ada nilai valid')),
+  tile('Rata-rata periode',valid?numText(a.mean)+' °C':'—',valid?a.valid+' nilai valid':''),
+  tile('Minimum – maksimum',valid?numText(a.min)+' – '+numText(a.max)+' °C':'—'),
+  tile('Di luar batas',a?.available&&a.limit&&a.valid?a.outside+' / '+a.valid:'—',a?.available&&a.limit?'Batas saat ini':a?.available===false?'Data tidak tersedia':'Batas belum diatur'));
+ $('daySummaryScope').textContent=a?'Fokus: '+a.room+' · hanya hari dengan catatan dalam filter.':'Pilih ruangan.';
+ const day=$('daySummary');day.replaceChildren();
+ if(!a?.available||!a.recordedDays){day.append(el('p',a?.available===false?'Data tidak tersedia.':'Belum ada hari dengan catatan.','hint'));return;}
+ for(const [label,count,cls] of [['Seluruh nilai tercatat dalam batas',a.withinDays,'temp-good'],['Hari dengan penyimpangan',a.outsideDays,'temp-bad'],['Tidak dapat dinilai / nilai tidak lengkap',a.unknownDays,'temp-neutral']]){
+  const r=el('div',undefined,'temp-status '+cls);r.textContent=label+' · '+count+' hari';day.append(r);
+ }
+}
+function renderChart(){
+ if(plot){plot.destroy();plot=null;}
+ const rooms=selectedRooms(),view=chosenView(),seriesOverview=dashboard?.overview||[];
+ plotModel=temperaturePlotModel({records:ready?records:[],daily:ready?daily?.rows||[]:[],monthly:ready?monthly?.rows||[]:[],overview:seriesOverview,rooms,view,from:ready?query.from:'',to:ready?query.to:''});
+ plot=new TemperaturePlot($('chart'),$('chartTip'),plotModel,p=>openDetail(p.room,p.period));
+ $('chartTitle').textContent=chartViewName(view);$('chartPeriod').textContent=ready?(query.from||'Awal')+' – '+(query.to||'Akhir')+' · WITA':'—';
+ $('chartLegend').replaceChildren();
+ for(const s of plotModel.series){const sw=el('span','','temp-swatch');sw.style.background=s.color;const item=el('span',undefined,'temp-key');item.append(sw,el('span',s.room+(s.limit?' · batas '+numText(s.limit.min)+'–'+numText(s.limit.max)+' °C':' · batas belum diatur')));$('chartLegend').append(item);}
+ const limit=plotModel.limit;
+ $('chartLimit').textContent=rooms.length>1?'Perbandingan peralatan: evaluasi batas masing-masing alat, tanpa pita batas bersama.':limit?'Area hijau dan garis putus-putus: batas minimum '+numText(limit.min)+' °C, maksimum '+numText(limit.max)+' °C (konfigurasi saat ini).':'Batas suhu belum diatur atau ruangan belum dipilih.';
+ const limited=view==='raw'?rawTruncated:view==='day'?daily?.truncated:monthly?.truncated;
+ $('chartNotice').textContent=!ready?'Belum tersedia.':(view==='raw'?'Sumbu waktu WITA proporsional. Catatan tanpa jam/nilai valid tidak diplot; garis menghubungkan pengukuran, bukan sensor kontinu.':'Area berwarna dan garis vertikal menunjukkan minimum–maksimum; garis tengah rata-rata seluruh nilai valid per periode. Hari/bulan tanpa nilai tidak diisi nol.')+' Titik merah menunjukkan penyimpangan; pilih titik untuk rincian.'+(limited?' Grafik dibatasi oleh hasil baca (maks. 3.000 catatan/kelompok); pilih ruangan dan rentang yang lebih sempit.':'')+(dashboard?.partial?' Data parsial: periksa peringatan pembacaan.':'');
+ $('printGraph').disabled=!ready||plotModel.empty||printing||report30Busy;$('showDetail').disabled=!ready||!rooms.length;renderMetrics();syncReport30();
+}
+function renderBars(){
+ const box=$('deviationBars'),rows=dashboard?.overview||[];box.replaceChildren();
+ if(!rows.length){box.append(el('p','Belum tersedia.','hint'));return;}
+ for(const a of rows){const row=el('div',undefined,'temp-bar'),label=el('span',a.room);
+  if(a.available&&a.limit&&a.valid){const progress=el('progress');progress.max=a.valid;progress.value=a.outside;progress.setAttribute('aria-label',a.room+': '+a.outside+' penyimpangan dari '+a.valid+' nilai valid');row.append(label,progress,el('span',a.outside+' / '+a.valid));}
+  else row.append(label,el('span','—'),el('span',!a.available?'Data tidak tersedia':!a.limit?'Tanpa batas':'Tidak ada nilai valid'));
+  box.append(row);}
+ $('deviationNotice').textContent=dashboard?.partial?'Ringkasan data terbaca; terdapat baris/tab yang tidak bisa dibaca.':'';
+}
+function renderHeatmap(){
+ const heat=dashboard?.heatmap;const head=$('heatHead'),body=$('heatRows');head.replaceChildren();body.replaceChildren();$('heatRange').textContent='—';
+ if(!heat?.available){status($('heatNotice'),heat?.reason||'Belum tersedia.','warn');return;}
+ $('heatRange').textContent=heat.from+' – '+heat.to+' · WITA';
+ const tr=el('tr');tr.append(el('th','Ruangan / alat'));for(const d of heat.dates)tr.append(el('th',d.slice(8)+'/'+d.slice(5,7)));head.append(tr);
+ const names={complete:'Lengkap',partial:'Sebagian',missing:'Belum ada pengukuran valid',upcoming:'Belum waktu',unavailable:'Data tidak tersedia'},css={complete:'temp-good',partial:'temp-warn',missing:'temp-bad',upcoming:'temp-neutral',unavailable:'temp-neutral'};
+ for(const r of heat.rows){const line=el('tr');const header=el('th',r.room);header.scope='row';line.append(header);
+  for(const c of r.cells){const td=el('td'),label=c.state==='unavailable'?'?':c.due===0?'—':c.filled+'/'+c.due,btn=el('button',label,css[c.state]||'temp-neutral');btn.type='button';btn.title=r.room+' · '+c.date+' · '+names[c.state]+' · '+c.due+' slot jatuh tempo dari '+c.planned+' jadwal';btn.setAttribute('aria-label',btn.title);btn.disabled=c.state==='unavailable';btn.addEventListener('click',()=>openDetail(r.room,c.date));td.append(btn);line.append(td);}body.append(line);}
+ const warning=[!heat.rows.length?'Tidak ada ruangan aktif dalam filter.':'',heat.truncatedRooms?'Maksimal 100 ruangan ditampilkan; pilih satu ruangan.':'',heat.invalidRows?'Ada '+heat.invalidRows+' baris tanggal/ruangan tidak valid; jadwal tidak dapat dipastikan dari baris tersebut.':''].filter(Boolean).join(' ');
+ status($('heatNotice'),warning,warning?'warn':'');
+}
+async function openDetail(room,period){
+ if(!ready||!room||!/^\d{4}-\d{2}(?:-\d{2})?$/.test(period))return;
+ const start=period.length===7?period+'-01':period,end=period.length===7?tempMonthLast(period):period;
+ const from=query.from&&query.from>start?query.from:start,to=query.to&&query.to<end?query.to:end;
+ if(from>to){status($('chartTip'),'Tanggal di luar rentang filter.','warn');$('chartTip').hidden=false;return;}
+ const epoch=++detailEpoch;$('detailsPanel').hidden=false;$('detailTitle').textContent=room+' · '+period;$('detailDate').value=from;
+ fillTable($('detailRows'),[],['timestamp','suhu','petugas','keterangan','statusSuhu'],'Memuat rincian…');status($('detailStatus'),'Memuat rincian…');
+ try{const r=must(await run('getSuhuData',{ruangan:room,petugas:query.petugas,from,to}));if(epoch!==detailEpoch||!ready)return;
+  fillTable($('detailRows'),r.data,['timestamp',a=>formatTemp(a.suhu),'petugas','keterangan','statusSuhu'],'Tidak ada catatan pada periode ini.');
+  const warning=[warnText(r),r.truncated?'Maksimal 3.000 catatan; pilih tanggal yang lebih sempit.':''].filter(Boolean).join('\n');
+  status($('detailStatus'),r.data.length+' dari '+r.total+' data.'+(warning?' '+warning:''),warning?'warn':'ok');$('detailsPanel').scrollIntoView({block:'nearest'});
+ }catch(e){if(epoch===detailEpoch){fillTable($('detailRows'),[],['timestamp','suhu','petugas','keterangan','statusSuhu'],'Data tidak tersedia.');status($('detailStatus'),e.message,'error');}}
+}
+function closeDetail(){detailEpoch++;$('detailsPanel').hidden=true;$('detailRows').replaceChildren();}
 function summary(){return $('period').value==='day'?daily:monthly;}
 function renderSummary(){const r=summary(),rows=r?.rows||[];fillTable($('summaryRows'),rows,['periode','ruangan','jumlah','valid','min','max','mean','luarBatas','tanpaBatas']);status($('summaryCount'),r?rows.length+' dari '+r.total+' kelompok'+(r.truncated?' — rekap dibatasi 3.000 kelompok; persempit periode.':''):'Belum tersedia.',r?.truncated?'warn':'');$('exportSummary').disabled=!ready||!rows.length;$('printSummary').disabled=!ready||!rows.length;}
-function controls(){ $('exportRaw').disabled=!ready||!records.length;$('printRaw').disabled=!ready||!records.length;renderSummary();}
-function invalidate(){ready=false;records=[];daily=monthly=null;page=0;renderTable();renderChart();$('count').textContent='—';controls();}
-async function load(){if(loading)return;loading=true;const b=$('load');b.disabled=true;const filters=['room','staff','from','to'];filters.forEach(id=>$(id).disabled=true);invalidate();status($('status'),'Memuat pengukuran…');try{const query={ruangan:$('room').value,petugas:$('staff').value,from:$('from').value,to:$('to').value};const r=must(await run('getSuhuData',query));options($('room'),r.ruangan,'Semua ruangan');options($('staff'),r.petugas,'Semua petugas');records=r.data;daily=r.rekapHarian;monthly=r.rekapBulanan;ready=true;page=0;desc='WITA | '+(query.ruangan||'Semua ruangan')+' | '+(query.petugas||'Semua petugas')+' | '+(query.from||'Awal')+' – '+(query.to||'Akhir');renderTable();renderChart();$('count').textContent=records.length.toLocaleString('id-ID')+' dari '+r.total.toLocaleString('id-ID')+' data';const warnings=[warnText(r),r.truncated?'Maksimum 3.000 pengukuran terbaru ditampilkan dan diekspor; persempit periode untuk data lainnya.':''].filter(Boolean).join('\n');if(warnings)desc+=' | '+warnings;status($('status'),warnings||'Data riwayat dan rekap berhasil dimuat.',warnings?'warn':'ok');}catch(e){invalidate();status($('status'),e.message+' Periksa filter atau muat ulang.','error');}finally{loading=false;b.disabled=false;filters.forEach(id=>$(id).disabled=false);controls();}}
-$('filters').addEventListener('submit',e=>{e.preventDefault();load();});$('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};$('period').addEventListener('change',renderSummary);for(const id of ['room','staff','from','to'])$(id).addEventListener('change',()=>{invalidate();status($('status'),'Filter berubah. Terapkan filter untuk memuat laporan.','warn');});
+function controls(){ $('historyView').disabled=!ready;$('chartRoom').disabled=!ready;$('showDetail').disabled=!ready||!$('chartRoom').value;renderTable();renderSummary();}
+function invalidate(){ready=false;records=[];history=[];historyReady=false;daily=monthly=dashboard=null;query=null;rawTruncated=false;page=0;historyEpoch++;closeDetail();options($('chartRoom'),[],'Pilih ruangan');setupComparison();renderChart();renderBars();renderHeatmap();controls();status($('historyNotice'),'');}
+async function load(){
+ if(loading||printing)return;const b=$('load'),filters=['room','staff','from','to'];loading=true;b.disabled=true;filters.forEach(id=>$(id).disabled=true);document.querySelectorAll('[data-days]').forEach(x=>x.disabled=true);
+ const focus=$('chartRoom').value;
+ invalidate();status($('status'),'Memuat pengukuran…');
+ try{
+  const q={ruangan:$('room').value,petugas:$('staff').value,from:$('from').value,to:$('to').value,dashboard:true};
+  const r=must(await run('getSuhuData',q));
+  if(!r.dashboard||!Array.isArray(r.dashboard.overview))throw new Error('Dashboard belum tersedia pada versi backend.');
+  options($('room'),r.ruangan,'Semua ruangan');options($('staff'),r.petugas,'Semua petugas');
+  records=r.data;daily=r.rekapHarian;monthly=r.rekapBulanan;dashboard=r.dashboard;rawTruncated=r.truncated;query={...q,total:r.total};ready=true;page=0;
+  const available=dashboard.overview.map(x=>x.room);options($('chartRoom'),available,'Pilih ruangan');$('chartRoom').value=available.includes(focus)?focus:(q.ruangan||dashboard.overview.find(x=>x.available&&x.valid)?.room||available[0]||'');
+  $('detailDate').value=q.to||dashboard.today;$('detailDate').min=q.from||'';$('detailDate').max=q.to||'';$('report30End').value=q.to&&q.to<dashboard.today?q.to:dashboard.today;$('report30End').max=dashboard.today;
+  $('historyView').value='all';historyResult(records,r.total,r.truncated);setupComparison();
+  desc='WITA | '+(q.ruangan||'Semua ruangan')+' | '+(q.petugas||'Semua petugas')+' | '+(q.from||'Awal')+' – '+(q.to||'Akhir');
+  const warnings=[warnText(r),r.truncated?'Maksimum 3.000 pengukuran terbaru ditampilkan; rekap dan ringkasan dihitung dari seluruh data terbaca.':''].filter(Boolean).join('\n');if(warnings)desc+=' | '+warnings;
+  renderChart();renderBars();renderHeatmap();status($('status'),warnings||'Data berhasil dimuat.',warnings?'warn':'ok');
+ }catch(e){invalidate();status($('status'),e.message+' Periksa filter atau muat ulang.','error');}
+ finally{loading=false;b.disabled=false;filters.forEach(id=>$(id).disabled=false);document.querySelectorAll('[data-days]').forEach(x=>x.disabled=false);controls();}
+}
+async function applyPreset(id){
+ if(presetBusy||loading||printing)return;setPreset(id);
+ if(id==='custom'){ $('from').focus();return; }
+ if(id==='all'){$('from').value=$('to').value='';await load();return;}
+ presetBusy=true;document.querySelectorAll('[data-days]').forEach(b=>b.disabled=true);$('load').disabled=true;
+ try{const r=await run('getSessionInfo');if(!r?.today||!/^\d{4}-\d{2}-\d{2}$/.test(r.today))throw new Error('Tanggal WITA belum tersedia.');
+  const range=presetRange(r.today,Number(id));$('from').value=range.from;$('to').value=range.to;await load();
+ }catch(e){invalidate();status($('status'),e.message+' Tentukan rentang khusus dan coba lagi.','error');}
+ finally{presetBusy=false;document.querySelectorAll('[data-days]').forEach(b=>b.disabled=false);$('load').disabled=false;}
+}
+$('filters').addEventListener('submit',e=>{e.preventDefault();if(!presetBusy)load();});
+document.querySelectorAll('[data-days]').forEach(b=>b.addEventListener('click',()=>applyPreset(b.dataset.days)));
+$('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;renderTable();};$('period').addEventListener('change',renderSummary);
+for(const id of ['room','staff','from','to'])$(id).addEventListener('change',()=>{if(id==='from'||id==='to')setPreset('custom');invalidate();status($('status'),'Filter berubah. Terapkan filter untuk memuat laporan.','warn');});
+$('chartRoom').addEventListener('change',()=>{closeDetail();setupComparison();renderChart();});$('plotView').addEventListener('change',()=>{closeDetail();renderChart();});
+$('historyView').addEventListener('change',changeHistory);$('showDetail').onclick=()=>openDetail($('chartRoom').value,$('detailDate').value);$('closeDetail').onclick=closeDetail;
 function exportReport(name,headers,rows,note){try{downloadXlsx(name,[['SI-PAPI GIZI',note],headers,...rows]);}catch{status($('status'),'Ekspor gagal. Persempit filter dan coba kembali.','error');}}
-$('exportRaw').onclick=()=>{if(ready)exportReport('SI-PAPI-Riwayat-Suhu',rawHeads,records.map(rawRow),desc);};$('printRaw').onclick=()=>{if(ready)printReport('tempPrint','SI-PAPI GIZI — Riwayat pengukuran suhu',desc,rawHeads,records.map(rawRow));};
-$('exportSummary').onclick=()=>{if(ready&&summary())exportReport('SI-PAPI-Rekap-Suhu-'+$('period').value,sumHeads,summary().rows.map(sumRow),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini');};$('printSummary').onclick=()=>{if(ready&&summary())printReport('tempPrint','SI-PAPI GIZI — Rekap suhu '+($('period').value==='day'?'harian':'bulanan'),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini',sumHeads,summary().rows.map(sumRow));};
-load();
+function historyDesc(){return desc+($('historyView').value==='outside'?' | Hanya penyimpangan berdasarkan batas saat ini':'')+(historyTruncated?' | Riwayat dibatasi 3.000 catatan':'')+($('historyNotice').textContent?' | '+$('historyNotice').textContent:'');}
+$('exportRaw').onclick=()=>{if(ready&&historyReady)exportReport('SI-PAPI-Riwayat-Suhu',rawHeads,history.map(rawRow),historyDesc());};
+$('printRaw').onclick=()=>{if(ready&&historyReady&&!printing&&!report30Busy)printReport('tempPrint','SI-PAPI GIZI — Riwayat pengukuran suhu',historyDesc(),rawHeads,history.map(rawRow));};
+$('exportSummary').onclick=()=>{if(ready&&summary())exportReport('SI-PAPI-Rekap-Suhu-'+$('period').value,sumHeads,summary().rows.map(sumRow),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini');};
+$('printSummary').onclick=()=>{if(ready&&summary()&&!printing&&!report30Busy)printReport('tempPrint','SI-PAPI GIZI — Rekap suhu '+($('period').value==='day'?'harian':'bulanan'),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini',sumHeads,summary().rows.map(sumRow));};
+$('printGraph').onclick=async()=>{
+ if(!ready||!plotModel||plotModel.empty||printing||report30Busy)return;printing=true;$('printGraph').disabled=true;syncReport30();
+ const paper=$('tempPrint');
+ try{
+  const title=el('h2','RSMS · INSTALASI GIZI — '+chartViewName(plotModel.view));const descNode=el('p',desc+' | Dicetak '+witaDateTime()+' | Petugas cetak: '+($('reportActor')?.textContent||'—'));
+  const img=el('img');img.alt='Grafik suhu sesuai filter';img.style.cssText='display:block;width:100%;height:auto;margin:10px 0;break-inside:avoid';img.src=$('chart').toDataURL('image/png');
+  const legends=el('p',[...$('chartLegend').children].map(x=>x.textContent).join('; ')+' | '+$('chartLimit').textContent);const notes=el('p',$('chartNotice').textContent);
+  const table=el('table'),header=table.createTHead().insertRow();
+  ['Ruangan / alat','Nilai valid','Minimum °C','Maksimum °C','Rata-rata °C','Di luar batas'].forEach(text=>header.append(el('th',text)));
+  const tb=table.createTBody();for(const room of selectedRooms()){const a=dashboard.overview.find(x=>x.room===room);if(!a)continue;
+   const row=tb.insertRow();[a.room,a.available?a.valid:'Tidak tersedia',numText(a.min),numText(a.max),numText(a.mean),a.available&&a.limit?a.outside:'—'].forEach(v=>row.append(el('td',v)));}
+  paper.replaceChildren(title,descNode,img,legends,notes,table);
+  if(typeof img.decode==='function')await img.decode();
+  paper.classList.add('active');document.body.classList.add('printing');window.print();
+ }catch(e){status($('status'),'Grafik tidak dapat dicetak. Gunakan cetak rekap atau coba kembali.','error');}
+ finally{document.body.classList.remove('printing');paper.classList.remove('active');paper.replaceChildren();printing=false;$('printGraph').disabled=!ready||!plotModel||plotModel.empty;syncReport30();}
+};
+function syncReport30(){
+ const room=$('chartRoom').value,end=$('report30End').value;
+ const valid=ready&&!!room&&/^\d{4}-\d{2}-\d{2}$/.test(end)&&end<=dashboard.today&&Number.isFinite(tempX(end))&&tempDate(tempX(end))===end;
+ $('print30').disabled=$('excel30').disabled=!valid||report30Busy||printing;
+ $('report30End').disabled=!ready||report30Busy;$('printGraph').disabled=!ready||!plotModel||plotModel.empty||printing||report30Busy;
+ $('report30Scope').textContent=valid?room+' · '+presetRange(end,30).from+' – '+end+' · Semua petugas · Jadwal dan batas saat ini':'Pilih fokus ruangan / alat dan tanggal akhir laporan.';
+}
+$('report30End').addEventListener('change',()=>{status($('report30Status'),'');syncReport30();});
+async function export30(kind){
+ if(report30Busy||printing||$('print30').disabled)return;
+ const room=$('chartRoom').value,{from,to}=presetRange($('report30End').value,30);
+ report30Busy=true;syncReport30();status($('report30Status'),'Memuat semua pengukuran 30 hari…');
+ const paper=$('tempPrint');
+ try{
+  const r=must(await run('getSuhuData',{ruangan:room,petugas:'',from,to,dashboard:true}));
+  const report=temperatureReport30({response:r,room,from,to});
+  if(kind==='excel'){
+   downloadXlsx('SI-PAPI-Suhu-30-Hari-'+to,temp30ExcelRows(report),{temperatureGrid:true});
+  }else{
+   printing=true;
+   const title=el('h2','RSMS · INSTALASI GIZI — LAPORAN SUHU 30 HARI','temp30-title');
+   const metadata=temp30Metadata(report).map(t=>el('p',t,'temp30-meta'));
+   const canvas=document.createElement('canvas'),model=temperaturePlotModel({daily:report.daily,overview:[report.overview],rooms:[room],view:'day',from,to});
+   TemperaturePlot.prototype.draw.call({canvas,model,dots:[]},1100,2);
+   const img=el('img',undefined,'temp30-chart');img.alt='Grafik min, maksimum dan rata-rata harian';img.src=canvas.toDataURL('image/png');
+   const legend=el('p','Tren min–maks–rata-rata harian. Titik merah: penyimpangan; pita hijau: batas saat ini. Tanggal kosong tidak diplot.','temp30-notice');
+   const notices=report.notices.map(t=>el('p',t,'temp30-notice'));
+   const stamp=el('p','Dicetak '+witaDateTime()+' | Petugas cetak: '+($('reportActor')?.textContent||'—'),'temp30-notice');
+   const table=el('table',undefined,'temp30-grid'),header=table.createTHead().insertRow();
+   temp30Headers(report).forEach(t=>header.append(el('th',t)));
+   const tb=table.createTBody();for(const row of temp30Grid(report)){const tr=tb.insertRow();for(const v of row)tr.append(el('td',v));}
+   paper.replaceChildren(title,...metadata,img,legend,...notices,stamp,el('h2','Tabel pengisian lengkap'),table);
+   if(typeof img.decode==='function')await img.decode();
+   paper.classList.add('active','full30');document.body.classList.add('printing');window.print();
+  }
+  status($('report30Status'),kind==='excel'?'Tabel diekspor.':'Dialog cetak / simpan PDF dibuka.'+(r.dashboard.partial?' Periksa peringatan data parsial pada laporan.':''),'ok');
+ }catch(e){status($('report30Status'),e.message||'Laporan tidak dapat dibuat.','error');}
+ finally{document.body.classList.remove('printing');paper.classList.remove('active','full30');paper.replaceChildren();printing=false;report30Busy=false;syncReport30();}
+}
+$('print30').onclick=()=>export30('pdf');$('excel30').onclick=()=>export30('excel');
+applyPreset('30');
 </script></body></html>

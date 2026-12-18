@@ -48,7 +48,7 @@ test('signed HttpOnly cookie rejects changed signature, expiry, stale login',asy
 function setup({p={role:'user',active:true,accessNcp:true,accessApp2:false},authorized=true}={}){
  let assets=0,ops=0;
  const e={...env,ASSETS:{fetch:async(req)=>{assets++;return new Response(new URL(req.url).pathname);}},SHEETS_DB:{idFromName:()=>1,get:()=>({fetch:async()=>{ops++;return response({ok:true})}})}};
- const handler=makeWorker({read:async(raw)=>{if(!raw||!authorized)throw new Problem(401,'unauth');return 'tok';},verify:async()=>({uid:'test',p}),issue:async()=> 'cookie'});
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async(raw)=>{if(!raw||!authorized)throw new Problem(401,'unauth');return 'tok';},verify:async()=>({uid:'test',p}),issue:async()=> 'cookie'});
  const call=(path,{auth=false,method='GET',body,requestOrigin=origin}={})=>handler(new Request(origin+path,{method,headers:{...(auth?{Cookie:'x=1'}:{}),...(method==='POST'?{Origin:requestOrigin,'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})}),e);
  return{call,assets:()=>assets,ops:()=>ops};
 }

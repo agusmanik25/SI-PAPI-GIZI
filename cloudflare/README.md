@@ -156,11 +156,12 @@ Firebase di root. ZIP ini hanya menambah folder cloudflare/.
 
 ## 6. Set secret di Cloudflare Dashboard (bukan di GitHub)
 Worker > Settings > Variables and Secrets > Add. Pilih tipe **Secret**
-untuk ketiga nilai berikut; simpan/deploy perubahan sesuai petunjuk UI.
+untuk nilai berikut; simpan/deploy perubahan sesuai petunjuk UI.
 
-- SESSION_SECRET_V2: acak 64 karakter hex (32 byte). Buat dari terminal
+- SESSION_SECRET: acak 64 karakter hex (32 byte). Buat dari terminal
   lokal/Codespaces dengan `openssl rand -hex 32`. Salin langsung ke
   secret dashboard, jangan tampilkan ke chat/log/commit.
+- SESSION_SECRET_V2: kunci cookie sesi terpisah, 64 karakter hex. Pada instalasi yang sudah berjalan pertahankan nilai yang benar; tidak perlu rotasi untuk audit v1.4.7. SESSION_SECRET tetap diperlukan untuk pembatasan login username.
 - SIPAPI_SHEET_ID: ID spreadsheet UJI saja.
 - GOOGLE_SHEETS_CREDENTIALS_V2: seluruh isi file JSON service account Sheets
   yang telah dibuat (teks JSON, jangan diapit kutip tambahan, jangan tempel
@@ -227,3 +228,18 @@ Staging no-live-data; deployment pertama hanya untuk uji.
 
 ## Integrasi Instalasi Gizi RSMS v1.3.0
 Lihat [INTEGRASI-INSTALASI-V1.3.0.md](docs/INTEGRASI-INSTALASI-V1.3.0.md) untuk hak akses tambahan, konfigurasi database, deployment dan langkah uji penerimaan. Protokol aplikasi Status Gizi tetap sipapi-1.2.1.
+
+## Audit keamanan v1.4.7 (revisi terpadu, belum deployment)
+Lihat docs/AUDIT-KEAMANAN-V1.4.7.md untuk kebijakan 7 hari/8 jam, revokasi Worker, pengujian, batasan, dan prosedur sebelum rilis. Aturan firestore.rules yang diperbarui harus diuji dan dipasang secara terpisah melalui Firebase Console. Sesi lama mungkin memerlukan login ulang setelah patch.
+
+### Audit performa v1.4.7 revisi terpadu
+Baca [audit performa](docs/AUDIT-PERFORMA-V1.4.7.md) untuk penghematan request, kebijakan retry baca, antrean tulis, pembatasan respons, kuota, backup dan kriteria penerimaan. Tes lokal 281 lulus, 0 gagal. Tidak ada perubahan konfigurasi atau data produksi, belum deployment.
+
+### Audit integrasi akhir v1.4.7
+Baca [audit integrasi akhir](docs/AUDIT-INTEGRASI-V1.4.7.md). 287 tes otomatis lulus, termasuk enam integrasi melalui Worker dan simulasi penyimpanan; build template deterministik. Kompatibilitas pemasangan diuji terhadap empat basis lokal. Status: kandidat untuk ZIP, belum deployment. Uji browser, npm ci/dry-run Wrangler, aturan Firebase dan penerimaan klinis tetap diperlukan.
+
+### v1.4.7 Revisi Terpadu — paket akhir
+Lihat [catatan kandidat rilis](docs/UPDATE-V1.4.7-REVISI-TERPADU.md). Audit 1–8 dan patch PES disatukan; revisi kompatibilitas 302 tes lulus. Verifikasi tambahan Fenton LMS 2025 ditunda, dataset belum diaktifkan klinis. Periksa flag riwayat PES, aturan Firebase dan uji penerimaan lokal sebelum deployment.
+
+### Koreksi kompatibilitas commit 3b93fdc
+Berdasarkan lima file asli terverifikasi dari repository, transport pemantauan Status Gizi menggunakan `GOOGLE_SHEETS_CREDENTIALS_V2` secara eksklusif (tanpa fallback ke nama lama atau kredensial Instalasi). Pertahankan secret tersebut dan `SESSION_SECRET_V2` untuk cookie, serta `SESSION_SECRET` yang sudah digunakan pembatasan login username. Dokumentasi historis yang menyebut GOOGLE_SHEETS_CREDENTIALS mengacu pada salinan lama; ikuti konfigurasi V2 ini. Tidak perlu rotasi atau mengungkap nilai secret.

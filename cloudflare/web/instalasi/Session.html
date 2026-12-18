@@ -1,8 +1,14 @@
 <script>
-(()=>{const meta=document.querySelector('meta[name="sipapi-user"]');const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
-let pending=null;
+(()=>{const meta=document.querySelector('meta[name="sipapi-user"]'),view=document.querySelector('meta[name="sipapi-view"]')?.content,stamp=document.querySelector('meta[name="sipapi-access"]')?.content;const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
+let pending=null,stopped=false,checking=false,cover=null;
+function leave(){stopped=true;document.body.style.visibility='hidden';location.replace('/');}
+function lockScreen(){
+ document.body.style.visibility='hidden';
+ if(!cover){cover=document.createElement('div');cover.setAttribute('role','alert');cover.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;background:#f1f6f6;color:#18383e;display:grid;place-content:center;text-align:center;padding:24px;gap:14px;font:16px system-ui';const msg=document.createElement('p');msg.textContent='Akses belum dapat diverifikasi. Periksa koneksi sebelum melanjutkan.';const retry=document.createElement('button');retry.type='button';retry.textContent='Periksa kembali';retry.addEventListener('click',verify);const back=document.createElement('a');back.href='/';back.textContent='Kembali ke portal';cover.append(msg,retry,back);document.body.append(cover);}
+}
+function unlock(){cover?.remove();cover=null;document.body.style.visibility='';}
 window.sipapiRenewSession=()=>{
- if(pending)return pending;
+ if(stopped)return Promise.resolve(false);if(pending)return pending;
  pending=new Promise(resolve=>{
   const frame=document.createElement('iframe');frame.hidden=true;frame.title='Pembaruan sesi';frame.src='/session-renew';
   const requestId=crypto.randomUUID();let timer,done=false;
@@ -12,9 +18,22 @@ window.sipapiRenewSession=()=>{
  }).finally(()=>pending=null);return pending;
 };
 let last=Date.now();
-async function verify(){if(document.hidden)return;try{const r=await fetch('/api/session',{cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':uid}});if(r.ok){const data=await r.json();if(data.uid!==uid){location.replace('/');return;}}else if(r.status!==401&&r.status!==403)return;else{if(!await window.sipapiRenewSession()){location.replace('/');return;}last=Date.now();return;}
-if(Date.now()-last>=15*60*1000){if(await window.sipapiRenewSession())last=Date.now();}
-}catch{/* never replay a write; retry when online */}}
-setInterval(verify,60000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);
+async function verify(){
+ if(document.hidden||stopped||checking)return;checking=true;
+ const url='/api/session'+(view?'?view='+encodeURIComponent(view):''),opts={cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':uid}};
+ try{
+  let r=await fetch(url,opts);
+  if(r.status===401){lockScreen();if(!await window.sipapiRenewSession()){leave();return;}last=Date.now();r=await fetch(url,opts);}
+  if([401,403,409].includes(r.status)){leave();return;}
+  if(!r.ok){lockScreen();return;}
+  const data=await r.json();if(data.uid!==uid){leave();return;}
+  if(stamp&&data.access!==stamp){document.body.style.visibility='hidden';location.reload();return;}
+  unlock();
+  if(Date.now()-last>=15*60*1000&&await window.sipapiRenewSession())last=Date.now();
+ }catch{lockScreen();}finally{checking=false;}
+}
+window.addEventListener('pagehide',()=>{document.body.style.visibility='hidden';});
+window.addEventListener('pageshow',e=>{if(e.persisted){document.body.style.visibility='hidden';location.reload();}});
+setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockScreen();verify();}});window.addEventListener('focus',verify);
 })();
 </script>

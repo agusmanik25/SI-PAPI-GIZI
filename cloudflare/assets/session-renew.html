@@ -19,7 +19,7 @@ window.addEventListener('message',async e=>{
   let remember=false;try{remember=localStorage.getItem('sipapi.remember')==='true'&&sessionStorage.getItem('sipapi.sessionOnly')!=='true';}catch{}
   const token=await user.getIdToken(true);
   if(auth.currentUser?.uid!==e.data.uid)throw Error('Akun berbeda');
-  const r=await fetch('/api/session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,remember,expectedUid:e.data.uid})});
+  const r=await fetch('/api/session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,remember,expectedUid:e.data.uid,intent:'renew'})});
   ok=r.ok&&(await r.json()).uid===e.data.uid;
  }catch{}finally{active=false;parent.postMessage({type:'sipapi-renew-result',requestId:e.data.requestId,ok},location.origin);}
 });
