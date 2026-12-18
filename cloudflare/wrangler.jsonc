@@ -14,7 +14,7 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "APP_ORIGIN": "https://si-papi-gizi.agusmanik25.workers.dev",
+    "APP_ORIGIN": "https://si-papigizi.web.id",
     "FIREBASE_PROJECT_ID": "si-papigizi",
     "INSTALASI_TIMEZONE": "Asia/Makassar",
     "INSTALASI_TEMP_MODE": "PER_ROOM",
