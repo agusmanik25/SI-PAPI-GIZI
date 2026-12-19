@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "SI-PAPI GIZI — Sistem Informasi Pelayanan Asuhan dan Produksi Instalasi Gizi",
+  "short_name": "SI-PAPI GIZI",
+  "description": "Portal pelayanan asuhan gizi dan produksi instalasi gizi",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f7f5",
+  "theme_color": "#087c70",
+  "icons": [
+    {"src":"/pwa/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/pwa/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/pwa/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

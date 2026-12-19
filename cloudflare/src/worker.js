@@ -1,3 +1,5 @@
+import {PWA_ASSETS,pwaEnabled,pwaCsp,decoratePwaHtml,RETIRE_SCRIPT} from './pwa/routes.js';
+import {enabled as mealplanEnabled,rights as mealplanRights,handleMealplan} from './mealplan/api.js';
 import {Problem,json,errorResponse} from './errors.js';
 import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
 import {controlSession,privateSessionPolicy,sessionPolicyAlarm} from './session-policy.js';
@@ -20,6 +22,14 @@ function secure(res,csp=CSP){
  h.set('Content-Security-Policy',csp);
  h.delete('ETag');h.delete('Last-Modified');
  return new Response(res.body,{status:res.status,headers:h});
+}
+async function securePage(response,csp,env,method){
+ if(!pwaEnabled(env)||response.status!==200)return secure(response,csp);
+ if(method==='HEAD')return secure(response,pwaCsp(csp));
+ const headers=new Headers(response.headers);
+ headers.delete('Content-Length');headers.set('Content-Type','text/html; charset=utf-8');
+ const html=decoratePwaHtml(await response.text(),csp);
+ return secure(new Response(html,{status:response.status,headers}),pwaCsp(csp));
 }
 function checkOrigin(req,env) {
  const configured=env.APP_ORIGIN;
@@ -63,13 +73,51 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    const origin=checkOrigin(req,env);
    const identityFromCookie=async()=>{const who=await verify(await read(req.headers.get('cookie'),env.SESSION_SECRET_V2),env);if(who?.p?.active!==true||!['admin','user'].includes(who.p.role))throw new Problem(403,'Akun tidak aktif.');const expected=req.headers.get('X-SIPAPI-User');if(expected&&expected!==who.uid)throw new Problem(401,'Akun sesi berubah. Kembali ke portal.');return who;};
    const session=async()=>{const who=await identityFromCookie();await sessionControl(env,who,'check');return who;};
-   if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return secure(await asset(env,origin,'/index.html',req.method),PORTAL_CSP);
+   // Narrow public allowlist. Never expose arbitrary ASSETS or private routes.
+   if(Object.hasOwn(PWA_ASSETS,path)&&['GET','HEAD'].includes(req.method)){
+    if(new URL(req.url).search)throw new Problem(404,'Aset PWA tidak ditemukan.');
+    if(!pwaEnabled(env)&&path!=='/service-worker.js')throw new Problem(404,'PWA dinonaktifkan.');
+    const response=!pwaEnabled(env)?new Response(req.method==='HEAD'?null:RETIRE_SCRIPT):await asset(env,origin,path,req.method);
+    const headers=new Headers({'Content-Type':PWA_ASSETS[path]});
+    if(path==='/service-worker.js')headers.set('Service-Worker-Allowed','/');
+    return secure(new Response(req.method==='HEAD'?null:response.body,{headers}));
+   }
+   if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return securePage(await asset(env,origin,'/index.html',req.method),PORTAL_CSP,env,req.method);
    if(path==='/session-renew'&&req.method==='GET'){
     const response=secure(await asset(env,origin,'/session-renew.html','GET'),PORTAL_CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));
     response.headers.set('X-Frame-Options','SAMEORIGIN');return response;
    }
    if(path==='/api/login/username'){
     const b=await bodyJson(req,origin);return secure(json(await login(req,b,env)));
+   }
+   // Meal Plan is opt-in and independent of existing clinical routes.
+   if(path==='/api/mealplan'){
+    const who=await session(),b=await bodyJson(req,origin,262144);
+    return secure(json(await handleMealplan(env,who,b)));
+   }
+   if(path==='/api/mealplan/reference'&&req.method==='GET'){
+    const who=await session();
+    if(!mealplanEnabled(env))throw new Problem(503,'Meal Plan Beta belum diaktifkan.');
+    if(!(await mealplanRights(env,who)).includes('module'))throw new Problem(403,'Izin Meal Plan tidak diberikan.');
+    const response=await asset(env,origin,'/private/mealplan-reference.json','GET');
+    return secure(new Response(response.body,{headers:{'Content-Type':'application/json; charset=utf-8'}}));
+   }
+   if(path==='/api/mealplan/access'&&req.method==='GET'){
+    const who=await session();
+    if(!mealplanEnabled(env))return secure(json({enabled:false,allowed:false,admin:false,permissions:[]}));
+    const permissions=await mealplanRights(env,who);
+    return secure(json({enabled:true,allowed:permissions.includes('module'),admin:who.p.role==='admin',permissions}));
+   }
+   if(['/apps/mealplan','/apps/mealplan-access'].includes(path)&&['GET','HEAD'].includes(req.method)){
+    const who=await session();
+    if(!mealplanEnabled(env))throw new Problem(503,'Meal Plan Beta belum diaktifkan.');
+    const adminPage=path==='/apps/mealplan-access';
+    if(adminPage?who.p.role!=='admin':!(await mealplanRights(env,who)).includes('module'))throw new Problem(403,'Izin Meal Plan tidak diberikan.');
+    const response=await asset(env,origin,adminPage?'/private/mealplan-access.html':'/private/mealplan.html',req.method);
+    if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
+    const safeUid=String(who.uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
    }
    if(path==='/api/admin/usernames'){
     const b=await bodyJson(req,origin);const who=await session();
@@ -148,19 +196,19 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    if(app&&['GET','HEAD'].includes(req.method)){
     const {p,uid}=await session();requireApp(p,app[1]);
     const response=await asset(env,origin,'/private/'+app[1]+'.html',req.method);
-    if(req.method==='HEAD')return secure(response);
+    if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
     let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-view" content="'+app[1]+'"><meta name="sipapi-access" content="'+accessStamp(navigationActor(p))+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
     if(html.includes('<!--SIPAPI_NAV-->'))html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation(navigationActor(p),app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
-    return secure(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
    if(instalasi&&['GET','HEAD'].includes(req.method)){
     const actor=instalasiActor(await session(),{includeMonitoring:true});
     const {response,csp}=instalasiPage(req,actor);
-    return secure(response,csp);
+    return securePage(response,csp,env,req.method);
    }
    if(path.startsWith('/api/instalasi/rpc/')){
     const match=/^\/api\/instalasi\/rpc\/([A-Za-z][A-Za-z0-9]*)$/.exec(path);
@@ -186,7 +234,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
    // No fallback to ASSETS: even guessed /private/* paths fail closed.
    return secure(json({error:'Halaman tidak ditemukan.'},404));
   }catch(e){
-   if((app||instalasi)&&e instanceof Problem&&[401,403].includes(e.status))return secure(new Response(null,{status:303,headers:{Location:'/'}}));
+   if((app||instalasi||path==='/apps/mealplan'||path==='/apps/mealplan-access')&&e instanceof Problem&&[401,403].includes(e.status))return secure(new Response(null,{status:303,headers:{Location:'/'}}));
    if(e instanceof InstalasiError)return secure(json({error:e.message},e.status));
    return secure(errorResponse(e));
   }

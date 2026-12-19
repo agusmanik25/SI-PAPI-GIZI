@@ -1,0 +1,36 @@
+<section class="adult-clinical-panel mb-3 p-3" aria-labelledby="macroTitle">
+  <h6 class="fw-bold mb-2" id="macroTitle">Simulasi kebutuhan makronutrien</h6>
+  <p class="small text-muted">Simulasi aritmetis, bukan target terapi. Nilai yang diedit dipertahankan sesuai satuannya; hasil lainnya menyesuaikan otomatis.</p>
+  <div class="row g-2 mb-2">
+    <div class="col-6"><label id="macroBaseLabel" for="macroEstimate" class="form-label">Estimasi energi (kkal)</label><output id="macroEstimate" class="form-control">—</output></div>
+    <div class="col-6"><label for="macroEnergyMode" class="form-label">Target energi</label><select id="macroEnergyMode" class="form-select" data-macro-draft><option value="estimate" selected>Dari hasil perhitungan</option><option value="manual">Manual</option></select></div>
+  </div>
+  <div id="macroManualArea" hidden class="mb-2"><label for="macroEnergy" class="form-label">Target manual (kkal)</label><input id="macroEnergy" class="form-control" type="number" step="any" min="0" max="1000000" data-macro-draft></div>
+<div class="macro-block"><label for="macroProteinValue" class="macro-label"><span class="macro-dot" style="background:#239d98"></span>Protein</label><div class="macro-pair"><input id="macroProteinValue" aria-label="Jumlah protein" type="number" step="any" min="0" value="15" class="form-control" data-macro-draft><select id="macroProteinMode" class="form-select" aria-label="Satuan protein" data-macro-draft><option selected value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option><option value="gkg_bb">g/kg BB</option><option value="gkg_bbi">g/kg BBI</option></select></div><p id="macroProteinBasis" class="small mb-1" hidden></p><div class="macro-triplet"><div><small>Berat</small><strong><span id="macro-protein-gram">—</span> g</strong></div><div><small>Energi</small><strong><span id="macro-protein-kcal">—</span> kkal</strong></div><div><small>Persentase</small><strong><span id="macro-protein-percent">—</span> %</strong></div></div></div>
+<div class="macro-block"><label for="macroFatValue" class="macro-label"><span class="macro-dot" style="background:#e8a236"></span>Lemak</label><div class="macro-pair"><input id="macroFatValue" aria-label="Jumlah lemak" type="number" step="any" min="0" value="25" class="form-control" data-macro-draft><select id="macroFatMode" class="form-select" aria-label="Satuan lemak" data-macro-draft><option selected value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option></select></div><div class="macro-triplet"><div><small>Berat</small><strong><span id="macro-fat-gram">—</span> g</strong></div><div><small>Energi</small><strong><span id="macro-fat-kcal">—</span> kkal</strong></div><div><small>Persentase</small><strong><span id="macro-fat-percent">—</span> %</strong></div></div></div>
+<div class="macro-block"><label for="macroCarbValue" class="macro-label"><span class="macro-dot" style="background:#729ce1"></span>Karbohidrat</label><div class="macro-pair" id="macroCarbArea" hidden><input id="macroCarbValue" aria-label="Jumlah karbohidrat" type="number" step="any" min="0" value="60" class="form-control" data-macro-draft><select id="macroCarbMode" class="form-select" aria-label="Satuan karbohidrat" data-macro-draft><option selected value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option></select></div><div class="macro-triplet"><div><small>Berat</small><strong><span id="macro-carb-gram">—</span> g</strong></div><div><small>Energi</small><strong><span id="macro-carb-kcal">—</span> kkal</strong></div><div><small>Persentase</small><strong><span id="macro-carb-percent">—</span> %</strong></div></div></div>
+  <select id="macroBalance" data-macro-draft hidden aria-hidden="true" tabindex="-1"><option value="carb" selected>Otomatis</option><option value="manual">Manual</option></select>
+  <label class="macro-auto"><input type="checkbox" id="macroAutoCarb" checked> Karbohidrat otomatis menyesuaikan sisa energi</label>
+  <div class="macro-total"><strong>Total energi makronutrien</strong><strong><span id="macro-total-kcal">—</span> kkal</strong></div>
+  <div class="macro-total small"><span>Target: <strong id="macroTarget">—</strong> kkal</span><span>Total: <strong id="macro-total-percent">—</strong>%</span></div>
+  <p id="macroStatus" class="status-area" role="status" aria-live="polite"></p>
+  <button type="button" class="btn btn-outline-secondary btn-sm" id="macroReset">Reset simulasi</button>
+</section>
+<style>
+.macro-block{padding:.85rem 0;border-top:1px solid rgba(128,148,155,.35)}
+.macro-label{display:flex;align-items:center;gap:.45rem;font-weight:700;margin:0 0 .45rem}
+.macro-dot{width:.55rem;height:.55rem;border-radius:50%;flex:none}
+.macro-pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:.4rem;margin-bottom:.5rem}
+.macro-pair[hidden]{display:none!important}
+.macro-pair input,.macro-pair select{min-width:0;width:100%}
+.macro-triplet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;font-variant-numeric:tabular-nums}
+.macro-triplet small,.macro-triplet strong{display:block;overflow-wrap:anywhere}
+.macro-triplet small{font-size:.76rem;font-weight:400;opacity:.87;margin-bottom:.15rem}
+.macro-auto{display:flex;gap:.5rem;align-items:flex-start;border-top:1px solid rgba(128,148,155,.35);padding:.75rem 0}
+.macro-auto input{width:auto;min-width:18px;min-height:18px;flex:none;accent-color:#0b8278;margin-top:.2rem}
+.macro-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem;margin-bottom:.4rem}
+#macroProteinBasis{overflow-wrap:anywhere;color:inherit}
+#macroTitle{color:inherit}
+#macroEstimate{font-variant-numeric:tabular-nums;display:block}
+#dewasaMacroDetail{overflow-wrap:anywhere}
+</style>

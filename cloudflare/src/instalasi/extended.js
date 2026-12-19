@@ -4,17 +4,34 @@ const fields=['ruanganDewasa','noRMDewasa','namaDewasa','tglLahirDewasa','jkDewa
 const clinicalNumericFields=['labHbValue','labHbMin','labHbMax','labAlbuminValue','labAlbuminMin','labAlbuminMax','labGdsValue','labGdsMin','labGdsMax','labKolesterolValue','labKolesterolMin','labKolesterolMax','labUreumValue','labUreumMin','labUreumMax','labKreatininValue','labKreatininMin','labKreatininMax','vitalNadi','vitalSuhu','vitalRespirasi'];
 const clinicalSymptomFields=['symMual','symMuntah','symDiare','symKonstipasi','symMenelan','symMengunyah','symEdema','symAsites'];
 const clinicalFields=[...clinicalNumericFields,...clinicalSymptomFields,'vitalTekanan'];
+const macroModes={macroEnergyMode:['estimate','manual'],macroBalance:['carb','manual'],macroProteinMode:['gram','kkal','persen','gkg_bb','gkg_bbi'],macroFatMode:['gram','kkal','persen'],macroCarbMode:['gram','kkal','persen']};
+const macroNumbers=['macroEnergy','macroProteinValue','macroFatValue','macroCarbValue'];
+const macroFields=[...Object.keys(macroModes),...macroNumbers];
+const energyDraftLimits={energyBasis:200,energyManualValue:40,energyExpression:200,energyParamA:40,energyParamB:40,energyParamC:40,energyNote:500};
 export function normalizeDraft(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!raw.fields||!Array.isArray(raw.diagnoses))throw new Problem(400,'Format draf tidak valid.');
  const value=(v,max)=>{if(typeof v!=='string'||v.length>max)throw new Problem(400,'Data draf tidak valid.');return v;};
  const clean=Object.fromEntries(fields.map(k=>[k,value(raw.fields[k]??'',2000)]));
- if(Object.keys(raw.fields).some(k=>!fields.includes(k)&&!clinicalFields.includes(k)))throw new Problem(400,'Kolom draf tidak dikenali.');
+ if(Object.keys(raw.fields).some(k=>!fields.includes(k)&&!clinicalFields.includes(k)&&!macroFields.includes(k)&&!Object.hasOwn(energyDraftLimits,k)))throw new Problem(400,'Kolom draf tidak dikenali.');
  // Missing optional fields represent old drafts or unrecorded data: no inferred results.
  for(const k of clinicalFields){
   const v=value(raw.fields[k]??'',40);
   if(clinicalSymptomFields.includes(k)&&v!==''&&v!=='1')throw new Problem(400,'Gejala draf tidak valid.');
   if(clinicalNumericFields.includes(k)&&v!==''&&!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v))throw new Problem(400,'Angka klinis draf tidak valid.');
   if(v!=='')clean[k]=v;
+ }
+ for(const k of macroFields){
+  if(!Object.hasOwn(raw.fields,k))continue;
+  const v=value(raw.fields[k],40);
+  if(Object.hasOwn(macroModes,k)&&!macroModes[k].includes(v))throw new Problem(400,'Mode simulasi draf tidak valid.');
+  if(macroNumbers.includes(k)&&v!==''&&(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)||!Number.isFinite(Number(v))||Number(v)>1000000))throw new Problem(400,'Angka simulasi draf tidak valid.');
+  clean[k]=v;
+ }
+ for(const [k,max] of Object.entries(energyDraftLimits)){
+  if(!Object.hasOwn(raw.fields,k))continue;
+  const v=value(raw.fields[k],max);
+  if(['energyManualValue','energyParamA','energyParamB','energyParamC'].includes(k)&&v!==''&&(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)||!Number.isFinite(Number(v))||Number(v)>1000000))throw new Problem(400,'Angka draf energi tidak valid.');
+  clean[k]=v;
  }
  const diagnoses=raw.diagnoses.map(row=>{
   if(!Array.isArray(row)||![5,6].includes(row.length))throw new Problem(400,'Diagnosis draf tidak valid.');

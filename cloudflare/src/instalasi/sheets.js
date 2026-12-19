@@ -68,6 +68,18 @@ export class SnapshotSheet {
     return {getValues:()=>get('v'),getDisplayValues:()=>get('d'),getValue:()=>get('v')[0][0],getDisplayValue:()=>get('d')[0][0]};
   }
   getDataRange(){return this.getRange(1,1,Math.max(1,this.getLastRow()),Math.max(1,this.getLastColumn()));}
+  ensureReservedHeader(column,header){
+    this.checkLoaded();this.book.assertWrite();
+    if(this.cells[0]?.[column-1]?.v===header)return;
+    if(this.cells.some(row=>row?.[column-1]?.present))throw new AppError('Kolom U Input_Dewasa sudah digunakan. Administrator perlu memeriksa struktur sebelum menyimpan estimasi.');
+    if(column>this.getMaxColumns()){
+      this.book.pending.push({appendDimension:{sheetId:this.props.sheetId,dimension:'COLUMNS',length:column-this.getMaxColumns()}});
+      this.props={...this.props,gridProperties:{...this.props.gridProperties,columnCount:column}};
+    }
+    this.book.pending.push({updateCells:{range:{sheetId:this.props.sheetId,startRowIndex:0,endRowIndex:1,startColumnIndex:column-1,endColumnIndex:column},rows:[{values:[writeCell(header)]}],fields:'userEnteredValue'}});
+    (this.cells[0] ||= [])[column-1]={v:header,d:header,present:true};
+    this.lastCol=Math.max(this.lastCol,column);
+  }
   appendRow(values){
     this.checkLoaded();this.book.assertWrite();
     if(!Array.isArray(values)||values.length<1||values.length>this.getMaxColumns())throw new AppError('Kolom sheet tidak cukup.');

@@ -1,0 +1,37 @@
+{
+  "katalog_panganku": 5288,
+  "kode_unik": 5288,
+  "TKPI_pdf": 1146,
+  "TKPI_excel": 1124,
+  "cek_koordinat_pdf_gagal": 0,
+  "baris_excel_berbeda_nilai": 283,
+  "baris_excel_berbeda_nama": 14,
+  "status_pemetaan": {
+    "cocok_kode_nama": 853,
+    "nama_berbeda": 287,
+    "kode_tidak_ditemukan": 6
+  },
+  "keputusan": {
+    "profil_Panganku_BDD_TKPI": 14,
+    "aktif_baru": 808,
+    "ditahan": 125,
+    "aktif_alias_v015": 199
+  },
+  "flag_TKPI": 41,
+  "makro_aktif_4": 1027,
+  "bdd_aktif": 896,
+  "profil_gizi_aktif": 1029,
+  "kolom_nutrisi_TKPI": 21,
+  "nilai_TKPI_isi": 20727,
+  "nilai_TKPI_kosong": 4485,
+  "URT_aktif": 149,
+  "pangan_URT_aktif": 84,
+  "halaman_foto_aktif": 86,
+  "halaman_indeks": 239,
+  "SQL_dua_kali_lulus": true,
+  "halaman_foto_tinjau": 153,
+  "faktor_masak": 280,
+  "faktor_ambigu": 4,
+  "pemetaan_faktor": 28,
+  "bdd2014_baru": 12
+}

@@ -163,7 +163,8 @@ test('adult-only UI and API reject retired child assessment even for admins',asy
 test('database diagnostics report safe phase without leaking runtime error',async()=>{
  const result=await executeRpc('getConfigurationStatus',[],{uid:realUid,name:'Tester',asuhan:true,suhu:true,admin:true},instalasiEnv(env),{client:{metadata:async()=>{throw new TypeError('SENSITIVE_TEXT');}}});
  assert.ok(result.checks.length>0);
- assert.ok(result.checks.every(x=>!x.ok&&x.detail.includes('metadata atau zona waktu gagal [TYPE]')));
+ assert.equal(result.checks.find(x=>x.label==='Pencatat asuhan').ok,true);
+ assert.ok(result.checks.filter(x=>x.label!=='Pencatat asuhan').every(x=>!x.ok&&x.detail.includes('metadata atau zona waktu gagal [TYPE]')));
  assert.doesNotMatch(JSON.stringify(result),/SENSITIVE_TEXT/);
 });
 test('v142 category shortcuts never bypass Asuhan permission or session',async()=>{
@@ -228,7 +229,8 @@ test('v145 monitoring-only landing runs without fetching adult or temperature su
 test('v145 portal calculator is a peer app card and Dashboard button follows user management',()=>{
  const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
  const grid=html.slice(html.indexOf('<div class="app-grid">'),html.indexOf('<p class="warning">',html.indexOf('<div class="app-grid">')));
- assert.equal((grid.match(/class="app-card"/g)||[]).length,5);
+ assert.equal((grid.match(/class="app-card"/g)||[]).length,6);
+ assert.match(grid,/id="mealplanCard" class="app-card" hidden/);
  assert.match(grid,/id="anthroMenu" class="app-card" hidden/);assert.match(grid,/id="anthroAllBtn" disabled>Buka aplikasi/);
  assert.match(grid,/Pintasan perhitungan/);
  assert.match(html,/id="tabUsers"[^>]*>Manajemen Pengguna<\/button><button id="tabDashboard"[^>]*>Dashboard/);
