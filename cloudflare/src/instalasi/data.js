@@ -39,21 +39,21 @@ export function formatDate(date,tz,format){
 }
 function asuhanNames(method,arg,env){
   switch(method){
-   case 'getAdultReferences':return [...masters,MASTER_CONFIG];
+   case 'getAdultReferences':return ['Ruangan',MASTER_CONFIG];
    case 'getDaftarRuangan':return ['Ruangan',MASTER_CONFIG];
    case 'getDaftarNutrisionis':return ['Nama_Nutrisionis',MASTER_CONFIG];
 
    case 'getRiwayatDewasa':case 'cariPasienDewasaByRM':return [adult];
    case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'?[adult]:null;
 
-   case 'hitungGiziDewasa':return [...masters,adult,MASTER_CONFIG];
+   case 'hitungGiziDewasa':return ['Ruangan',adult,MASTER_CONFIG];
    case 'getMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
    case 'setMasterAdmin':return arg?.module==='asuhan'?[...masters,MASTER_CONFIG]:null;
    case 'previewMasterRename':case 'renameMasterAdmin':return arg?.module==='asuhan'?[...masters,adult,MASTER_CONFIG]:null;
    case 'getAuditHistory':return arg?.module==='asuhan'?[AUDIT_SHEET]:null;
    case 'previewAnthroImport':case 'importAnthroDrafts':case 'getAnthroCatalog':case 'getAnthroFormulaCatalog':case 'getAnthroFormulaDetail':case 'getAnthroSimulationCatalog':case 'runAnthroSimulationCase':case 'runAnthroSimulationInput':case 'calculateAnthro':case 'getAnthroAdmin':case 'getAnthroVersion':case 'saveAnthroDraft':case 'previewAnthroPublication':case 'publishAnthroBatch':case 'publishAnthro':case 'deactivateAnthro':return [ANTHRO_SHEET];
    case 'getDashboardData':return [adult];
-   case 'getConfigurationStatus':return [...masters,adult,MASTER_CONFIG,ANTHRO_SHEET];
+   case 'getConfigurationStatus':return ['Ruangan',adult,MASTER_CONFIG,ANTHRO_SHEET];
    default:return null;
   }
 }

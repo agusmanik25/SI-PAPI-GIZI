@@ -1051,7 +1051,24 @@ html[data-sipapi-theme="dark"] .ncp-estimate-surface{background:#203b42!importan
 #ncpTargetNote{display:block;margin:4px 0}
 }
 </style>
-</head>
+<style>
+.macronutriens-summary{color:#fff}
+.macronutriens-summary .form-label{color:inherit}
+.ncp-macro-block{padding:12px 0;border-top:1px solid rgba(255,255,255,.28)}
+.ncp-macro-label{color:#fff;display:flex;align-items:center;gap:7px;font-weight:700;margin-bottom:7px}
+.ncp-macro-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.ncp-macro-pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:7px;margin-bottom:8px}
+.ncp-macro-pair[hidden]{display:none!important}
+.ncp-macro-pair input,.ncp-macro-pair select{min-width:0;width:100%}
+.ncp-macro-triplet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-variant-numeric:tabular-nums}
+.ncp-macro-triplet small,.ncp-macro-triplet strong{display:block;overflow-wrap:anywhere;color:inherit}
+.ncp-macro-triplet small{font-size:12px;opacity:.9;margin-bottom:3px}
+.ncp-macro-auto{color:#fff;display:flex;align-items:flex-start;gap:8px;border-top:1px solid rgba(255,255,255,.28);padding:12px 0}
+.ncp-macro-auto input{width:auto;min-width:18px;min-height:18px;flex:none;margin-top:3px;accent-color:#0b8278}
+.ncp-macro-total{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
+#ncpProteinBasis{font-size:12px;overflow-wrap:anywhere;color:#fff;margin:4px 0}
+#macroPctWarning{color:#ffe1de;font-weight:600;font-size:13px}
+</style></head>
 <body><!-- BEGIN SHARED SESSION GUARD -->
 <script>
 (()=>{const meta=document.querySelector('meta[name="sipapi-user"]'),view=document.querySelector('meta[name="sipapi-view"]')?.content,stamp=document.querySelector('meta[name="sipapi-access"]')?.content;const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
@@ -1145,15 +1162,15 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
         <div class="grid-3">
           <div class="form-group">
             <label class="form-label" for="pasienNama">Nama Pasien</label>
-            <input type="text" id="pasienNama" class="form-input" placeholder="Masukkan nama pasien" oninput="updateReport()">
+            <input type="text" id="pasienNama" class="form-input" placeholder="Masukkan nama pasien" oninput="ncpIdentityChanged()">
           </div>
           <div class="form-group">
             <label class="form-label" for="pasienRm">No. Rekam Medis (RM)</label>
-            <input type="text" id="pasienRm" class="form-input" placeholder="RM-XXXXXX" oninput="updateReport()">
+            <input type="text" id="pasienRm" class="form-input" placeholder="RM-XXXXXX" oninput="ncpIdentityChanged()">
           </div>
           <div class="form-group">
             <label class="form-label" for="pasienGender">Jenis Kelamin</label>
-            <select id="pasienGender" class="form-select" onchange="calculateNutrition(); updateReport();">
+            <select id="pasienGender" class="form-select" onchange="ncpEnergyChanged();">
                 <option value="">Pilih sesuai asesmen</option>
               <option value="Perempuan">Perempuan</option>
               <option value="Laki-laki">Laki-laki</option>
@@ -1164,7 +1181,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
           <div class="form-group">
             <label class="form-label" for="pasienUsia">Usia</label>
             <div class="input-unit">
-              <input type="number" id="pasienUsia" class="form-input" oninput="calculateNutrition(); updateReport();" min="0" max="130" step="1">
+              <input type="number" id="pasienUsia" class="form-input" oninput="ncpEnergyChanged();" min="0" max="130" step="1">
               <span class="input-unit-label">Tahun</span>
             </div>
           </div>
@@ -1188,14 +1205,14 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
               <div class="form-group">
                 <label class="form-label" for="antropTB">Tinggi Badan (TB)</label>
                 <div class="input-unit">
-                  <input type="number" id="antropTB" class="form-input" oninput="calculateNutrition(); updateReport();" min="0.1" max="300" step="any">
+                  <input type="number" id="antropTB" class="form-input" oninput="ncpEnergyChanged();" min="0.1" max="300" step="any">
                   <span class="input-unit-label">cm</span>
                 </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="antropBB">Berat Badan Aktual (BB)</label>
                 <div class="input-unit">
-                  <input type="number" id="antropBB" class="form-input" oninput="calculateNutrition(); updateReport();" min="0.1" max="1000" step="any">
+                  <input type="number" id="antropBB" class="form-input" oninput="ncpEnergyChanged();" min="0.1" max="1000" step="any">
                   <span class="input-unit-label">kg</span>
                 </div>
               </div>
@@ -1474,16 +1491,46 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
 .encpt-ref button{cursor:pointer;font-weight:600;background:var(--er-soft);min-height:40px}
 .encpt-ref button:disabled,.encpt-ref input:disabled{opacity:.65;cursor:not-allowed}
 .encpt-ref :is(summary,input,select,button,a):focus-visible{outline:3px solid #2ba99d;outline-offset:2px}
-.encpt-ref .er-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
-.encpt-ref .er-results{display:grid;gap:8px;max-height:45vh;overflow:auto;overscroll-behavior:contain}
-.encpt-ref .er-item{border:1px solid var(--er-border);border-radius:8px;background:var(--er-soft);padding:9px 12px;color:var(--er-ink)}
-.encpt-ref .er-item summary{cursor:pointer;font-weight:650;color:var(--er-ink);line-height:1.5}
-.encpt-ref .er-item p{margin:5px 0;font-size:13px}
-.encpt-ref .er-item ul{margin:6px 0 0;padding-left:20px}
-.encpt-ref [hidden]{display:none!important}
+.encpt-ref .er-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.encpt-ref .er-results{display:grid;gap:14px;min-width:0;max-height:55vh;overflow:auto;overscroll-behavior:contain}
+.encpt-ref .er-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.encpt-ref .er-tabs button{flex:0 1 auto;min-height:40px;font-size:12px;padding:7px 10px}
+.encpt-ref .er-tabs button[aria-pressed="true"]{background:var(--er-link);color:var(--er-bg);border-color:var(--er-link)}
+.encpt-ref .er-group{display:grid;gap:8px;min-width:0}
+.encpt-ref .er-group-title{font-size:15px;font-weight:750;margin:0;padding:8px 10px;border-left:3px solid var(--er-link);border-radius:4px;background:var(--er-soft);color:var(--er-ink)}
+.encpt-ref .er-table-wrap{overflow-x:auto;min-width:0;max-width:100%;border:1px solid var(--er-border);border-radius:8px}
+.encpt-ref .er-table{border-collapse:collapse;table-layout:auto;width:100%;min-width:360px;margin:0;background:var(--er-bg);color:var(--er-ink);font-size:13px}
+.encpt-ref .er-table caption{caption-side:top;color:var(--er-ink);font-weight:650;text-align:left;padding:9px 10px;background:var(--er-soft);border-bottom:1px solid var(--er-border)}
+.encpt-ref .er-table :is(th,td){padding:8px 10px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid var(--er-border);background:var(--er-bg);color:var(--er-ink);white-space:normal;overflow-wrap:anywhere}
+.encpt-ref .er-table thead th{background:var(--er-soft);font-size:12px;font-weight:700}
+.encpt-ref .er-table tbody tr:last-child :is(td,th){border-bottom:0}
+.encpt-ref .er-code{min-width:75px;color:var(--er-link);font-weight:700;font-variant-numeric:tabular-nums}
+.encpt-ref .er-anduid{min-width:68px;font-variant-numeric:tabular-nums}
+.encpt-ref .er-term{min-width:145px}
+.encpt-ref .er-english{display:block;margin-top:3px;color:var(--er-muted);font-size:12px}
+.encpt-ref .er-audit-table{min-width:490px}
+.encpt-ref .er-audit-detail{min-width:120px}
+.encpt-ref .er-audit-detail summary{cursor:pointer;color:var(--er-link);font-weight:600}
+.encpt-ref .er-audit-detail p,.encpt-ref .er-audit-detail ul{font-size:12px;margin:5px 0}
+.encpt-ref .er-audit-detail ul{padding-left:18px}
+.encpt-ref .er-gate{display:block;color:var(--er-muted);font-size:12px;margin-bottom:5px}
+.encpt-ref .er-field,.encpt-ref .er-body,.encpt-ref #erCatalog{min-width:0}
+@media(max-width:620px){.encpt-ref .er-table :is(th,td){padding:7px}.encpt-ref .er-tabs button{min-height:44px}.encpt-ref .er-results{max-height:60vh}}
+.encpt-ref[hidden],.encpt-ref [hidden]{display:none!important}
 @media(max-width:620px){.encpt-ref .er-filters{grid-template-columns:1fr}.encpt-ref .er-body{padding:0 12px 12px}}
 @media print{.encpt-ref{display:none!important}}
 </style>
+<details class="encpt-ref" id="erNcpBuiltin" hidden>
+  <summary>Referensi terminologi NCP Care Pro (terjemahan nonresmi)</summary>
+  <div class="er-body">
+    <p class="er-muted">Daftar diagnosis bawaan NCP Care Pro, bukan daftar eNCPT resmi lengkap. Kode, istilah, dan pilihan diagnosis tetap sama.</p>
+    <label class="er-field" for="ncpRefSearch">Cari kode atau istilah<input id="ncpRefSearch" type="search" autocomplete="off" placeholder="Kode, istilah atau ANDUID"></label>
+    <div class="er-tabs" id="ncpRefTabs" role="group" aria-label="Filter domain terminologi NCP"></div>
+    <input id="ncpRefDomain" type="hidden" value="">
+    <p class="er-muted" id="ncpRefCount" aria-live="polite"></p>
+    <div class="er-results" id="ncpRefResults" tabindex="0" aria-label="Tabel terminologi NCP"></div>
+  </div>
+</details>
 <details class="encpt-ref" id="encptReference">
   <summary>Referensi eNCPT 2023 &amp; PAGT</summary>
   <div class="er-body">
@@ -1505,8 +1552,10 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
     <div id="erCatalog" hidden>
       <div class="er-filters">
         <label class="er-field" for="erSearch">Cari kode atau istilah<input id="erSearch" type="search" autocomplete="off" placeholder="Kode, ANDUID, istilah ID/EN"></label>
-        <label class="er-field" for="erDomain">Domain<select id="erDomain"><option value="">Semua domain</option><option value="NI">Asupan (NI)</option><option value="NC">Klinis (NC)</option><option value="NB">Perilaku/lingkungan (NB)</option><option value="NO">Lainnya (NO)</option></select></label>
+
       </div>
+      <div class="er-tabs" id="erTabs" role="group" aria-label="Filter domain arsip audit"></div>
+      <input id="erDomain" type="hidden" value="">
       <p class="er-muted" id="erCount" aria-live="polite"></p>
       <div class="er-results" id="erResults" tabindex="0" aria-label="Hasil pencarian referensi"></div>
     </div>
@@ -1536,7 +1585,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
       if(typeof t.code!=='string'||seen.has(t.code)||!allowedDomains.has(t.domain)||t.production_approved!==0||t.auto_pes_allowed!==0||
          !['REVIEW_REQUIRED','BLOCKED_SOURCE_CONFLICT','NO_STANDALONE_DATA'].includes(t.clinical_content_gate))throw Error('Indeks audit tidak sesuai.');
       seen.add(t.code);
-      return {code:t.code,domain:t.domain,anduid:str(t.anduid),id:str(t.term_id_harmonized)||str(t.term_id),en:str(t.term_en),mapping:str(t.mapping_status),legacy:str(t.legacy_pagt2014_code),gate:t.clinical_content_gate,indexPage:page(t.index_page),edition:str(t.sheet_edition_marker),sections:sections.get(t.code)||[]};
+      return {code:t.code,domain:t.domain,category:str(t.category_id),anduid:str(t.anduid),id:str(t.term_id_harmonized)||str(t.term_id),en:str(t.term_en),mapping:str(t.mapping_status),legacy:str(t.legacy_pagt2014_code),gate:t.clinical_content_gate,indexPage:page(t.index_page),source:str(t.source_version),edition:str(t.sheet_edition_marker),sections:sections.get(t.code)||[]};
     });
     if([...sections.keys()].some(k=>!seen.has(k)))throw Error('Kode bagian tidak ditemukan.');
     return rows;
@@ -1556,27 +1605,101 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
   const sectionLabels={definition:'Definisi',etiology:'Etiologi',signs_symptoms:'Tanda dan gejala'};
   let rows=[],generation=0;
   const append=(parent,tag,value)=>{const n=document.createElement(tag);n.textContent=value;parent.append(n);return n;};
-  function render(){
-    const q=search.value.trim().toLocaleLowerCase('id'),wanted=domain.value;
-    const match=rows.filter(t=>(!wanted||t.domain===wanted)&&(!q||[t.code,t.id,t.en,t.anduid].some(s=>s.toLocaleLowerCase('id').includes(q))));
-    results.replaceChildren();
-    count.textContent=match.length+' dari '+rows.length+' kode audit';
-    for(const t of match){
-      const item=document.createElement('details');item.className='er-item';results.append(item);
-      append(item,'summary',t.code+' — '+t.id);
-      append(item,'p',t.en+' · ANDUID '+(t.anduid||'—'));
-      append(item,'p','Status: '+gateLabels[t.gate]+'. Belum disetujui untuk penggunaan klinis.');
-      append(item,'p','PAGT 2014: '+(mappingLabels[t.mapping]||'Perlu pemeriksaan')+' · Kode historis: '+(t.legacy||'—')+'. Bukan konversi otomatis.');
-      append(item,'p','Halaman indeks PDF: '+(t.indexPage||'—')+' · Edisi pada lembar: '+(t.edition||'Tidak tersedia'));
-      if(t.sections.length){
-        const list=document.createElement('ul');item.append(list);
-        for(const s of t.sections)append(list,'li',sectionLabels[s.section]+': '+(s.status==='BLOCKED'?'Diblokir':'Perlu telaah')+' · hlm. '+(s.start||'—')+(s.end&&s.end!==s.start?'–'+s.end:''));
-      }else append(item,'p','Tidak ada bagian klinis yang dapat ditelaah dari kode ini. Tidak mengambil isi dari kode induk.');
-    }
-    if(!match.length)append(results,'p','Tidak ada kode yang sesuai dengan pilihan pencarian.');
+  const domains=[['','Semua'],['NI','Asupan'],['NC','Klinis'],['NB','Perilaku dan lingkungan'],['NO','Situasi gizi'],['OTHER','Lainnya']];
+  function domainOf(t){
+    const d=String(t.domain||'').trim().split(/[^A-Z]+/)[0]||String(t.code||'').split('-')[0];
+    return domains.some(([id])=>id&&id!=='OTHER'&&id===d)?d:'OTHER';
   }
+  function categoryOf(t){
+    return String(t.category||'').trim()||('Kelompok '+(String(t.code||'').match(/^[A-Z]+-\d+/)?.[0]||domainOf(t)));
+  }
+  function groupBy(items,key){
+    const grouped=new Map();
+    for(const item of items){const k=key(item);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(item);}
+    return grouped;
+  }
+  function renderTabs(host,selection,data,onChange){
+    if(!host.children.length)for(const [id,label] of domains){
+      const button=append(host,'button',label);button.type='button';
+      button.addEventListener('click',()=>{selection.value=id;onChange();});
+    }
+    const counts=groupBy(data,domainOf);
+    domains.forEach(([id,label],i)=>{
+      const button=host.children[i],n=id?(counts.get(id)?.length||0):data.length;
+      button.textContent=(id&&id!=='OTHER'?id+' — ':'')+label+' ('+n+')';
+      button.hidden=id==='OTHER'&&!n;
+      button.setAttribute('aria-pressed',String(selection.value===id));
+    });
+  }
+  function renderAuditDetails(cell,t){
+    const status=append(cell,'span',gateLabels[t.gate]||'Perlu pemeriksaan');status.className='er-gate';
+    const item=document.createElement('details');item.className='er-audit-detail';cell.append(item);
+    append(item,'summary','Lihat sumber & status');
+    append(item,'p','Belum disetujui untuk penggunaan klinis.');
+    append(item,'p','PAGT 2014: '+(mappingLabels[t.mapping]||'Perlu pemeriksaan')+' · Kode historis: '+(t.legacy||'—')+'. Bukan konversi otomatis.');
+    append(item,'p','Sumber: '+(t.source||'Tidak tersedia'));
+    append(item,'p','Halaman indeks PDF: '+(t.indexPage||'—')+' · Edisi pada lembar: '+(t.edition||'Tidak tersedia'));
+    if(t.sections.length){
+      const list=document.createElement('ul');item.append(list);
+      for(const s of t.sections)append(list,'li',sectionLabels[s.section]+': '+(s.status==='BLOCKED'?'Diblokir':'Perlu telaah')+' · hlm. '+(s.start||'—')+(s.end&&s.end!==s.start?'–'+s.end:''));
+    }else append(item,'p','Tidak ada bagian klinis yang dapat ditelaah dari kode ini. Tidak mengambil isi dari kode induk.');
+  }
+  function renderGrouped({data,search,selection,results,count,tabs,audit=false,refresh}){
+    const q=search.value.trim().toLocaleLowerCase('id'),wanted=selection.value;
+    const match=data.filter(t=>(!wanted||domainOf(t)===wanted)&&(!q||[t.code,t.id,t.en,t.anduid,t.category,domainOf(t),categoryOf(t)].some(s=>String(s||'').toLocaleLowerCase('id').includes(q))));
+    renderTabs(tabs,selection,data,refresh);
+    results.replaceChildren();
+    count.textContent=match.length+' dari '+data.length+(audit?' kode audit':' terminologi bawaan');
+    if(!match.length){append(results,'p','Tidak ada kode yang sesuai dengan pilihan pencarian.');return;}
+    const groups=groupBy(match,domainOf);
+    for(const [id,label] of domains){
+      const domainRows=groups.get(id);if(!domainRows?.length)continue;
+      const group=append(results,'section','');group.className='er-group';
+      const title=append(group,'h4',(id==='OTHER'?'':id+' — ')+label+' ('+domainRows.length+')');title.className='er-group-title';
+      for(const [category,items] of groupBy(domainRows,categoryOf)){
+        const wrap=append(group,'div','');wrap.className='er-table-wrap';wrap.tabIndex=0;
+        wrap.setAttribute('role','region');wrap.setAttribute('aria-label',category+' — tabel, geser bila diperlukan');
+        const table=append(wrap,'table','');table.className='er-table'+(audit?' er-audit-table':'');
+        append(table,'caption',category+' ('+items.length+')');
+        const head=append(append(table,'thead',''),'tr','');
+        for(const label of ['Kode','Terminologi (ID / EN)','ANDUID',...(audit?['Rincian audit']:[])]){
+          const th=append(head,'th',label);th.setAttribute('scope','col');
+        }
+        const body=append(table,'tbody','');
+        for(const t of items){
+          const tr=append(body,'tr','');
+          const code=append(tr,'th',t.code||'—');code.className='er-code';code.setAttribute('scope','row');
+          const term=append(tr,'td',t.id||'—');term.className='er-term';
+          if(t.en){const en=append(term,'span',t.en);en.className='er-english';en.lang='en';}
+          const anduid=append(tr,'td',t.anduid||'—');anduid.className='er-anduid';
+          if(audit)renderAuditDetails(append(tr,'td',''),t);
+        }
+      }
+    }
+  }
+  function render(){
+    renderGrouped({data:rows,search,selection:domain,results,count,tabs:el('erTabs'),audit:true,refresh:render});
+  }
+  // Present only the catalogue already available in the current module. Never assign a PES.
+  const builtinControllers=new Map();
+  function setBuiltin(prefix,data){
+    if(!['ncpRef','pesRef'].includes(prefix))return;
+    let controller=builtinControllers.get(prefix);
+    if(!controller){
+      const search=el(prefix+'Search'),selection=el(prefix+'Domain'),results=el(prefix+'Results'),count=el(prefix+'Count'),tabs=el(prefix+'Tabs');
+      const state={data:[],search,selection,results,count,tabs};
+      const refresh=()=>renderGrouped({...state,refresh});
+      search.addEventListener('input',refresh);
+      search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+      controller={state,refresh};builtinControllers.set(prefix,controller);
+    }
+    controller.state.data=data;
+    if(prefix==='ncpRef'){el('erNcpBuiltin').hidden=false;}
+    controller.refresh();
+  }
+  window.SIPAPI_ENCPT_TABLE=Object.freeze({setBuiltin});
   function clear(message='Belum ada arsip dibuka.'){
-    ++generation;rows=[];file.value='';search.value='';domain.value='';results.replaceChildren();count.textContent='';catalog.hidden=true;status.textContent=message;
+    ++generation;rows=[];file.value='';search.value='';domain.value='';results.replaceChildren();el('erTabs').replaceChildren();count.textContent='';catalog.hidden=true;status.textContent=message;
   }
   permission.checked=false;file.disabled=true;
   permission.addEventListener('change',()=>{clear();file.disabled=!permission.checked;});
@@ -1683,14 +1806,16 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
         <div class="grid-2">
           <div>
             <div class="form-group">
-              <label class="form-label" for="intFormula">Rumus estimasi REE/BMR</label>
+              <label class="form-label" for="intFormula">Metode perhitungan energi</label>
               <select id="intFormula" class="form-select" onchange="calculateNutrition(); updateReport();">
                 <option value="Mifflin">Mifflin - St Jeor</option>
                 <option value="Harris">Harris - Benedict (Revised 1984)</option>
+                <option value="manual">Perhitungan mandiri (total energi)</option>
+                <option value="custom">Rumus khusus (total energi)</option>
               </select>
               <p class="form-label">Estimasi dewasa; pilih faktor sesuai asesmen dan SOP, bukan otomatis berdasarkan diagnosis.</p>
             </div>
-            <div class="grid-2">
+            <div class="grid-2" id="ncpEnergyFactors">
               <div class="form-group">
                 <label class="form-label" for="intFaktorAktivitas">Faktor Aktivitas Fisik (FA)</label>
                 <select id="intFaktorAktivitas" class="form-select" onchange="calculateNutrition(); updateReport();">
@@ -1715,13 +1840,35 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
                 </select>
               </div>
             </div>
+            <section id="ncpEnergyPanel" hidden style="margin:12px 0;padding:12px;border:1px solid var(--secondary-200);border-radius:var(--radius-md)">
+              <p class="form-label">Total energi harian dari petugas, bukan REE/BMR. Faktor aktivitas/stres tidak dikalikan lagi. Metode ini belum memiliki validasi klinis otomatis.</p>
+              <label class="form-label" for="ncpEnergyBasis">Dasar perhitungan / nama metode</label>
+              <input id="ncpEnergyBasis" class="form-input" type="text" maxlength="200" placeholder="Nama metode atau protokol fasilitas" oninput="ncpEnergyChanged();">
+              <div id="ncpManualArea" style="margin-top:8px">
+                <label class="form-label" for="ncpEnergyValue">Hasil perhitungan mandiri (kkal/hari)</label>
+                <input id="ncpEnergyValue" class="form-input" type="number" min="0" max="1000000" step="any" oninput="ncpEnergyChanged();">
+              </div>
+              <div id="ncpFormulaArea" hidden style="margin-top:8px">
+                <label class="form-label" for="ncpEnergyExpression">Persamaan aritmetis (kkal/hari)</label>
+                <input id="ncpEnergyExpression" class="form-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Contoh sintaks: (A + B) * C" oninput="ncpEnergyChanged();">
+                <p class="form-label">Operator +, -, *, / dan tanda kurung; BB (kg), TB (cm), USIA (tahun), BBI (kg jika tersedia), serta A, B, C. Gunakan titik desimal.</p>
+                <div class="grid-3">
+                  <div><label class="form-label" for="ncpParamA">A</label><input id="ncpParamA" class="form-input" type="number" min="0" max="1000000" step="any" oninput="ncpEnergyChanged();"></div>
+                  <div><label class="form-label" for="ncpParamB">B</label><input id="ncpParamB" class="form-input" type="number" min="0" max="1000000" step="any" oninput="ncpEnergyChanged();"></div>
+                  <div><label class="form-label" for="ncpParamC">C</label><input id="ncpParamC" class="form-input" type="number" min="0" max="1000000" step="any" oninput="ncpEnergyChanged();"></div>
+                </div>
+              </div>
+              <label class="form-label" for="ncpEnergyNote" style="margin-top:8px">Catatan perhitungan (opsional)</label>
+              <textarea id="ncpEnergyNote" class="form-textarea" rows="2" maxlength="500" oninput="ncpEnergyChanged();"></textarea>
+              <label class="checkbox-item" style="margin-top:8px"><input type="checkbox" id="ncpEnergyConfirmed" onchange="calculateNutrition(); updateReport();"> Saya telah memeriksa metode, satuan dan hasil total energi sesuai protokol klinis.</label>
+            </section>
             <div class="grid-2 ncp-estimate-surface" style="background-color: var(--secondary-50); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--secondary-200);">
               <div>
                 <span class="form-label" style="font-size:12px; margin-bottom: 2px;">REE/BMR estimasi:</span>
                 <span id="bmrCalcVal" style="font-size: 18px; font-weight: 700; color: var(--secondary-800);">-</span>
               </div>
               <div>
-                <span class="form-label" style="font-size:12px; margin-bottom: 2px;">Estimasi total energi:</span>
+                <span class="form-label" style="font-size:12px; margin-bottom: 2px;" id="ncpEnergyResultLabel">Estimasi total energi:</span>
                 <span id="teeCalcVal" style="font-size: 18px; font-weight: 700; color: var(--primary-700);">-</span>
               </div>
             </div>
@@ -1737,52 +1884,55 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
                 <span class="input-unit-label" style="color: var(--secondary-800)">kcal</span>
               </div>
             </div>
-            <div style="margin-bottom:12px"><small id="ncpTargetNote">Target belum diisi.</small> <button type="button" class="btn btn-secondary" onclick="useNcpEstimate()">Gunakan estimasi energi</button></div>
-            <p class="form-label">Isi distribusi makronutrien sesuai rencana diet. Total harus 100%; angka bukan preskripsi otomatis.</p>
-            
-            <div class="grid-3" style="margin-bottom: 8px;">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="color: rgba(255,255,255,0.8); font-size:12px;" for="pctCarb">Karbohidrat (%)</label>
-                <input type="number" id="pctCarb" class="form-input" style="padding: 6px; text-align: center; color: black;" oninput="calculateMacros(); updateReport();" min="0" max="100" step="any">
+            <div style="margin-bottom:12px"><small id="ncpTargetNote">Target belum diisi.</small> <button type="button" class="btn btn-secondary" onclick="useNcpEstimate()" id="ncpUseEnergy">Gunakan hasil perhitungan</button></div>
+            <p class="form-label">Simulasi aritmetis. Sesuaikan distribusi dan verifikasi sesuai asesmen.</p>
+            <div class="ncp-macro-block">
+              <label class="ncp-macro-label" for="pctProt"><span class="ncp-macro-dot" style="background:#43d6c5"></span>Protein</label>
+              <div class="ncp-macro-pair" >
+                <input type="number" id="pctProt" aria-label="Jumlah protein" class="form-input" oninput="calculateMacros(); updateReport();" min="0" step="any">
+                <select id="ncpProtMode" class="form-select" aria-label="Satuan protein" onchange="ncpChangeMacroMode('protein');"><option value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option><option value="gkg_bb">g/kg BB</option><option value="gkg_bbi">g/kg BBI</option></select>
               </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="color: rgba(255,255,255,0.8); font-size:12px;" for="pctProt">Protein (%)</label>
-                <input type="number" id="pctProt" class="form-input" style="padding: 6px; text-align: center; color: black;" oninput="calculateMacros(); updateReport();" min="0" max="100" step="any">
+<p id="ncpProteinBasis" hidden></p>
+              <div class="ncp-macro-triplet">
+                <div><small>Berat</small><strong id="ncpPreviewProtGram">-</strong><span id="gProtVal" hidden>-</span></div>
+                <div><small>Energi</small><strong id="ncpPreviewProtKcal">-</strong></div>
+                <div><small>Persentase</small><strong id="ncpPreviewProtPct">-</strong></div>
               </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="color: rgba(255,255,255,0.8); font-size:12px;" for="pctFat">Lemak (%)</label>
-                <input type="number" id="pctFat" class="form-input" style="padding: 6px; text-align: center; color: black;" oninput="calculateMacros(); updateReport();" min="0" max="100" step="any">
+            </div>
+            <div class="ncp-macro-block">
+              <label class="ncp-macro-label" for="pctFat"><span class="ncp-macro-dot" style="background:#f2b34e"></span>Lemak</label>
+              <div class="ncp-macro-pair" >
+                <input type="number" id="pctFat" aria-label="Jumlah lemak" class="form-input" oninput="calculateMacros(); updateReport();" min="0" step="any">
+                <select id="ncpFatMode" class="form-select" aria-label="Satuan lemak" onchange="ncpChangeMacroMode('fat');"><option value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option></select>
+              </div>
+              <div class="ncp-macro-triplet">
+                <div><small>Berat</small><strong id="ncpPreviewFatGram">-</strong><span id="gFatVal" hidden>-</span></div>
+                <div><small>Energi</small><strong id="ncpPreviewFatKcal">-</strong></div>
+                <div><small>Persentase</small><strong id="ncpPreviewFatPct">-</strong></div>
+              </div>
+            </div>
+            <div class="ncp-macro-block">
+              <label class="ncp-macro-label" for="pctCarb"><span class="ncp-macro-dot" style="background:#92b8ff"></span>Karbohidrat</label>
+              <div class="ncp-macro-pair" id="ncpCarbInputArea">
+                <input type="number" id="pctCarb" aria-label="Jumlah karbohidrat" class="form-input" oninput="calculateMacros(); updateReport();" min="0" step="any">
+                <select id="ncpCarbMode" class="form-select" aria-label="Satuan karbohidrat" onchange="ncpChangeMacroMode('carb');"><option value="persen">%</option><option value="gram">gram</option><option value="kkal">kkal</option></select>
+              </div>
+              <div class="ncp-macro-triplet">
+                <div><small>Berat</small><strong id="ncpPreviewCarbGram">-</strong><span id="gCarbVal" hidden>-</span></div>
+                <div><small>Energi</small><strong id="ncpPreviewCarbKcal">-</strong></div>
+                <div><small>Persentase</small><strong id="ncpPreviewCarbPct">-</strong></div>
               </div>
             </div>
 
-            <!-- Macro visual progress bar -->
-            <div>
-              <div class="macro-bar-container">
-                <div id="barCarb" class="macro-bar carb" style="width:0%;"></div>
-                <div id="barProt" class="macro-bar protein" style="width:0%;"></div>
-                <div id="barFat" class="macro-bar fat" style="width:0%;"></div>
-              </div>
-              <div style="display: flex; justify-content: space-between; font-size: 11px; margin-top: 4px; color: var(--secondary-300);">
-                <span>Total Persentase: <strong id="macroPctTotal" style="color: #4ade80;">-</strong></span>
-                <span id="macroPctWarning" style="color: var(--danger-500); display: none;">Isi persentase yang valid dengan total 100%.</span>
-              </div>
+            <label class="ncp-macro-auto"><input type="checkbox" id="ncpAutoCarb" onchange="ncpToggleCarb();"> Karbohidrat otomatis menyesuaikan sisa energi</label>
+            <div class="ncp-macro-total"><strong>Total energi makronutrien</strong><strong id="ncpMacroTotalKcal">-</strong></div>
+            <div class="macro-bar-container">
+              <div id="barCarb" class="macro-bar carb" style="width:0%;"></div>
+              <div id="barProt" class="macro-bar protein" style="width:0%;"></div>
+              <div id="barFat" class="macro-bar fat" style="width:0%;"></div>
             </div>
-
-            <!-- Gram Output -->
-            <div class="macro-legend">
-              <div class="legend-item legend-carb">
-                <span style="font-size: 11px; color: var(--secondary-300);"><span class="legend-color"></span>Karbohidrat</span>
-                <strong style="font-size: 15px;" id="gCarbVal">-</strong>
-              </div>
-              <div class="legend-item legend-protein">
-                <span style="font-size: 11px; color: var(--secondary-300);"><span class="legend-color"></span>Protein</span>
-                <strong style="font-size: 15px;" id="gProtVal">-</strong>
-              </div>
-              <div class="legend-item legend-fat">
-                <span style="font-size: 11px; color: var(--secondary-300);"><span class="legend-color"></span>Lemak</span>
-                <strong style="font-size: 15px;" id="gFatVal">-</strong>
-              </div>
-            </div>
+            <div class="ncp-macro-total"><span>Total persentase</span><strong id="macroPctTotal">-</strong></div>
+            <p id="macroPctWarning" role="status" aria-live="polite" style="display:none;">Isi distribusi yang valid dengan total 100%.</p>
           </div>
         </div>
       </div>
@@ -2024,6 +2174,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
             <div class="report-field report-field-span"><strong>Catatan Terapi Gizi:</strong> <span id="rIntCatatan">-</span></div>
             <div class="report-field report-field-span"><strong>Dasar estimasi:</strong> <span id="rCalcBasis">-</span></div>
             <div class="report-field report-field-span"><strong>Sumber target:</strong> <span id="rTargetBasis">-</span></div>
+            <div class="report-field report-field-span" id="rProteinBasisArea" hidden><strong>Dasar protein:</strong> <span id="rProteinBasis">-</span></div>
           </div>
         </div>
 
@@ -2092,7 +2243,207 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
     </button>
   </div>
 
-  <script>
+  <!-- BEGIN CUSTOM ENERGY ENGINE -->
+<script>(()=>{// Restricted decimal arithmetic for staff-entered total energy, never executable code.
+// This does not validate clinical appropriateness or register any validated formula.
+const ENERGY_VARIABLES=['BB','TB','USIA','BBI','A','B','C'];
+const ENERGY_PARAMETERS=['A','B','C'];
+const energyObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const energyExact=(v,keys)=>energyObject(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+function energyError(message){throw Error('Data perhitungan energi: '+message);}
+function energyDecimal(v,{positive=false,max=1000000}={}){
+ if(!['number','string'].includes(typeof v)||(typeof v==='string'&&(v.length>40||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v.trim()))))energyError('angka desimal tidak valid.');
+ const n=Number(v);
+ if(!Number.isFinite(n)||n<0||n>max||(positive&&n<=0))energyError('angka di luar batas teknis.');
+ return n;
+}
+function energyText(v,max,required=false){
+ if(typeof v!=='string'||v.length>max||/[\x00-\x1f\x7f]/.test(v.replace(/\n|\r|\t/g,'')))energyError('keterangan tidak valid.');
+ const clean=v.trim();
+ if(required&&!clean)energyError('dasar atau nama metode wajib diisi.');
+ return clean;
+}
+function isCustomEnergy(mode){return mode==='manual'||mode==='custom';}
+function normalizeEnergySource(raw,mode){
+ if(!isCustomEnergy(mode)||!energyExact(raw,mode==='manual'?['mode','basis','note','confirmed','value']:['mode','basis','note','confirmed','expression','parameters'])||raw.mode!==mode)energyError('pengaturan tidak dikenali.');
+ if(raw.confirmed!==true)energyError('konfirmasi pemeriksaan oleh nutrisionis diperlukan.');
+ const config={mode,basis:energyText(raw.basis,200,true),note:energyText(raw.note,500),confirmed:true};
+ if(mode==='manual')return {...config,value:energyDecimal(raw.value,{positive:true})};
+ const expression=energyText(raw.expression,200);
+ if(!expression)energyError('persamaan wajib diisi.');
+ if(!energyObject(raw.parameters)||Object.keys(raw.parameters).some(k=>!ENERGY_PARAMETERS.includes(k)))energyError('parameter tidak dikenali.');
+ const parameters={};
+ for(const k of ENERGY_PARAMETERS)if(Object.hasOwn(raw.parameters,k))parameters[k]=energyDecimal(raw.parameters[k]);
+ return {...config,expression,parameters};
+}
+// A recursive descent grammar, bounded input, tokens, nesting and intermediate values.
+// The only supported syntax is decimal literals, named variables, + - * / and parentheses.
+function evaluateRestricted(expression,variables){
+ const tokens=[];let i=0;
+ while(i<expression.length){
+  const rest=expression.slice(i);
+  const ws=/^\s+/.exec(rest);if(ws){i+=ws[0].length;continue;}
+  const match=/^(?:\d+(?:\.\d*)?|\.\d+|[A-Za-z][A-Za-z0-9_]*|[+*/()-])/.exec(rest);
+  if(!match)energyError('karakter persamaan tidak didukung.');
+  tokens.push(match[0]);i+=match[0].length;if(tokens.length>100)energyError('persamaan terlalu kompleks.');
+ }
+ let cursor=0,depth=0;const used={};
+ const checked=n=>{if(!Number.isFinite(n)||Math.abs(n)>1e12)energyError('hasil antara di luar batas teknis.');return n;};
+ function atom(){
+  const token=tokens[cursor++];
+  if(!token)energyError('persamaan belum lengkap.');
+  if(token==='('){
+   if(++depth>16)energyError('tanda kurung terlalu dalam.');
+   const n=sum();if(tokens[cursor++]!==')')energyError('tanda kurung tidak lengkap.');depth--;return n;
+  }
+  if(token==='+'||token==='-'){
+   if(++depth>16)energyError('persamaan terlalu kompleks.');
+   const n=atom();depth--;return checked(token==='-'?-n:n);
+  }
+  if(/^[A-Za-z]/.test(token)){
+   const name=token.toUpperCase();
+   if(!ENERGY_VARIABLES.includes(name))energyError('variabel tidak dikenali.');
+   if(!Object.hasOwn(variables,name)||variables[name]===null||variables[name]===undefined)energyError('nilai '+name+' belum tersedia.');
+   const n=energyDecimal(variables[name]);used[name]=n;return n;
+  }
+  if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token))energyError('persamaan tidak valid.');
+  return energyDecimal(token);
+ }
+ function product(){
+  let a=atom();while(tokens[cursor]==='*'||tokens[cursor]==='/'){
+   const op=tokens[cursor++],b=atom();
+   if(op==='/'&&b===0)energyError('pembagian dengan nol.');
+   a=checked(op==='*'?a*b:a/b);
+  }return a;
+ }
+ function sum(){
+  let a=product();while(tokens[cursor]==='+'||tokens[cursor]==='-'){
+   const op=tokens[cursor++],b=product();a=checked(op==='+'?a+b:a-b);
+  }return a;
+ }
+ const total=sum();
+ if(cursor!==tokens.length)energyError('gunakan operator aritmetis eksplisit.');
+ return {total:energyDecimal(total,{positive:true}),inputs:used};
+}
+function calculateEnergySource(raw,mode,context={}){
+ const config=normalizeEnergySource(raw,mode);
+ if(mode==='manual')return {config,inputs:{},total:config.value};
+ const {total,inputs}=evaluateRestricted(config.expression,{BB:context.BB,TB:context.TB,USIA:context.USIA,BBI:context.BBI,...config.parameters});
+ return {config,inputs,total};
+}
+// Historical record check uses stored inputs, never current patient measurements.
+function readStoredEnergySource(raw,mode){
+ try{
+  if(!energyExact(raw,['config','inputs','total'])||!energyObject(raw.inputs)||Object.keys(raw.inputs).some(k=>!ENERGY_VARIABLES.includes(k)))return null;
+  const expected=calculateEnergySource(raw.config,mode,raw.inputs);
+  if(typeof raw.total!=='number'||raw.total!==expected.total||!energyExact(raw.inputs,Object.keys(expected.inputs))||Object.keys(expected.inputs).some(k=>raw.inputs[k]!==expected.inputs[k]))return null;
+  return raw;
+ }catch{return null;}
+}
+function describeEnergySource(source,reviewed=true){
+ if(!source)return '';
+ const {config,inputs,total}=source;
+ const detail=config.mode==='custom'?'; persamaan '+config.expression+'; variabel '+(Object.entries(inputs).map(([k,v])=>k+'='+v).join(', ')||'konstanta'):'';
+ return (config.mode==='manual'?'Perhitungan mandiri':'Rumus khusus')+'; dasar '+config.basis+detail+'; hasil total '+total+' kkal/hari; '+(reviewed?'diperiksa petugas, bukan metode tervalidasi otomatis':'pratinjau, belum merupakan konfirmasi klinis')+(config.note?'; catatan '+config.note:'');
+}
+
+// Arithmetic simulation only. No clinical targets or treatment rules are added.
+const MACRO_HEADER='SI_PAPI_ESTIMASI_DEWASA_V1';
+const MACRO_KEYS=['protein','fat','carb'];
+const factor={protein:4,fat:9,carb:4};
+const modes=['gram','kkal','persen'];
+const proteinWeightModes=['gkg_bb','gkg_bbi'];
+function proteinWeightBasis(mode,weights={}){
+ if(!proteinWeightModes.includes(mode))return null;
+ const actual=mode==='gkg_bb',weight=actual?weights.bb:weights.bbi;
+ if(typeof weight!=='number'||!Number.isFinite(weight)||weight<=0||weight>(actual?1000:200))throw Error(actual?'BB aktual yang valid diperlukan untuk g/kg BB.':'BBI estimasi Broca yang positif diperlukan untuk g/kg BBI.');
+ return {mode,weight,source:actual?'BB aktual (asesmen)':'BBI estimasi Broca (asesmen)'};
+}
+function convertMacroUnit(gram,kcal,percent,mode,weights={}){
+ if(mode==='gram')return gram;
+ if(mode==='kkal')return kcal;
+ if(mode==='persen')return percent;
+ return gram/proteinWeightBasis(mode,weights).weight;
+}
+function describeProteinBasis(m){
+ const b=m?.proteinBasis;
+ return b?b.source+': '+b.weight.toFixed(2)+' kg × '+m.config.protein.value+' g/kg = '+m.protein.gram.toFixed(2)+' g/hari':'';
+}
+const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const exact=(v,keys)=>obj(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+function number(v,max,positive=false){
+ if(!['number','string'].includes(typeof v)||(typeof v==='string'&&!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v.trim())))throw Error('Data simulasi makronutrien harus berupa angka desimal.');
+ const n=Number(v);
+ if(!Number.isFinite(n)||n<0||n>max||(positive&&n<=0))throw Error('Data simulasi makronutrien di luar rentang numerik.');
+ return n;
+}
+function defaultMacro(){return {energyMode:'estimate',balance:'carb',protein:{mode:'persen',value:15},fat:{mode:'persen',value:25}};}
+function normalizeMacro(raw){
+ if(raw===undefined)return defaultMacro();
+ if(!obj(raw)||!['estimate','manual'].includes(raw.energyMode)||!['carb','manual'].includes(raw.balance))throw Error('Data pengaturan makronutrien tidak valid.');
+ const keys=['energyMode','balance','protein','fat',...(raw.energyMode==='manual'?['energy']:[]),...(raw.balance==='manual'?['carb']:[])];
+ if(!exact(raw,keys))throw Error('Data pengaturan makronutrien tidak dikenali.');
+ const out={energyMode:raw.energyMode,balance:raw.balance};
+ if(raw.energyMode==='manual')out.energy=number(raw.energy,1000000,true);
+ for(const k of MACRO_KEYS.filter(k=>k!=='carb'||raw.balance==='manual')){
+  const v=raw[k];
+  if(!exact(v,['mode','value'])||!(k==='protein'?[...modes,...proteinWeightModes]:modes).includes(v.mode))throw Error('Data satuan makronutrien tidak valid.');
+  out[k]={mode:v.mode,value:number(v.value,v.mode==='persen'?100:1000000)};
+ }
+ return out;
+}
+function calculateMacro(estimate,raw,weights={}){
+ estimate=number(estimate,1000000,true);
+ const config=normalizeMacro(raw),target=config.energyMode==='estimate'?estimate:config.energy;
+ const proteinBasis=proteinWeightBasis(config.protein.mode,weights),result={};
+ for(const k of MACRO_KEYS){
+  const v=config[k];
+  const kcal=k==='carb'&&config.balance==='carb'?Math.max(0,target-result.protein.kcal-result.fat.kcal):v.mode==='persen'?target*(v.value/100):v.mode==='gram'?v.value*factor[k]:k==='protein'&&proteinBasis?v.value*proteinBasis.weight*factor[k]:v.value;
+  result[k]={gram:kcal/factor[k],kcal,percent:kcal/target*100};
+ }
+ const kcal=MACRO_KEYS.reduce((s,k)=>s+result[k].kcal,0),delta=target-kcal;
+ // Numerical tolerance only; both absolute and relative deviations must be small.
+ const balanced=Math.abs(delta)<=0.05&&Math.abs(delta/target*100)<=0.01;
+ if(![kcal,delta,...MACRO_KEYS.flatMap(k=>Object.values(result[k]))].every(Number.isFinite))throw Error('Data simulasi makronutrien tidak menghasilkan angka valid.');
+ return {config,estimate,target,...(proteinBasis?{proteinBasis}:{}),...result,total:{kcal,percent:kcal/target*100},delta,balanced};
+}
+function createEstimate(nutrition,context,raw){
+ const macro=calculateMacro(nutrition.tdee,raw,{bb:context.bb,bbi:nutrition.bbi});
+ if(!macro.balanced)throw Error('Data distribusi makronutrien belum seimbang dengan target energi. Sesuaikan jumlah sebelum menyimpan.');
+ return {version:macro.proteinBasis?3:nutrition.source?2:1,...(nutrition.source?{source:nutrition.source}:{}),usia:context.usia,metodeBMR:context.metodeBMR,aktivitas:context.aktivitas,faktorStres:context.faktorStres,bmr:nutrition.bmr,air:nutrition.air,notes:nutrition.notes.join(' '),macro};
+}
+// Validate stored snapshots without recalculating old or missing historical entries.
+function readEstimate(value){
+ if(typeof value!=='string'||value.length>10000)return null;
+ try{
+  const x=JSON.parse(value);
+  if(!obj(x)||![1,2,3].includes(x.version)||!exact(x,['version','usia','metodeBMR','aktivitas','faktorStres','bmr','air','notes','macro',...((x.version===2||x.version===3&&Object.hasOwn(x,'source'))?['source']:[])])||
+   !Number.isInteger(x.usia)||x.usia<18||x.usia>130||typeof x.air!=='number'||!Number.isFinite(x.air)||x.air<=0||typeof x.notes!=='string'||x.notes.length>2000)return null;
+  const custom=x.version===2||x.version===3&&Object.hasOwn(x,'source');
+  if(custom){
+   if(!isCustomEnergy(x.metodeBMR)||x.bmr!==null||x.aktivitas!==null||x.faktorStres!==null||!readStoredEnergySource(x.source,x.metodeBMR))return null;
+  }else if(!['mifflin','harris'].includes(x.metodeBMR)||![1.2,1.375,1.55,1.725].includes(x.aktivitas)||![1,1.1,1.2,1.3].includes(x.faktorStres)||typeof x.bmr!=='number'||!Number.isFinite(x.bmr)||x.bmr<=0)return null;
+  const m=x.macro;
+  if(!exact(m,['config','estimate','target','protein','fat','carb','total','delta','balanced',...(x.version===3?['proteinBasis']:[])])||m.balanced!==true||
+   ![m.estimate,m.target].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)||typeof m.delta!=='number'||!Number.isFinite(m.delta))return null;
+  const numeric=(v,keys)=>exact(v,keys)&&keys.every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])&&v[k]>=0);
+  if(!MACRO_KEYS.every(k=>numeric(m[k],['gram','kcal','percent']))||!numeric(m.total,['kcal','percent']))return null;
+  // Validate internal consistency only; never replace the stored snapshot.
+  const weighted=proteinWeightModes.includes(m.config?.protein?.mode);
+  if(weighted!==(x.version===3))return null;
+  const b=m.proteinBasis;
+  if(weighted&&(!exact(b,['mode','weight','source'])||b.mode!==m.config.protein.mode))return null;
+  const c=calculateMacro(m.estimate,m.config,weighted?{bb:b.weight,bbi:b.weight}:{}),near=(a,b)=>Math.abs(a-b)<=Math.max(1e-9,Math.abs(b)*1e-12);
+  if(weighted&&b.source!==c.proteinBasis.source)return null;
+  if(!c.balanced||!near(m.target,c.target)||!near(m.delta,c.delta)||!near(m.estimate,custom?x.source.total:x.bmr*x.aktivitas*x.faktorStres)||
+    !MACRO_KEYS.every(k=>Object.keys(c[k]).every(j=>near(m[k][j],c[k][j])))||!Object.keys(c.total).every(j=>near(m.total[j],c.total[j])))return null;
+  return x;
+ }catch{return null;}
+}
+
+window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>
+<!-- END CUSTOM ENERGY ENGINE -->
+<script>
     /* DATABASE DIAGNOSIS GIZI STANDAR (INDONESIAN) */
     const DIAGNOSIS_DB = {
       NI: [
@@ -2121,6 +2472,18 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
         { code: "NB-1.5", text: "NB-1.5 Kekeliruan pola makan / pemilihan makanan" }
       ]
     };
+
+    // Isolate the read-only reference renderer from NCP initialization.
+    try {
+      if(!window.SIPAPI_ENCPT_TABLE)throw Error('Referensi belum siap.');
+      window.SIPAPI_ENCPT_TABLE.setBuiltin('ncpRef',
+        Object.entries(DIAGNOSIS_DB).flatMap(([domain,entries])=>entries.map(item=>({
+          domain,code:item.code,id:item.text.startsWith(item.code+' ')?item.text.slice(item.code.length+1):item.text
+        }))));
+    } catch {
+      const box=document.getElementById('ncpRefCount');
+      if(box)box.textContent='Tabel referensi belum dapat ditampilkan.';
+    }
 
     /* LAB PARAMETERS: reference intervals entered by the clinician. */
     const LAB_REFS = {
@@ -2240,24 +2603,59 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
       if(tee!==null)notes.push('Estimasi energi, bukan preskripsi; perlu verifikasi klinis.');
       return {imt,bbi,bmr,tee,notes};
     }
-    let ncpEstimate=null,ncpBasis='-';
+    let ncpEstimate=null,ncpBasis='-',ncpPriorFormula=null,ncpCustomReady=false;
+    function ncpIdentityChanged(){if(ncpPriorFormula==='manual'||ncpPriorFormula==='custom')ncpEnergyChanged();else updateReport();}
+    function ncpEnergyChanged(){document.getElementById('ncpEnergyConfirmed').checked=false;calculateNutrition();updateReport();}
+    function ncpEnergySettings(mode,preview=false){
+      const e=id=>document.getElementById(id),config={mode,basis:e('ncpEnergyBasis').value,note:e('ncpEnergyNote').value,confirmed:preview||e('ncpEnergyConfirmed').checked===true};
+      if(mode==='manual')return {...config,value:e('ncpEnergyValue').value};
+      return {...config,expression:e('ncpEnergyExpression').value,parameters:Object.fromEntries(['A','B','C'].map(k=>[k,e('ncpParam'+k).value]).filter(([,v])=>v!==''))};
+    }
+    function ncpDecimal(n){
+      const [mantissa,power]=String(n).split('e');if(power===undefined)return mantissa;
+      const [whole,fraction='']=mantissa.split('.'),digits=whole+fraction,pos=whole.length+Number(power);
+      return pos<=0?'0.'+'0'.repeat(-pos)+digits:pos>=digits.length?digits+'0'.repeat(pos-digits.length):digits.slice(0,pos)+'.'+digits.slice(pos);
+    }
     function calculateNutrition(){
       const el=id=>document.getElementById(id),tb=numberField('antropTB',0,300),bb=numberField('antropBB',0,1000),age=numberField('pasienUsia',0,130);
       const gender=el('pasienGender').value,formula=el('intFormula').value,act=numberField('intFaktorAktivitas'),stress=numberField('intFaktorStres');
       const r=ncpNutritionValues({tb,bb,age,gender,formula,act,stress});
+      const custom=formula==='manual'||formula==='custom',previousCustom=ncpPriorFormula==='manual'||ncpPriorFormula==='custom';
+      const target=el('intTargetEnergi');
+      if(ncpPriorFormula!==formula&&(custom||previousCustom)){
+        el('ncpEnergyConfirmed').checked=false;target.dataset.modified='false';target.value='';
+      }
+      ncpPriorFormula=formula;
+      el('ncpEnergyPanel').hidden=!custom;el('ncpEnergyFactors').hidden=custom;el('ncpEnergyFactors').style.display=custom?'none':'';
+      el('intFaktorAktivitas').disabled=custom;el('intFaktorStres').disabled=custom;
+      el('ncpManualArea').hidden=formula!=='manual';el('ncpFormulaArea').hidden=formula!=='custom';
+      el('ncpEnergyResultLabel').textContent=custom?'Total energi dari petugas:':'Estimasi total energi:';
+      let customSource=null,customNote='';
+      ncpCustomReady=false;
+      if(custom){
+        try{
+          if(r.imt===null||!['Laki-laki','Perempuan'].includes(gender))throw Error('Lengkapi data antropometri, usia dewasa dan jenis kelamin.');
+          customSource=window.SIPAPI_ENERGY.calculateEnergySource(ncpEnergySettings(formula,true),formula,{BB:bb,TB:tb,USIA:age,BBI:r.bbi});
+          if(numeric(ncpDecimal(customSource.total))===null){customSource=null;throw Error('Hasil tidak dapat ditampilkan dalam format angka aplikasi.');}
+          ncpCustomReady=el('ncpEnergyConfirmed').checked===true;
+          customNote=ncpCustomReady?window.SIPAPI_ENERGY.describeEnergySource(customSource):'Pratinjau total '+customSource.total+' kkal/hari. Periksa metode dan satuan, lalu konfirmasi untuk mengisi target.';
+        }catch(error){customNote=error.message;el('ncpEnergyConfirmed').checked=false;}
+      }
       const cat=r.imt===null?null:bmiAsia(r.imt);
       el('imtVal').textContent=r.imt===null?'-':r.imt.toFixed(2);
       el('imtDesc').textContent=cat?cat[0]+' (Asia Pasifik, PNPK 2025; sebelum pembulatan)':'Lengkapi data dewasa';
       el('imtResultCard').className='result-badge'+(cat?' '+cat[1]:'');
       el('bbiVal').textContent=r.bbi===null?'-':r.bbi.toFixed(1);
       el('bmrCalcVal').textContent=r.bmr===null?'-':Math.round(r.bmr)+' kcal';
-      el('teeCalcVal').textContent=r.tee===null?'-':Math.round(r.tee)+' kcal';
-      ncpEstimate=r.tee===null?null:Math.round(r.tee);
+      el('teeCalcVal').textContent=custom?(customSource?customSource.total.toFixed(2)+' kcal'+(ncpCustomReady?'':' (pratinjau)'):'-'):r.tee===null?'-':Math.round(r.tee)+' kcal';
+      ncpEstimate=custom?(ncpCustomReady?customSource.total:null):r.tee===null?null:Math.round(r.tee);
       ncpBasis=(formula==='Mifflin'?'Mifflin-St Jeor (1990)':formula==='Harris'?'Harris-Benedict revisi (1984)':'Metode belum dipilih')+
         '; REE/BMR '+el('bmrCalcVal').textContent+'; total energi '+el('teeCalcVal').textContent+'; FA '+(act??'-')+'; FS '+(stress??'-')+'. '+r.notes.join(' ');
-      el('ncpCalcNote').textContent=r.notes.join(' ')||'Estimasi perlu verifikasi klinis.';
-      const target=el('intTargetEnergi');
-      if(target.dataset.modified!=='true')target.value=ncpEstimate===null?'':String(ncpEstimate);
+      if(custom)ncpBasis=ncpCustomReady?customNote:(formula==='manual'?'Perhitungan mandiri':'Rumus khusus')+' — belum dikonfirmasi atau tidak valid. '+customNote;
+      el('ncpCalcNote').textContent=custom?customNote:r.notes.join(' ')||'Estimasi perlu verifikasi klinis.';
+      target.disabled=custom&&!ncpCustomReady;el('ncpUseEnergy').disabled=custom&&!ncpCustomReady;
+      if(custom&&!ncpCustomReady){target.value='';target.dataset.modified='false';}
+      else if(target.dataset.modified!=='true')target.value=ncpEstimate===null?'':ncpDecimal(ncpEstimate);
       calculateMacros();
     }
     function markNcpTarget(){document.getElementById('intTargetEnergi').dataset.modified='true';}
@@ -2268,7 +2666,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
     function targetBasis(){
       const el=document.getElementById('intTargetEnergi');
       if(numberField('intTargetEnergi')===null||numberField('intTargetEnergi')<=0)return 'Target energi belum tersedia.';
-      return el.dataset.modified==='true'?'Target energi manual — perlu konfirmasi petugas.':'Target berasal dari estimasi otomatis — perlu verifikasi petugas.';
+      return el.dataset.modified==='true'?'Target energi manual — perlu konfirmasi petugas.':(ncpPriorFormula==='manual'||ncpPriorFormula==='custom')?'Target berasal dari perhitungan petugas — bukan metode tervalidasi otomatis.':'Target berasal dari estimasi otomatis — perlu verifikasi petugas.';
     }
     function ncpMacros(energy,carb,protein,fat){
       if(![carb,protein,fat].every(x=>Number.isFinite(x)&&x>=0&&x<=100))return {valid:false,total:null,grams:null};
@@ -2276,15 +2674,59 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
       const grams=valid&&Number.isFinite(energy)&&energy>0?{carb:energy*carb/400,protein:energy*protein/400,fat:energy*fat/900}:null;
       return {valid,total,grams};
     }
-    function macroValues(){return ncpMacros(numberField('intTargetEnergi'),numberField('pctCarb',0,100),numberField('pctProt',0,100),numberField('pctFat',0,100));}
+    const ncpMacroFields={protein:'Prot',fat:'Fat',carb:'Carb'};
+    let ncpPreviousMacro=null;
+    function ncpMacroWeights(){
+      const el=id=>document.getElementById(id),tb=numberField('antropTB',0,300),bb=numberField('antropBB',0,1000),age=numberField('pasienUsia',0,130),gender=el('pasienGender').value;
+      const adult=Number.isInteger(age)&&age>=18&&age<=130;
+      return {bb:adult?bb:null,bbi:ncpNutritionValues({tb,bb,age,gender}).bbi};
+    }
+    function macroValues(){
+      const el=id=>document.getElementById(id),energy=numberField('intTargetEnergi'),auto=el('ncpAutoCarb').checked===true,config={energyMode:'estimate',balance:auto?'carb':'manual'};
+      for(const [key,short] of Object.entries(ncpMacroFields)){
+        if(key==='carb'&&auto)continue;
+        const mode=el('ncp'+short+'Mode').value||'persen';
+        config[key]={mode,value:numberField('pct'+short,0,mode==='persen'?100:1000000)};
+      }
+      const legacy=!auto&&Object.values(ncpMacroFields).every(short=>(el('ncp'+short+'Mode').value||'persen')==='persen');
+      const r=legacy?ncpMacros(energy,config.carb.value,config.protein.value,config.fat.value):null;
+      try{
+        if(energy===null||energy<=0)throw Error('Isi target energi yang valid.');
+        const details=window.SIPAPI_ENERGY.calculateMacro(energy,config,ncpMacroWeights());
+        const valid=legacy?r.valid:details.balanced;
+        return {valid,total:legacy?r.total:details.total.percent,grams:valid?(legacy?r.grams:Object.fromEntries(Object.keys(ncpMacroFields).map(k=>[k,details[k].gram]))):null,details,percentages:Object.fromEntries(Object.keys(ncpMacroFields).map(k=>[k,details[k].percent])),message:valid?'':(details.delta<0?'Energi melebihi target.':'Energi belum terbagi sepenuhnya.')+' Sesuaikan distribusi hingga 100%.'};
+      }catch(error){
+        return {valid:legacy&&r.valid,total:r?.total??null,grams:null,details:null,percentages:legacy?Object.fromEntries(Object.keys(ncpMacroFields).map(k=>[k,config[k].value])):{},message:error.message};
+      }
+    }
+    function ncpProteinBasisText(r=macroValues()){return r.valid&&r.grams?window.SIPAPI_ENERGY.describeProteinBasis(r.details):'';}
+    function ncpSetUnitFromPrevious(key){
+      const e=id=>document.getElementById(id),short=ncpMacroFields[key],mode=e('ncp'+short+'Mode').value||'persen',input=e('pct'+short);
+      try{
+        if(!ncpPreviousMacro)throw Error('Belum ada hasil');
+        const r=ncpPreviousMacro[key],value=window.SIPAPI_ENERGY.convertMacroUnit(r.gram,r.kcal,r.percent,mode,ncpMacroWeights());
+        input.value=value.toFixed(10).replace(/\.?0+$/,'');
+      }catch{input.value='';}
+    }
+    function ncpChangeMacroMode(key){ncpSetUnitFromPrevious(key);calculateMacros();updateReport();}
+    function ncpToggleCarb(){if(!document.getElementById('ncpAutoCarb').checked)ncpSetUnitFromPrevious('carb');calculateMacros();updateReport();}
     function calculateMacros(){
-      const el=id=>document.getElementById(id),r=macroValues();
+      const el=id=>document.getElementById(id),r=macroValues(),auto=el('ncpAutoCarb').checked===true;
+      ncpPreviousMacro=r.details;
+      el('ncpCarbInputArea').hidden=auto;el('pctCarb').disabled=auto;el('ncpCarbMode').disabled=auto;
       el('macroPctTotal').textContent=r.total===null?'-':Number(r.total.toFixed(8))+'%';
-      el('macroPctWarning').style.display=r.valid?'none':'inline';
-      el('macroPctTotal').style.color=r.valid?'#4ade80':'#ffc4ca';
-      for(const [input,bar,key,out] of [['pctCarb','barCarb','carb','gCarbVal'],['pctProt','barProt','protein','gProtVal'],['pctFat','barFat','fat','gFatVal']]){
-        el(bar).style.width=r.valid?numberField(input,0,100)+'%':'0%';
-        el(out).textContent=r.grams?r.grams[key].toFixed(1)+' g':'-';
+      el('macroPctWarning').style.display=r.valid&&r.grams?'none':'inline';
+      el('macroPctWarning').textContent=r.message||'Isi target energi dan distribusi yang valid.';
+      el('macroPctTotal').style.color=r.valid&&r.grams?'#4ade80':'#ffc4ca';
+      el('ncpMacroTotalKcal').textContent=r.details?r.details.total.kcal.toFixed(1)+' kkal':'-';
+      const basis=window.SIPAPI_ENERGY.describeProteinBasis(r.details);el('ncpProteinBasis').hidden=!basis;el('ncpProteinBasis').textContent=basis;
+      for(const [key,short] of Object.entries(ncpMacroFields)){
+        el('bar'+short).style.width=r.valid?r.percentages[key]+'%':'0%';
+        el('g'+short+'Val').textContent=r.grams?r.grams[key].toFixed(1)+' g':'-';
+        const d=r.details?.[key];
+        el('ncpPreview'+short+'Gram').textContent=d?d.gram.toFixed(1)+' g':'-';
+        el('ncpPreview'+short+'Kcal').textContent=d?d.kcal.toFixed(1)+' kkal':'-';
+        el('ncpPreview'+short+'Pct').textContent=d?d.percent.toFixed(1)+'%':'-';
       }
       el('ncpTargetNote').textContent=targetBasis();
       calculateAdequacy();
@@ -2585,6 +3027,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
       // 7. Intervensi
       document.getElementById('rCalcBasis').textContent=ncpBasis;
       document.getElementById('rTargetBasis').textContent=targetBasis();
+      const proteinBasis=ncpProteinBasisText();document.getElementById('rProteinBasis').textContent=proteinBasis;document.getElementById('rProteinBasisArea').hidden=!proteinBasis;
       document.getElementById('rIntNama').textContent = document.getElementById('intNamaDiet').value || "-";
       document.getElementById('rIntBentuk').textContent = document.getElementById('intBentukMakanan').value || "-";
       document.getElementById('rIntRute').textContent = document.getElementById('intRute').value || "-";
@@ -2620,6 +3063,8 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
         for(const id of ['pasienUsia','pasienGender','intFaktorAktivitas','intFaktorStres','intBentukMakanan','intRute','diagE','diagS','meAntrop','meAntropTarget','meAntropWaktu','meBio','meBioTarget','meBioWaktu','meKlinis','meKlinisTarget','meKlinisWaktu','meAsupan','meAsupanTarget','meAsupanWaktu'])
           document.getElementById(id).value='';
         document.getElementById('intFormula').value='Mifflin';
+        for(const id of ['ncpEnergyBasis','ncpEnergyValue','ncpEnergyExpression','ncpParamA','ncpParamB','ncpParamC','ncpEnergyNote'])document.getElementById(id).value='';
+        document.getElementById('ncpEnergyConfirmed').checked=false;
         document.getElementById('diagDomain').selectedIndex=0;
         populateDiagCodes();updatePesLivePreview();
 
@@ -2660,6 +3105,8 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
         document.getElementById('pctCarb').value = "";
         document.getElementById('pctProt').value = "";
         document.getElementById('pctFat').value = "";
+        for(const short of Object.values(ncpMacroFields))document.getElementById('ncp'+short+'Mode').value='persen';
+        document.getElementById('ncpAutoCarb').checked=false;ncpPreviousMacro=null;
         document.getElementById('intNamaDiet').value = "";
         document.getElementById('intFrekuensi').value = "";
         document.getElementById('intFokusEdukasi').value = "";
@@ -2770,7 +3217,7 @@ I - INTERVENSI GIZI (INTERVENTION)
    - Target Kebutuhan: Energi ${targetE} kcal, Protein ${targetP}, Lemak ${targetL}, Karbohidrat ${targetK}
    - Dasar estimasi: ${ncpBasis}
    - Sumber target: ${targetBasis()}
-   - Edukasi: ${document.getElementById('intFokusEdukasi').value || "-"}
+${ncpProteinBasisText()?'   - Dasar protein: '+ncpProteinBasisText()+'\n':''}   - Edukasi: ${document.getElementById('intFokusEdukasi').value || "-"}
    - Catatan: ${document.getElementById('intCatatanIntervensi').value || "-"}
 
 M & E - MONITORING & EVALUASI

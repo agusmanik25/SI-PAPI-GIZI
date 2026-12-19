@@ -1,0 +1,105 @@
+<script>
+const macroEl=id=>document.getElementById(id);
+const macroNames={protein:'Protein',fat:'Fat',carb:'Carb'};
+function macroSettings(){
+ const energyMode=macroEl('macroEnergyMode').value,balance=macroEl('macroBalance').value;
+ const config={energyMode,balance};
+ if(energyMode==='manual')config.energy=macroEl('macroEnergy').value;
+ for(const [key,name] of Object.entries(macroNames)){
+  if(key==='carb'&&balance==='carb')continue;
+  config[key]={mode:macroEl('macro'+name+'Mode').value,value:macroEl('macro'+name+'Value').value};
+ }
+ return config;
+}
+const energyDraftIds=['energyBasis','energyManualValue','energyExpression','energyParamA','energyParamB','energyParamC','energyNote'];
+function adultEnergySettings(preview=false){
+ const mode=macroEl('metodeBMR').value;
+ if(!window.SIPAPI_MACRO.isCustomEnergy(mode))return undefined;
+ const config={mode,basis:macroEl('energyBasis').value,note:macroEl('energyNote').value,confirmed:preview||macroEl('energyConfirmed').checked===true};
+ if(mode==='manual')return {...config,value:macroEl('energyManualValue').value};
+ return {...config,expression:macroEl('energyExpression').value,parameters:Object.fromEntries(['A','B','C'].map(k=>[k,macroEl('energyParam'+k).value]).filter(([,v])=>v!==''))};
+}
+let lastAdultEnergyMode=null;
+function syncAdultEnergyControls(){
+ const mode=macroEl('metodeBMR').value,custom=window.SIPAPI_MACRO.isCustomEnergy(mode),busy=(typeof savingDewasa!=='undefined'&&savingDewasa)||(typeof draftBusy!=='undefined'&&draftBusy);
+ lastAdultEnergyMode=mode;macroEl('customEnergyPanel').hidden=!custom;macroEl('adultEnergyFactors').hidden=custom;
+ // Existing layout uses display:flex on row; hidden must explicitly remove it.
+ macroEl('adultEnergyFactors').style.display=custom?'none':'';
+ macroEl('energyManualArea').hidden=mode!=='manual';macroEl('energyFormulaArea').hidden=mode!=='custom';
+ for(const id of ['aktivitasDewasa','faktorStres']){macroEl(id).required=!custom;macroEl(id).disabled=custom||busy;}
+ for(const id of [...energyDraftIds,'energyConfirmed']){const applicable=custom&&(id!=='energyManualValue'||mode==='manual')&&(!['energyExpression','energyParamA','energyParamB','energyParamC'].includes(id)||mode==='custom');macroEl(id).disabled=!applicable||busy;}
+ macroEl('macroBaseLabel').textContent=custom?'Total energi dari petugas (kkal)':'Estimasi energi (kkal)';
+}
+function macroNutrition(){
+ const value=id=>macroEl(id).value, b=value('tglLahirDewasa'),e=value('tglAssesment');
+ const custom=window.SIPAPI_MACRO.isCustomEnergy(value('metodeBMR'));
+ if(!b||!e||b>e||!value('bbDewasa')||!value('tbDewasa')||!value('jkDewasa')||(!custom&&(!value('aktivitasDewasa')||!value('faktorStres'))))throw Error('Lengkapi BB, TB, usia, jenis kelamin'+(custom?'':' serta faktor aktivitas dan stres')+' terlebih dahulu.');
+ const birth=b.split('-').map(Number),exam=e.split('-').map(Number);
+ const usia=Math.floor(((exam[0]-birth[0])*12+exam[1]-birth[1]-(exam[2]<birth[2]?1:0))/12);
+ return window.SIPAPI_MACRO.adultEnergyNutrition({bb:Number(value('bbDewasa')),tb:Number(value('tbDewasa')),usia,jk:value('jkDewasa'),metodeBMR:value('metodeBMR'),aktivitas:Number(value('aktivitasDewasa')),faktorStres:Number(value('faktorStres'))},adultEnergySettings(true),window.SIPAPI_MACRO.calculateEnergySource);
+}
+function macroWeights(nutrition){return {bb:Number(macroEl('bbDewasa').value),bbi:nutrition.bbi};}
+function macroPreview(){const n=macroNutrition();return window.SIPAPI_MACRO.calculateMacro(n.tdee,macroSettings(),macroWeights(n));}
+let previousMacro=null;
+function renderMacroPreview(){
+ syncAdultEnergyControls();
+ const config=macroSettings();
+ macroEl('macroManualArea').hidden=config.energyMode!=='manual';
+ macroEl('macroCarbArea').hidden=config.balance!=='manual';
+ macroEl('macroAutoCarb').checked=config.balance==='carb';
+ macroEl('macroAutoCarb').disabled=!!((typeof savingDewasa!=='undefined'&&savingDewasa)||(typeof draftBusy!=='undefined'&&draftBusy));
+ const basis=macroEl('macroProteinBasis');basis.hidden=true;basis.textContent='';
+ macroEl('macroEnergy').disabled=config.energyMode!=='manual'||typeof savingDewasa!=='undefined'&&savingDewasa||typeof draftBusy!=='undefined'&&draftBusy;
+ for(const id of ['macroCarbValue','macroCarbMode'])macroEl(id).disabled=config.balance!=='manual'||typeof savingDewasa!=='undefined'&&savingDewasa||typeof draftBusy!=='undefined'&&draftBusy;
+ const put=(id,v)=>macroEl(id).textContent=v;
+ const ids=['macroEstimate','macroTarget','macro-total-kcal','macro-total-percent',...Object.keys(macroNames).flatMap(k=>['gram','kcal','percent'].map(unit=>'macro-'+k+'-'+unit))];
+ ids.forEach(id=>put(id,'—'));
+ const status=macroEl('macroStatus'),energyPreview=macroEl('energySourcePreview');status.className='status-area';energyPreview.textContent='';previousMacro=null;
+ try{
+  const nutrition=macroNutrition();put('macroEstimate',nutrition.tdee.toFixed(1));
+  if(nutrition.source)energyPreview.textContent=window.SIPAPI_MACRO.describeEnergySource(nutrition.source,macroEl('energyConfirmed').checked===true);
+  const result=window.SIPAPI_MACRO.calculateMacro(nutrition.tdee,config,macroWeights(nutrition));previousMacro=result;
+  if(result.proteinBasis){basis.hidden=false;basis.textContent=window.SIPAPI_MACRO.describeProteinBasis(result);}
+  put('macroTarget',result.target.toFixed(1));
+  for(const k of Object.keys(macroNames))for(const unit of ['gram','kcal','percent'])put('macro-'+k+'-'+unit,result[k][unit].toFixed(1));
+  put('macro-total-kcal',result.total.kcal.toFixed(1));put('macro-total-percent',result.total.percent.toFixed(2));
+  status.textContent=result.balanced?'Distribusi sesuai target energi (selisih pembulatan diizinkan).':(result.delta>0?'Energi belum terbagi: ':'Energi melebihi target: ')+Math.abs(result.delta).toFixed(2)+' kkal. Sesuaikan sebelum menyimpan.';
+  if(!result.balanced)status.classList.add('error');
+ }catch(error){status.textContent=error.message;if(!macroEl('customEnergyPanel').hidden)energyPreview.textContent=error.message;status.classList.add('error');}
+}
+function resetMacro(){
+ for(const [id,v] of Object.entries({macroEnergyMode:'estimate',macroEnergy:'',macroBalance:'carb',macroProteinMode:'persen',macroProteinValue:'15',macroFatMode:'persen',macroFatValue:'25',macroCarbMode:'persen',macroCarbValue:'60'}))macroEl(id).value=v;
+ renderMacroPreview();macroEl('formDewasa').dispatchEvent(new Event('input'));
+}
+const editableDecimal=n=>n.toFixed(10).replace(/\.?0+$/,'');
+const basisKey={gram:'gram',kkal:'kcal',persen:'percent'};
+function convertMacroInput(key,name){
+ const mode=macroEl('macro'+name+'Mode').value,input=macroEl('macro'+name+'Value');
+ if(previousMacro){
+  try{const r=previousMacro[key];input.value=editableDecimal(window.SIPAPI_MACRO.convertMacroUnit(r.gram,r.kcal,r.percent,mode,macroWeights(macroNutrition())));}
+  catch{input.value='';}
+ }else input.value='';
+ renderMacroPreview();
+}
+for(const [key,name] of Object.entries(macroNames))macroEl('macro'+name+'Mode').addEventListener('change',()=>convertMacroInput(key,name));
+macroEl('macroEnergyMode').addEventListener('change',()=>{if(macroEl('macroEnergyMode').value==='manual'&&previousMacro&&!macroEl('macroEnergy').value)macroEl('macroEnergy').value=editableDecimal(previousMacro.target);renderMacroPreview();});
+macroEl('macroAutoCarb').addEventListener('change',()=>{macroEl('macroBalance').value=macroEl('macroAutoCarb').checked?'carb':'manual';macroEl('macroBalance').dispatchEvent(new Event('change'));});
+macroEl('macroBalance').addEventListener('change',()=>{if(macroEl('macroBalance').value==='manual'&&previousMacro){macroEl('macroCarbValue').value=editableDecimal(previousMacro.carb[basisKey[macroEl('macroCarbMode').value]]);}renderMacroPreview();});
+// Changing patient data or source inputs invalidates prior confirmation; draft never restores it.
+for(const id of [...energyDraftIds,'bbDewasa','tbDewasa','tglLahirDewasa','tglAssesment','jkDewasa','noRMDewasa','namaDewasa']){
+ macroEl(id).addEventListener('input',()=>{macroEl('energyConfirmed').checked=false;renderMacroPreview();});
+}
+macroEl('metodeBMR').addEventListener('change',()=>{const selected=macroEl('metodeBMR').value;macroEl('energyConfirmed').checked=false;if(window.SIPAPI_MACRO.isCustomEnergy(selected)||window.SIPAPI_MACRO.isCustomEnergy(lastAdultEnergyMode))macroEl('macroEnergyMode').value='estimate';renderMacroPreview();});
+macroEl('energyConfirmed').addEventListener('change',renderMacroPreview);
+for(const id of ['macroEnergy','macroProteinValue','macroFatValue','macroCarbValue','bbDewasa','tbDewasa','tglLahirDewasa','tglAssesment','jkDewasa','aktivitasDewasa','faktorStres']){
+ macroEl(id).addEventListener('input',renderMacroPreview);macroEl(id).addEventListener('change',renderMacroPreview);
+}
+macroEl('macroReset').addEventListener('click',resetMacro);
+const estimateHeaders=['Versi estimasi','Usia (tahun)','Metode energi','Faktor aktivitas','Faktor stres','REE/BMR (kkal)','Total energi dasar (kkal)','Target energi (kkal)','Mode target','Pengaturan karbohidrat','Protein (g)','Protein (kkal)','Protein (%)','Lemak (g)','Lemak (kkal)','Lemak (%)','Karbohidrat (g)','Karbohidrat (kkal)','Karbohidrat (%)','Total makro (kkal)','Total makro (%)','Selisih (kkal)','Estimasi cairan, bukan terapi (ml)','Catatan estimasi','Sumber energi petugas','Dasar metode','Persamaan khusus','Variabel digunakan','Parameter bebas','Catatan petugas','Konfirmasi petugas','Dasar protein','Faktor protein (g/kg/hari)','Berat dasar protein (kg)','Sumber berat dasar protein'];
+function estimateValues(x){
+ if(!x)return estimateHeaders.map(()=>null);
+ const m=x.macro,decimal=v=>v===null||v===undefined?null:Number(v.toFixed(4)),source=x.source,c=source?.config;
+ return [x.version,x.usia,x.metodeBMR,x.aktivitas,x.faktorStres,decimal(x.bmr),decimal(m.estimate),decimal(m.target),m.config.energyMode==='manual'?'Penyesuaian manual':source?'Dari perhitungan petugas':'Dari estimasi',m.config.balance==='carb'?'Otomatis':'Manual',...Object.keys(macroNames).flatMap(k=>[decimal(m[k].gram),decimal(m[k].kcal),decimal(m[k].percent)]),decimal(m.total.kcal),decimal(m.total.percent),decimal(m.delta),decimal(x.air),x.notes,c?.mode??null,c?.basis??null,c?.expression??null,source?Object.entries(source.inputs).map(([k,v])=>k+'='+v).join('; '):null,c?.parameters?Object.entries(c.parameters).map(([k,v])=>k+'='+v).join('; '):null,c?.note??null,c?.confirmed===true?'Diperiksa petugas (bukan validasi metode)':null,m.proteinBasis?.mode==='gkg_bb'?'g/kg BB':m.proteinBasis?.mode==='gkg_bbi'?'g/kg BBI':null,m.proteinBasis?decimal(m.config.protein.value):null,decimal(m.proteinBasis?.weight),m.proteinBasis?.source??null];
+}
+function estimateFields(x){return x?estimateHeaders.map((h,i)=>[h,estimateValues(x)[i]]):[['Estimasi energi/makro/cairan','Belum tersedia pada rekam ini']];}
+</script>

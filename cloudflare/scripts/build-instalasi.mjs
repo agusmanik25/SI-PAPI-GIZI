@@ -1,6 +1,12 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const here=new URL('../',import.meta.url);
-const readPage=name=>readFileSync(new URL('web/instalasi/'+name+'.html',here),'utf8');
+const readPage=name=>{
+ if(name==='MacroEngine'){
+  const source=['nutrition','energy-custom','macronutrients'].map(file=>readFileSync(new URL('src/instalasi/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_MACRO=Object.freeze({adultNutrition,adultEnergyNutrition,calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,defaultMacro,MACRO_KEYS,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>';
+ }
+ return readFileSync(new URL('web/instalasi/'+name+'.html',here),'utf8');
+};
 function expand(name,stack=[]){
   if(stack.includes(name))throw Error('Recursive include '+name);
   return readPage(name).replace(/<!--INCLUDE:([A-Za-z]+)-->/g,(_,sub)=>expand(sub,[...stack,name]));
@@ -30,7 +36,11 @@ writeFileSync(monitoringPath,monitoring.replace(block,()=> '// BEGIN GENERATED G
 
 // Share a single reference-only viewer between the two protected NCP modules.
 const ncpPath=new URL('assets/private/ncp.html',here);
-const ncp=readFileSync(ncpPath,'utf8');
+let ncp=readFileSync(ncpPath,'utf8');
+const energyBlock=/<!-- BEGIN CUSTOM ENERGY ENGINE -->[\s\S]*?<!-- END CUSTOM ENERGY ENGINE -->/;
+if(!energyBlock.test(ncp))throw Error('Missing custom energy engine marker');
+const energySource=['energy-custom','macronutrients'].map(file=>readFileSync(new URL('src/instalasi/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
+ncp=ncp.replace(energyBlock,()=> '<!-- BEGIN CUSTOM ENERGY ENGINE -->\n<script>(()=>{'+energySource+'\nwindow.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>\n<!-- END CUSTOM ENERGY ENGINE -->');
 const encptBlock=/<!-- eNCPT REFERENCE ONLY -->[\s\S]*?<!-- \/eNCPT REFERENCE ONLY -->/;
 if(!encptBlock.test(ncp))throw Error('Missing eNCPT reference marker');
 writeFileSync(ncpPath,ncp.replace(encptBlock,()=>readPage('EncptReference').trim()));

@@ -23,3 +23,18 @@ export function adultNutrition({bb,tb,usia,jk,metodeBMR,aktivitas,faktorStres}){
  if(bbi===null)notes.push('Broca tidak menghasilkan BBI positif; BBI tidak tersedia.');
  return {imt,bbi,statusGizi,bmr,tdee,protein,lemak,karbo,air,notes};
 }
+
+// Manual/custom totals are handled independently; all existing automatic equations remain unchanged.
+export function adultEnergyNutrition(input,energySource,calculateEnergy){
+ if(!['manual','custom'].includes(input.metodeBMR))return adultNutrition(input);
+ const {bb,tb,usia,jk,metodeBMR}=input;
+ if(![bb,tb,usia].every(Number.isFinite)||bb<=0||bb>1000||tb<=0||tb>300||!Number.isInteger(usia)||usia<18||usia>130)
+  throw Error('BB, TB, usia atau faktor perhitungan tidak valid. Periksa satuan kg, cm dan tahun.');
+ if(!['Laki - Laki','Perempuan'].includes(jk))throw Error('Jenis kelamin tidak valid.');
+ const male=jk==='Laki - Laki',imt=bb/(tb/100)**2,statusGizi=bmiIndonesia(imt);
+ const broca=(tb-100)*(tb<(male?160:150)?1:.9),bbi=broca>0?broca:null;
+ const source=calculateEnergy(energySource,metodeBMR,{BB:bb,TB:tb,USIA:usia,BBI:bbi});
+ const notes=['Total energi hasil perhitungan petugas, bukan REE/BMR atau metode tervalidasi otomatis. Faktor aktivitas/stres tidak dikalikan kembali. Perlu verifikasi klinis sesuai protokol.'];
+ if(bbi===null)notes.push('Broca tidak menghasilkan BBI positif; BBI tidak tersedia.');
+ return {imt,bbi,statusGizi,bmr:null,tdee:source.total,air:bb*30,notes,source};
+}

@@ -20,9 +20,10 @@ function harness(initial={},withReports=false){
  for(const [k,v] of Object.entries(initial))$(k).value=String(v);
  const lab=part(ncp,'    const LAB_REFS = {','    /* STATE OF ACTIVE DIAGNOSES */');
  const reset=part(ncp,'    function resetForm() {','    /* COPY REPORT TEXT');
- const context=vm.createContext({document:{getElementById:$,createElement:()=>node()},navigator:{clipboard:{writeText(v){copied=v;return Promise.resolve();}}},alert(){},confirm:()=>true,populateDiagCodes(){},updatePesLivePreview(){},toggleCheckboxClass(){},renderDiagnosisList(){},updateReport(){},switchTab(){}});
+ const context=vm.createContext({window:{},document:{getElementById:$,createElement:()=>node()},navigator:{clipboard:{writeText(v){copied=v;return Promise.resolve();}}},alert(){},confirm:()=>true,populateDiagCodes(){},updatePesLivePreview(){},toggleCheckboxClass(){},renderDiagnosisList(){},updateReport(){},switchTab(){}});
  const report=withReports?part(ncp,'    function updateReport() {','    /* RESET FORM LOGIC */')+part(ncp,'    function copyReportText() {','  </script>'):'';
- vm.runInContext(lab+calculation+'\nlet savedDiagnoses=[];\n'+reset+'\n'+report+'\nglobalThis.api={numeric,bmiAsia,ncpNutritionValues,ncpMacros,compareLab,adequacyRatio,calculateNutrition,calculateMacros,calculateAdequacy,checkLabLimits,markNcpTarget,useNcpEstimate,targetBasis,resetForm,reportedNumber,ncpLabReference,updateReport,copyReportText:typeof copyReportText==="function"?copyReportText:null};',context);
+ const energyEngine=ncp.match(/<!-- BEGIN CUSTOM ENERGY ENGINE -->[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];vm.runInContext(energyEngine,context);
+ vm.runInContext(lab+calculation+'\nlet savedDiagnoses=[];\n'+reset+'\n'+report+'\nglobalThis.api={numeric,bmiAsia,ncpNutritionValues,ncpMacros,compareLab,adequacyRatio,ncpEnergyChanged,calculateNutrition,calculateMacros,ncpChangeMacroMode,ncpToggleCarb,macroValues,calculateAdequacy,checkLabLimits,markNcpTarget,useNcpEstimate,targetBasis,resetForm,reportedNumber,ncpLabReference,updateReport,copyReportText:typeof copyReportText==="function"?copyReportText:null};',context);
  return {...context.api,$,copied:()=>copied};
 }
 const plain=v=>JSON.parse(JSON.stringify(v));
@@ -112,9 +113,9 @@ test('Audit 3: reports identify reference standard, method, estimate/manual targ
  assert.match(ncp,/window\.addEventListener\("beforeprint",\(\)=>\{calculateNutrition\(\);checkLabLimits\(\);updateReport\(\);\}\)/);
  assert.match(adult,/PERKENI lama — menunggu validasi koreksi/);assert.match(adult,/value="perkeni" disabled/);
  assert.match(adult,/Kategori IMT \(Kemenkes RI 2014\)/);
- assert.match(adult,/Pembagian makronutrien 60\/15\/25 adalah simulasi aritmetis lama/);
- assert.match(adult,/\['Simulasi cairan, bukan terapi \(ml\)',r\.air\]/);
- assert.match(adult,/hanya tersedia pada hasil sesi ini \(bukan kolom riwayat\)/);
+ assert.match(adult,/Pembagian makronutrien mengikuti pengaturan simulasi yang disimpan, bukan target terapi individual/);
+ assert.match(adult,/\.\.\.estimateFields\(r\.estimasi\)/);
+ assert.match(adult,/Estimasi energi\/makro\/cairan tersimpan bersama asesmen; bukan preskripsi/);
 });
 
 test('Audit 3: actual ADIME renderer and clipboard distinguish blank and zero, retain entered lab bounds, and carry estimate provenance',()=>{
@@ -130,4 +131,39 @@ test('Audit 3: actual ADIME renderer and clipboard distinguish blank and zero, r
  h.copyReportText();assert.match(h.copied(),/Hemoglobin: 12 g\/dL \(rujukan 13–16; Rendah/);
  assert.match(h.copied(),/Asupan Energi: 0 kcal \(0%\)/);assert.match(h.copied(),/Asupan Protein: - g \(-\)/);
  assert.match(h.copied(),/Dasar estimasi: Harris-Benedict revisi/);
+});
+
+test('NCP manual/custom: use preview only until review, raw total feeds macro target; ADIME and clipboard preserve provenance',()=>{
+ const h=harness({pasienUsia:'30',pasienGender:'Perempuan',antropTB:'165',antropBB:'60',intFormula:'Mifflin',intFaktorAktivitas:'1.375',intFaktorStres:'1.3',pctProt:'20',pctFat:'30',pctCarb:'50'},true),{$}=h;
+ h.calculateNutrition();
+ $('intFormula').value='manual';$('ncpEnergyBasis').value='Protokol sintetis';$('ncpEnergyValue').value='2000.25';
+ h.calculateNutrition();assert.equal($('intTargetEnergi').value,'');assert.equal($('intTargetEnergi').disabled,true);
+ assert.match($('teeCalcVal').textContent,/2000.25.*pratinjau/);assert.equal($('bmrCalcVal').textContent,'-');
+ $('ncpEnergyConfirmed').checked=true;h.calculateNutrition();h.updateReport();
+ assert.equal($('intTargetEnergi').value,'2000.25');assert.equal($('intTargetEnergi').disabled,false);assert.equal($('gProtVal').textContent,'100.0 g');
+ assert.match($('rCalcBasis').textContent,/Protokol sintetis.*2000.25.*bukan metode tervalidasi/);
+ assert.match($('rTargetBasis').textContent,/perhitungan petugas/);
+ h.copyReportText();assert.match(h.copied(),/Protokol sintetis.*2000.25/);
+ $('intFormula').value='custom';$('ncpEnergyExpression').value='BB * A';$('ncpParamA').value='26.5';h.calculateNutrition();
+ assert.equal($('intTargetEnergi').value,'');assert.equal($('ncpEnergyConfirmed').checked,false);
+ $('ncpEnergyConfirmed').checked=true;h.calculateNutrition();h.updateReport();assert.equal($('intTargetEnergi').value,'1590');
+ assert.match($('rCalcBasis').textContent,/BB \* A.*BB=60.*A=26.5/);assert.equal($('intFaktorStres').disabled,true);
+ $('ncpEnergyExpression').value='BB/0';h.ncpEnergyChanged();assert.equal($('intTargetEnergi').value,'');assert.equal($('gProtVal').textContent,'-');
+ assert.match($('ncpCalcNote').textContent,/pembagian dengan nol/);
+ h.resetForm();assert.equal($('ncpEnergyExpression').value,'');assert.equal($('ncpEnergyConfirmed').checked,false);assert.equal($('intFormula').value,'Mifflin');assert.equal($('intFaktorStres').disabled,false);
+});
+
+test('NCP protein weight: selected BB/BBI preserves grams on conversion, changes with assessment, flows to ADIME and clipboard',()=>{
+ const h=harness({pasienUsia:'30',pasienGender:'Perempuan',antropTB:'165',antropBB:'60',intFormula:'Mifflin',intFaktorAktivitas:'1.2',intFaktorStres:'1',pctProt:'75',ncpProtMode:'gram',pctFat:'25',ncpFatMode:'persen'},true),{$}=h;
+ $('intTargetEnergi').value='2000';h.markNcpTarget();$('ncpAutoCarb').checked=true;h.calculateNutrition();
+ assert.equal($('gProtVal').textContent,'75.0 g');
+ $('ncpProtMode').value='gkg_bb';h.ncpChangeMacroMode('protein');assert.equal($('pctProt').value,'1.25');
+ $('antropBB').value='64';h.calculateNutrition();assert.equal($('gProtVal').textContent,'80.0 g');
+ $('ncpProtMode').value='gkg_bbi';h.ncpChangeMacroMode('protein');assert.equal($('gProtVal').textContent,'80.0 g');
+ h.updateReport();assert.match($('rProteinBasis').textContent,/BBI estimasi Broca.*58.50 kg/);
+ h.copyReportText();assert.match(h.copied(),/Dasar protein: BBI estimasi Broca/);
+ $('ncpAutoCarb').checked=false;h.ncpToggleCarb();assert.equal($('ncpCarbInputArea').hidden,false);assert.equal(h.macroValues().valid,true);
+ $('pctFat').value='30';h.calculateMacros();assert.equal($('gProtVal').textContent,'-');assert.equal($('ncpPreviewProtGram').textContent,'80.0 g');assert.equal($('macroPctWarning').style.display,'inline');
+ $('antropTB').value='99';h.calculateNutrition();h.updateReport();assert.equal($('gProtVal').textContent,'-');assert.match($('macroPctWarning').textContent,/BBI/);assert.equal($('rProteinBasisArea').hidden,true);
+ h.resetForm();assert.equal($('ncpProtMode').value,'persen');assert.equal($('ncpAutoCarb').checked,false);
 });

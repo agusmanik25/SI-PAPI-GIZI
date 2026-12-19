@@ -1,0 +1,19 @@
+<section id="customEnergyPanel" class="adult-clinical-panel p-3 mb-3" hidden aria-labelledby="customEnergyTitle">
+ <h6 id="customEnergyTitle" class="fw-bold">Perhitungan energi oleh nutrisionis</h6>
+ <p class="small text-muted">Masukkan total energi per hari, bukan REE/BMR. Faktor aktivitas/stres tidak dikalikan lagi. Perhitungan ini belum memiliki validasi klinis otomatis.</p>
+ <div class="mb-2"><label for="energyBasis" class="form-label">Dasar perhitungan / nama metode</label><input id="energyBasis" type="text" class="form-control" maxlength="200" data-energy-draft placeholder="Nama metode atau protokol fasilitas"></div>
+ <div id="energyManualArea" class="mb-2"><label for="energyManualValue" class="form-label">Hasil perhitungan mandiri (kkal/hari)</label><input id="energyManualValue" type="number" class="form-control" step="any" min="0" max="1000000" data-energy-draft></div>
+ <div id="energyFormulaArea" hidden>
+  <label for="energyExpression" class="form-label">Persamaan aritmetis (hasil kkal/hari)</label>
+  <input id="energyExpression" type="text" class="form-control" autocomplete="off" spellcheck="false" maxlength="200" data-energy-draft placeholder="Contoh sintaks: (A + B) * C">
+  <p class="small text-muted mt-1 mb-2">Operator: +, −, *, / dan tanda kurung (gunakan karakter minus biasa). Variabel otomatis: BB (kg), TB (cm), USIA (tahun), BBI (kg, jika tersedia). A, B, C adalah parameter bebas. Gunakan titik desimal.</p>
+  <div class="row g-2 mb-2">
+   <div class="col-4"><label for="energyParamA" class="form-label">A (opsional)</label><input id="energyParamA" type="number" class="form-control" step="any" min="0" max="1000000" data-energy-draft></div>
+   <div class="col-4"><label for="energyParamB" class="form-label">B (opsional)</label><input id="energyParamB" type="number" class="form-control" step="any" min="0" max="1000000" data-energy-draft></div>
+   <div class="col-4"><label for="energyParamC" class="form-label">C (opsional)</label><input id="energyParamC" type="number" class="form-control" step="any" min="0" max="1000000" data-energy-draft></div>
+  </div>
+ </div>
+ <div class="mb-2"><label for="energyNote" class="form-label">Catatan perhitungan (opsional)</label><textarea id="energyNote" class="form-control" rows="2" maxlength="500" data-energy-draft></textarea></div>
+ <p id="energySourcePreview" role="status" class="small" aria-live="polite"></p>
+ <label class="adult-symptom-option"><input type="checkbox" id="energyConfirmed">Saya telah memeriksa metode, satuan dan hasil total energi sesuai protokol klinis.</label>
+</section>

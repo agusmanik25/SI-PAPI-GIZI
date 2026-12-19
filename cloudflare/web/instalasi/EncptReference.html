@@ -16,16 +16,46 @@
 .encpt-ref button{cursor:pointer;font-weight:600;background:var(--er-soft);min-height:40px}
 .encpt-ref button:disabled,.encpt-ref input:disabled{opacity:.65;cursor:not-allowed}
 .encpt-ref :is(summary,input,select,button,a):focus-visible{outline:3px solid #2ba99d;outline-offset:2px}
-.encpt-ref .er-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
-.encpt-ref .er-results{display:grid;gap:8px;max-height:45vh;overflow:auto;overscroll-behavior:contain}
-.encpt-ref .er-item{border:1px solid var(--er-border);border-radius:8px;background:var(--er-soft);padding:9px 12px;color:var(--er-ink)}
-.encpt-ref .er-item summary{cursor:pointer;font-weight:650;color:var(--er-ink);line-height:1.5}
-.encpt-ref .er-item p{margin:5px 0;font-size:13px}
-.encpt-ref .er-item ul{margin:6px 0 0;padding-left:20px}
-.encpt-ref [hidden]{display:none!important}
+.encpt-ref .er-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.encpt-ref .er-results{display:grid;gap:14px;min-width:0;max-height:55vh;overflow:auto;overscroll-behavior:contain}
+.encpt-ref .er-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.encpt-ref .er-tabs button{flex:0 1 auto;min-height:40px;font-size:12px;padding:7px 10px}
+.encpt-ref .er-tabs button[aria-pressed="true"]{background:var(--er-link);color:var(--er-bg);border-color:var(--er-link)}
+.encpt-ref .er-group{display:grid;gap:8px;min-width:0}
+.encpt-ref .er-group-title{font-size:15px;font-weight:750;margin:0;padding:8px 10px;border-left:3px solid var(--er-link);border-radius:4px;background:var(--er-soft);color:var(--er-ink)}
+.encpt-ref .er-table-wrap{overflow-x:auto;min-width:0;max-width:100%;border:1px solid var(--er-border);border-radius:8px}
+.encpt-ref .er-table{border-collapse:collapse;table-layout:auto;width:100%;min-width:360px;margin:0;background:var(--er-bg);color:var(--er-ink);font-size:13px}
+.encpt-ref .er-table caption{caption-side:top;color:var(--er-ink);font-weight:650;text-align:left;padding:9px 10px;background:var(--er-soft);border-bottom:1px solid var(--er-border)}
+.encpt-ref .er-table :is(th,td){padding:8px 10px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid var(--er-border);background:var(--er-bg);color:var(--er-ink);white-space:normal;overflow-wrap:anywhere}
+.encpt-ref .er-table thead th{background:var(--er-soft);font-size:12px;font-weight:700}
+.encpt-ref .er-table tbody tr:last-child :is(td,th){border-bottom:0}
+.encpt-ref .er-code{min-width:75px;color:var(--er-link);font-weight:700;font-variant-numeric:tabular-nums}
+.encpt-ref .er-anduid{min-width:68px;font-variant-numeric:tabular-nums}
+.encpt-ref .er-term{min-width:145px}
+.encpt-ref .er-english{display:block;margin-top:3px;color:var(--er-muted);font-size:12px}
+.encpt-ref .er-audit-table{min-width:490px}
+.encpt-ref .er-audit-detail{min-width:120px}
+.encpt-ref .er-audit-detail summary{cursor:pointer;color:var(--er-link);font-weight:600}
+.encpt-ref .er-audit-detail p,.encpt-ref .er-audit-detail ul{font-size:12px;margin:5px 0}
+.encpt-ref .er-audit-detail ul{padding-left:18px}
+.encpt-ref .er-gate{display:block;color:var(--er-muted);font-size:12px;margin-bottom:5px}
+.encpt-ref .er-field,.encpt-ref .er-body,.encpt-ref #erCatalog{min-width:0}
+@media(max-width:620px){.encpt-ref .er-table :is(th,td){padding:7px}.encpt-ref .er-tabs button{min-height:44px}.encpt-ref .er-results{max-height:60vh}}
+.encpt-ref[hidden],.encpt-ref [hidden]{display:none!important}
 @media(max-width:620px){.encpt-ref .er-filters{grid-template-columns:1fr}.encpt-ref .er-body{padding:0 12px 12px}}
 @media print{.encpt-ref{display:none!important}}
 </style>
+<details class="encpt-ref" id="erNcpBuiltin" hidden>
+  <summary>Referensi terminologi NCP Care Pro (terjemahan nonresmi)</summary>
+  <div class="er-body">
+    <p class="er-muted">Daftar diagnosis bawaan NCP Care Pro, bukan daftar eNCPT resmi lengkap. Kode, istilah, dan pilihan diagnosis tetap sama.</p>
+    <label class="er-field" for="ncpRefSearch">Cari kode atau istilah<input id="ncpRefSearch" type="search" autocomplete="off" placeholder="Kode, istilah atau ANDUID"></label>
+    <div class="er-tabs" id="ncpRefTabs" role="group" aria-label="Filter domain terminologi NCP"></div>
+    <input id="ncpRefDomain" type="hidden" value="">
+    <p class="er-muted" id="ncpRefCount" aria-live="polite"></p>
+    <div class="er-results" id="ncpRefResults" tabindex="0" aria-label="Tabel terminologi NCP"></div>
+  </div>
+</details>
 <details class="encpt-ref" id="encptReference">
   <summary>Referensi eNCPT 2023 &amp; PAGT</summary>
   <div class="er-body">
@@ -47,8 +77,10 @@
     <div id="erCatalog" hidden>
       <div class="er-filters">
         <label class="er-field" for="erSearch">Cari kode atau istilah<input id="erSearch" type="search" autocomplete="off" placeholder="Kode, ANDUID, istilah ID/EN"></label>
-        <label class="er-field" for="erDomain">Domain<select id="erDomain"><option value="">Semua domain</option><option value="NI">Asupan (NI)</option><option value="NC">Klinis (NC)</option><option value="NB">Perilaku/lingkungan (NB)</option><option value="NO">Lainnya (NO)</option></select></label>
+
       </div>
+      <div class="er-tabs" id="erTabs" role="group" aria-label="Filter domain arsip audit"></div>
+      <input id="erDomain" type="hidden" value="">
       <p class="er-muted" id="erCount" aria-live="polite"></p>
       <div class="er-results" id="erResults" tabindex="0" aria-label="Hasil pencarian referensi"></div>
     </div>
@@ -78,7 +110,7 @@
       if(typeof t.code!=='string'||seen.has(t.code)||!allowedDomains.has(t.domain)||t.production_approved!==0||t.auto_pes_allowed!==0||
          !['REVIEW_REQUIRED','BLOCKED_SOURCE_CONFLICT','NO_STANDALONE_DATA'].includes(t.clinical_content_gate))throw Error('Indeks audit tidak sesuai.');
       seen.add(t.code);
-      return {code:t.code,domain:t.domain,anduid:str(t.anduid),id:str(t.term_id_harmonized)||str(t.term_id),en:str(t.term_en),mapping:str(t.mapping_status),legacy:str(t.legacy_pagt2014_code),gate:t.clinical_content_gate,indexPage:page(t.index_page),edition:str(t.sheet_edition_marker),sections:sections.get(t.code)||[]};
+      return {code:t.code,domain:t.domain,category:str(t.category_id),anduid:str(t.anduid),id:str(t.term_id_harmonized)||str(t.term_id),en:str(t.term_en),mapping:str(t.mapping_status),legacy:str(t.legacy_pagt2014_code),gate:t.clinical_content_gate,indexPage:page(t.index_page),source:str(t.source_version),edition:str(t.sheet_edition_marker),sections:sections.get(t.code)||[]};
     });
     if([...sections.keys()].some(k=>!seen.has(k)))throw Error('Kode bagian tidak ditemukan.');
     return rows;
@@ -98,27 +130,101 @@
   const sectionLabels={definition:'Definisi',etiology:'Etiologi',signs_symptoms:'Tanda dan gejala'};
   let rows=[],generation=0;
   const append=(parent,tag,value)=>{const n=document.createElement(tag);n.textContent=value;parent.append(n);return n;};
-  function render(){
-    const q=search.value.trim().toLocaleLowerCase('id'),wanted=domain.value;
-    const match=rows.filter(t=>(!wanted||t.domain===wanted)&&(!q||[t.code,t.id,t.en,t.anduid].some(s=>s.toLocaleLowerCase('id').includes(q))));
-    results.replaceChildren();
-    count.textContent=match.length+' dari '+rows.length+' kode audit';
-    for(const t of match){
-      const item=document.createElement('details');item.className='er-item';results.append(item);
-      append(item,'summary',t.code+' — '+t.id);
-      append(item,'p',t.en+' · ANDUID '+(t.anduid||'—'));
-      append(item,'p','Status: '+gateLabels[t.gate]+'. Belum disetujui untuk penggunaan klinis.');
-      append(item,'p','PAGT 2014: '+(mappingLabels[t.mapping]||'Perlu pemeriksaan')+' · Kode historis: '+(t.legacy||'—')+'. Bukan konversi otomatis.');
-      append(item,'p','Halaman indeks PDF: '+(t.indexPage||'—')+' · Edisi pada lembar: '+(t.edition||'Tidak tersedia'));
-      if(t.sections.length){
-        const list=document.createElement('ul');item.append(list);
-        for(const s of t.sections)append(list,'li',sectionLabels[s.section]+': '+(s.status==='BLOCKED'?'Diblokir':'Perlu telaah')+' · hlm. '+(s.start||'—')+(s.end&&s.end!==s.start?'–'+s.end:''));
-      }else append(item,'p','Tidak ada bagian klinis yang dapat ditelaah dari kode ini. Tidak mengambil isi dari kode induk.');
-    }
-    if(!match.length)append(results,'p','Tidak ada kode yang sesuai dengan pilihan pencarian.');
+  const domains=[['','Semua'],['NI','Asupan'],['NC','Klinis'],['NB','Perilaku dan lingkungan'],['NO','Situasi gizi'],['OTHER','Lainnya']];
+  function domainOf(t){
+    const d=String(t.domain||'').trim().split(/[^A-Z]+/)[0]||String(t.code||'').split('-')[0];
+    return domains.some(([id])=>id&&id!=='OTHER'&&id===d)?d:'OTHER';
   }
+  function categoryOf(t){
+    return String(t.category||'').trim()||('Kelompok '+(String(t.code||'').match(/^[A-Z]+-\d+/)?.[0]||domainOf(t)));
+  }
+  function groupBy(items,key){
+    const grouped=new Map();
+    for(const item of items){const k=key(item);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(item);}
+    return grouped;
+  }
+  function renderTabs(host,selection,data,onChange){
+    if(!host.children.length)for(const [id,label] of domains){
+      const button=append(host,'button',label);button.type='button';
+      button.addEventListener('click',()=>{selection.value=id;onChange();});
+    }
+    const counts=groupBy(data,domainOf);
+    domains.forEach(([id,label],i)=>{
+      const button=host.children[i],n=id?(counts.get(id)?.length||0):data.length;
+      button.textContent=(id&&id!=='OTHER'?id+' — ':'')+label+' ('+n+')';
+      button.hidden=id==='OTHER'&&!n;
+      button.setAttribute('aria-pressed',String(selection.value===id));
+    });
+  }
+  function renderAuditDetails(cell,t){
+    const status=append(cell,'span',gateLabels[t.gate]||'Perlu pemeriksaan');status.className='er-gate';
+    const item=document.createElement('details');item.className='er-audit-detail';cell.append(item);
+    append(item,'summary','Lihat sumber & status');
+    append(item,'p','Belum disetujui untuk penggunaan klinis.');
+    append(item,'p','PAGT 2014: '+(mappingLabels[t.mapping]||'Perlu pemeriksaan')+' · Kode historis: '+(t.legacy||'—')+'. Bukan konversi otomatis.');
+    append(item,'p','Sumber: '+(t.source||'Tidak tersedia'));
+    append(item,'p','Halaman indeks PDF: '+(t.indexPage||'—')+' · Edisi pada lembar: '+(t.edition||'Tidak tersedia'));
+    if(t.sections.length){
+      const list=document.createElement('ul');item.append(list);
+      for(const s of t.sections)append(list,'li',sectionLabels[s.section]+': '+(s.status==='BLOCKED'?'Diblokir':'Perlu telaah')+' · hlm. '+(s.start||'—')+(s.end&&s.end!==s.start?'–'+s.end:''));
+    }else append(item,'p','Tidak ada bagian klinis yang dapat ditelaah dari kode ini. Tidak mengambil isi dari kode induk.');
+  }
+  function renderGrouped({data,search,selection,results,count,tabs,audit=false,refresh}){
+    const q=search.value.trim().toLocaleLowerCase('id'),wanted=selection.value;
+    const match=data.filter(t=>(!wanted||domainOf(t)===wanted)&&(!q||[t.code,t.id,t.en,t.anduid,t.category,domainOf(t),categoryOf(t)].some(s=>String(s||'').toLocaleLowerCase('id').includes(q))));
+    renderTabs(tabs,selection,data,refresh);
+    results.replaceChildren();
+    count.textContent=match.length+' dari '+data.length+(audit?' kode audit':' terminologi bawaan');
+    if(!match.length){append(results,'p','Tidak ada kode yang sesuai dengan pilihan pencarian.');return;}
+    const groups=groupBy(match,domainOf);
+    for(const [id,label] of domains){
+      const domainRows=groups.get(id);if(!domainRows?.length)continue;
+      const group=append(results,'section','');group.className='er-group';
+      const title=append(group,'h4',(id==='OTHER'?'':id+' — ')+label+' ('+domainRows.length+')');title.className='er-group-title';
+      for(const [category,items] of groupBy(domainRows,categoryOf)){
+        const wrap=append(group,'div','');wrap.className='er-table-wrap';wrap.tabIndex=0;
+        wrap.setAttribute('role','region');wrap.setAttribute('aria-label',category+' — tabel, geser bila diperlukan');
+        const table=append(wrap,'table','');table.className='er-table'+(audit?' er-audit-table':'');
+        append(table,'caption',category+' ('+items.length+')');
+        const head=append(append(table,'thead',''),'tr','');
+        for(const label of ['Kode','Terminologi (ID / EN)','ANDUID',...(audit?['Rincian audit']:[])]){
+          const th=append(head,'th',label);th.setAttribute('scope','col');
+        }
+        const body=append(table,'tbody','');
+        for(const t of items){
+          const tr=append(body,'tr','');
+          const code=append(tr,'th',t.code||'—');code.className='er-code';code.setAttribute('scope','row');
+          const term=append(tr,'td',t.id||'—');term.className='er-term';
+          if(t.en){const en=append(term,'span',t.en);en.className='er-english';en.lang='en';}
+          const anduid=append(tr,'td',t.anduid||'—');anduid.className='er-anduid';
+          if(audit)renderAuditDetails(append(tr,'td',''),t);
+        }
+      }
+    }
+  }
+  function render(){
+    renderGrouped({data:rows,search,selection:domain,results,count,tabs:el('erTabs'),audit:true,refresh:render});
+  }
+  // Present only the catalogue already available in the current module. Never assign a PES.
+  const builtinControllers=new Map();
+  function setBuiltin(prefix,data){
+    if(!['ncpRef','pesRef'].includes(prefix))return;
+    let controller=builtinControllers.get(prefix);
+    if(!controller){
+      const search=el(prefix+'Search'),selection=el(prefix+'Domain'),results=el(prefix+'Results'),count=el(prefix+'Count'),tabs=el(prefix+'Tabs');
+      const state={data:[],search,selection,results,count,tabs};
+      const refresh=()=>renderGrouped({...state,refresh});
+      search.addEventListener('input',refresh);
+      search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+      controller={state,refresh};builtinControllers.set(prefix,controller);
+    }
+    controller.state.data=data;
+    if(prefix==='ncpRef'){el('erNcpBuiltin').hidden=false;}
+    controller.refresh();
+  }
+  window.SIPAPI_ENCPT_TABLE=Object.freeze({setBuiltin});
   function clear(message='Belum ada arsip dibuka.'){
-    ++generation;rows=[];file.value='';search.value='';domain.value='';results.replaceChildren();count.textContent='';catalog.hidden=true;status.textContent=message;
+    ++generation;rows=[];file.value='';search.value='';domain.value='';results.replaceChildren();el('erTabs').replaceChildren();count.textContent='';catalog.hidden=true;status.textContent=message;
   }
   permission.checked=false;file.disabled=true;
   permission.addEventListener('change',()=>{clear();file.disabled=!permission.checked;});

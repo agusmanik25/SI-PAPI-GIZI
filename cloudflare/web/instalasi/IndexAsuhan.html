@@ -153,15 +153,17 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
                   <div class="col-6"><label class="form-label fw-semibold">TB (cm)</label><input type="number" step="any" min="0.5" class="form-control" id="tbDewasa" max="300" required></div>
                 </div>
                 <div class="mb-3">
-                  <label class="form-label fw-semibold">Metode estimasi energi istirahat (REE/BMR)</label>
+                  <label class="form-label fw-semibold">Metode perhitungan energi</label>
                   <select class="form-select" id="metodeBMR" required>
                     <option value="mifflin" selected>Mifflin-St Jeor</option>
                     <option value="harris">Harris-Benedict revisi 1984</option>
+                    <option value="manual">Perhitungan mandiri (total energi)</option>
+                    <option value="custom">Rumus khusus (total energi)</option>
                     <option value="perkeni" disabled>PERKENI lama — menunggu validasi koreksi</option>
                   </select>
                   <p class="small text-muted mt-1 mb-0">Estimasi dewasa, bukan preskripsi. Mifflin-St Jeor (1990), Harris-Benedict revisi (1984). PERKENI lama belum memuat koreksi khusus diabetes.</p>
                 </div>
-                <div class="row g-2 mb-3">
+                <div id="adultEnergyFactors" class="row g-2 mb-3">
                   <div class="col-6">
                     <label class="form-label fw-semibold">Aktivitas Fisik</label>
                     <select class="form-select" id="aktivitasDewasa" required>
@@ -183,6 +185,8 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
                     </select>
                   </div>
                 </div>
+                <!--INCLUDE:CustomEnergy-->
+                <!--INCLUDE:MacroCalculator-->
                 <hr class="my-3">
                 <h6 class="fw-bold text-dark mb-2">Data Klinis & Diagnostik</h6>
                 <details class="adult-clinical-panel mb-3" open>
@@ -285,10 +289,15 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
                   </div>
                   <p class="small text-secondary mb-2">Susun menurut prioritas. Saran berdasarkan riwayat tim, bukan penetapan diagnosis. Konfirmasi setiap PES dengan data pasien saat ini.</p>
                   <div id="pesHistoryStatus" class="small text-secondary" role="status"></div>
-                  <details class="mb-2"><summary class="small text-primary">Referensi terminologi eNCPT (terjemahan nonresmi)</summary>
-                    <p class="small text-secondary">Kamus kode yang tersedia dalam aplikasi. Bukan pengganti referensi resmi atau penilaian klinis.</p>
-                    <input class="form-control form-control-sm" id="pesRefSearch" placeholder="Cari kode, istilah, ANDUID" aria-label="Cari referensi">
-                    <div id="pesRefResults" class="small mt-2" style="max-height:220px;overflow:auto"></div>
+                  <details class="encpt-ref mb-2" id="pesRefPanel"><summary>Referensi terminologi eNCPT (terjemahan nonresmi)</summary>
+                    <div class="er-body">
+                      <p class="er-muted">Kamus kode yang tersedia dalam aplikasi. Bukan pengganti referensi resmi atau penilaian klinis. ANDUID dan istilah Inggris ditampilkan hanya bila tersedia.</p>
+                      <label class="er-field" for="pesRefSearch">Cari kode atau istilah<input id="pesRefSearch" type="search" autocomplete="off" placeholder="Kode, istilah, ANDUID atau subkategori"></label>
+                      <div class="er-tabs" id="pesRefTabs" role="group" aria-label="Filter domain terminologi eNCPT"></div>
+                      <input id="pesRefDomain" type="hidden" value="">
+                      <p class="er-muted" id="pesRefCount" aria-live="polite"></p>
+                      <div id="pesRefResults" class="er-results" tabindex="0" aria-label="Tabel terminologi eNCPT"></div>
+                    </div>
                   </details>
                   <details class="mb-2"><summary class="small text-primary">Favorit dan template tim</summary>
                     <div id="pesPreferencesStatus" class="small" role="status"></div>
@@ -333,13 +342,15 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
 
                 <div class="mb-3 mt-3"><input type="text" class="form-control form-control-sm" id="dietDewasa" placeholder="Preskripsi Diet"></div>
                 <div class="mb-3">
-                  <label class="form-label fw-semibold">Nama Petugas / Nutrisionis</label>
-                  <select class="form-select" id="nutrisionisDewasa" required><option value="">Memuat petugas...</option></select>
+                  <label class="form-label fw-semibold" for="nutrisionisDewasa">Nama Petugas / Nutrisionis</label>
+                  <input class="form-control" id="nutrisionisDewasa" type="text" readonly aria-describedby="adultRecorderHint" placeholder="Memuat akun...">
+                  <small id="adultRecorderHint">Otomatis dari akun yang sedang login. Tidak dapat diubah melalui formulir.</small>
                 </div>
                 <div class="d-flex gap-2">
                   <button type="submit" class="btn btn-dark w-75 fw-bold py-2" id="btnDewasa" disabled>Hitung & Simpan</button>
                   <button type="button" class="btn btn-outline-secondary w-25 fw-bold py-2" data-ui-click="clear-adult">Bersihkan</button>
                 </div><div class="d-flex gap-2 mt-2" style="flex-wrap:wrap"><button type="button" class="btn btn-outline-secondary" id="draftSave">Simpan draf</button><button type="button" class="btn btn-outline-secondary" id="draftLoad">Muat draf</button><button type="button" class="btn btn-outline-secondary" id="draftDelete">Hapus draf</button></div><small>Draf pribadi sementara, bukan asesmen final; kedaluwarsa setelah 24 jam.</small>
+                <p class="small text-muted mt-2 mb-0">Hitung &amp; Simpan: menghasilkan IMT, BBI, dan estimasi energi serta makronutrien. Data asesmen dan hasil estimasi disimpan bersama di riwayat, tersedia juga pada cetak dan ekspor.</p>
               </form>
             </div>
           </div>
@@ -362,16 +373,18 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
                 <div class="gizi-box">
                   <h6 class="fw-bold text-dark mb-2">Estimasi Energi & Simulasi Makronutrien</h6>
                   <p class="small text-muted" id="adultCalcNotes">-</p>
-                  <p class="small text-muted">Kategori IMT dihitung sebelum pembulatan. Pembagian makronutrien 60/15/25 adalah simulasi aritmetis lama, bukan target terapi individual.</p>
+                  <p class="small text-muted">Kategori IMT dihitung sebelum pembulatan. Pembagian makronutrien mengikuti pengaturan simulasi yang disimpan, bukan target terapi individual.</p>
                   <div class="row text-center g-2 mt-1">
                     <div class="col-6"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">REE/BMR estimasi</small><span class="fw-bold text-danger" id="dewasaBMR">-</span> kkal</div></div>
-                    <div class="col-6"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Estimasi total energi</small><span class="fw-bold text-primary" id="dewasaTDEE">-</span> kkal</div></div>
+                    <div class="col-6"><div class="p-2 border rounded bg-white"><small class="text-muted d-block" id="dewasaTdeeLabel">Estimasi total energi</small><span class="fw-bold text-primary" id="dewasaTDEE">-</span> kkal</div></div>
+                    <div class="col-12"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Target energi simulasi</small><span class="fw-bold" id="dewasaTarget">-</span> kkal · <span id="dewasaEnergyMode">-</span></div></div>
                     <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Protein</small><span class="fw-bold text-success" id="dewasaProtein">-</span> g</div></div>
                     <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Lemak</small><span class="fw-bold text-warning" id="dewasaLemak">-</span> g</div></div>
                     <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Karbo</small><span class="fw-bold text-info" id="dewasaKarbo">-</span> g</div></div>
                   </div>
+                  <div id="dewasaMacroDetail" class="small mt-2"></div>
                 </div>
-                <div class="alert alert-success mt-3 mb-2 py-2 fs-7">✓ Asesmen berhasil disimpan. Estimasi energi/makro/cairan dan faktor aktivitas hanya tersedia pada hasil sesi ini (bukan kolom riwayat).</div><button type="button" class="btn btn-primary" id="printAdult" disabled>Cetak asesmen & estimasi sesi ini</button>
+                <div class="alert alert-success mt-3 mb-2 py-2 fs-7">✓ Asesmen dan hasil estimasi berhasil disimpan. Hasil tersedia dalam riwayat.</div><button type="button" class="btn btn-primary" id="printAdult" disabled>Cetak asesmen & estimasi sesi ini</button>
               </div>
             </div>
           </div>
@@ -401,8 +414,8 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
               </div><div class="card-body p-0">
               <div class="table-responsive">
                 <table class="table table-hover table-striped mb-0 fs-7">
-                  <thead class="table-light"><tr><th>Ruangan</th><th>No. RM</th><th>Nama Pasien</th><th>JK</th><th>Tgl Assesment</th><th>BB</th><th>TB</th><th>IMT</th><th>BBI</th><th>Status Gizi</th><th>Biokimia</th><th>Fisik Klinis</th><th>Diagnosis Gizi (PES)</th><th>Diet</th><th>Nutrisionis</th><th>Cetak</th></tr></thead>
-                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="16" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
+                  <thead class="table-light"><tr><th>Ruangan</th><th>No. RM</th><th>Nama Pasien</th><th>JK</th><th>Tgl Assesment</th><th>BB</th><th>TB</th><th>IMT</th><th>BBI</th><th>Status Gizi</th><th>Biokimia</th><th>Fisik Klinis</th><th>Diagnosis Gizi (PES)</th><th>Diet</th><th>Nutrisionis</th><th>Estimasi tersimpan</th><th>Cetak</th></tr></thead>
+                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="17" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -415,6 +428,8 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
 </div>
 
 <section class="report-print" id="adultPrint"></section>
+<!--INCLUDE:MacroEngine-->
+<!--INCLUDE:MacroClient-->
 <script>
 
 </script>
@@ -424,13 +439,13 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
   const namaBulanIndo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
   let readOnlyAdult=document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content==='true';let serverToday='', refsReady=false, pendingDewasa=false, savingDewasa=false;
-  let roomLoaded=false, staffLoaded=false;
+  let roomLoaded=false, staffLoaded=false, recorderName="";
   function globalStatus(msg,error=true){const n=document.getElementById('globalStatus');n.textContent=msg||'';n.className='status-area'+(error?' error':'');}
   function formStatus(type,msg,error=false){const n=document.getElementById('status'+type);n.textContent=msg||'';n.className='status-area mb-2'+(error?' error':'');}
   function updateButtons(){
     document.getElementById('adultReadOnlyNotice').hidden=!readOnlyAdult;
     document.getElementById('btnDewasa').disabled=readOnlyAdult||!refsReady||pendingDewasa||savingDewasa||draftBusy;
-    document.getElementById('formDewasa').querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(b=>b.disabled=savingDewasa||draftBusy);for(const id of ['draftSave','draftLoad','draftDelete'])document.getElementById(id).disabled=readOnlyAdult||!refsReady||savingDewasa||pendingDewasa||draftBusy;refreshPESRows();
+    document.getElementById('formDewasa').querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(b=>b.disabled=savingDewasa||draftBusy);for(const id of ['draftSave','draftLoad','draftDelete'])document.getElementById(id).disabled=readOnlyAdult||!refsReady||savingDewasa||pendingDewasa||draftBusy;refreshPESRows();renderMacroPreview();
   }
   function refReady(){refsReady=roomLoaded&&staffLoaded&&!!serverToday;updateButtons();}
   function reportFailure(e){globalStatus(e&&e.message||'Gagal menghubungi server.');}
@@ -449,13 +464,15 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
   function loadAdultReferences() {
     api.run.withFailureHandler(reportFailure).withSuccessHandler(function(res) {
       if(!res?.success){reportFailure(new Error('Referensi asuhan belum tersedia.'));return;}
-      const info=res.session;readOnlyAdult=info.readOnlyAsuhan===true;serverToday=info.today;document.getElementById('tglAssesment').value=serverToday;
-      const lists=[['ruanganDewasa','Pilih Ruangan',res.ruangan],['nutrisionisDewasa','Pilih Petugas',res.nutrisionis]];
-      for(const [id,placeholder,list] of lists){
-        const select=document.getElementById(id);select.replaceChildren(new Option(placeholder,''));list.forEach(v=>select.add(new Option(v,v)));
-      }
-      roomLoaded=res.ruangan.length>0;staffLoaded=res.nutrisionis.length>0;
-      if(!roomLoaded||!staffLoaded)globalStatus('Daftar ruangan atau nutrisionis kosong.');
+      const info=res.session;readOnlyAdult=info.readOnlyAsuhan===true;serverToday=info.today;document.getElementById('tglAssesment').value=serverToday;renderMacroPreview();
+      const select=document.getElementById('ruanganDewasa');
+      select.replaceChildren(new Option('Pilih Ruangan',''));
+      res.ruangan.forEach(v=>select.add(new Option(v,v)));
+      recorderName=typeof res.pencatat==='string'?res.pencatat.trim():'';
+      const recorder=document.getElementById('nutrisionisDewasa');
+      recorder.value=recorderName;recorder.defaultValue=recorderName;
+      roomLoaded=res.ruangan.length>0;staffLoaded=!!recorderName;
+      if(!roomLoaded||!staffLoaded)globalStatus('Daftar ruangan atau nama akun belum tersedia.');
       masterNCPT=res.ncpt;
       pesAdmin=info.admin===true;
       document.getElementById('pesAdminTemplate').hidden=!pesAdmin||readOnlyAdult;
@@ -526,20 +543,23 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
     changePESPreference('shared','add',{code,etiology:document.getElementById('pesTemplateE').value,indicator:document.getElementById('pesTemplateS').value});
   });
   function renderPESReference(){
-    const q=document.getElementById('pesRefSearch').value.trim().toLowerCase(), out=document.getElementById('pesRefResults');
-    out.replaceChildren();
-    for(const item of masterNCPT.filter(x=>[x.kode,x.nama,x.anduid,x.kategori].some(v=>String(v||'').toLowerCase().includes(q)))){
-      const line=document.createElement('div');line.className='border-bottom py-1';line.textContent=`[${item.kode}] ${item.nama} — ANDUID ${item.anduid||'tidak tersedia'} · ${item.kategori||''}`;out.append(line);
+    try {
+      if(!window.SIPAPI_ENCPT_TABLE)throw Error('Referensi belum siap.');
+      window.SIPAPI_ENCPT_TABLE.setBuiltin('pesRef',masterNCPT.map(x=>({
+        code:x.kode,id:x.nama,anduid:x.anduid,category:x.kategori,domain:x.domain
+      })));
+    } catch {
+      const box=document.getElementById('pesRefCount');
+      if(box)box.textContent='Tabel referensi belum dapat ditampilkan.';
     }
-    if(!out.children.length)out.textContent='Tidak ada istilah yang cocok.';
   }
-  document.getElementById('pesRefSearch').addEventListener('input',renderPESReference);
+
 
   function clearFormDewasa() {
     adultSaved=null;document.getElementById('printAdult').disabled=true;
-    ++lookupDewasa;pendingDewasa=false;lastRMDewasa='';updateButtons();document.getElementById('formDewasa').reset();refreshLabStatuses();
+    ++lookupDewasa;pendingDewasa=false;lastRMDewasa='';updateButtons();document.getElementById('formDewasa').reset();document.getElementById('nutrisionisDewasa').value=recorderName;refreshLabStatuses();
     const rows=document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');Array.from(rows).slice(1).forEach(row=>row.remove());const first=rows[0];first.querySelector('.diagnosis-etiology').placeholder='Etiologi / Penyebab...';first.querySelector('.diagnosis-sign').placeholder='Tanda & Gejala / Sign & Symptoms...';refreshPESRows();
-    document.getElementById('tglAssesment').value = serverToday;
+    document.getElementById('tglAssesment').value = serverToday;renderMacroPreview();
     formStatus('Dewasa','');
     document.getElementById('resultDewasa').style.display = 'none';
     document.getElementById('placeholderDewasa').style.display = 'block';
@@ -619,7 +639,7 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
   refreshLabStatuses();
   let lookupDewasa=0, lastRMDewasa='';
   var draftBusy=false,draftVersion='';
-  const draftFields=['ruanganDewasa','noRMDewasa','namaDewasa','tglLahirDewasa','jkDewasa','tglMasukRS','tglAssesment','bbDewasa','tbDewasa','metodeBMR','aktivitasDewasa','faktorStres','biokimiaDewasa','fisikKlinisDewasa','dietDewasa','nutrisionisDewasa',...Array.from(document.querySelectorAll('[data-clinical-draft]'),el=>el.id)];
+  const draftFields=['ruanganDewasa','noRMDewasa','namaDewasa','tglLahirDewasa','jkDewasa','tglMasukRS','tglAssesment','bbDewasa','tbDewasa','metodeBMR','aktivitasDewasa','faktorStres','biokimiaDewasa','fisikKlinisDewasa','dietDewasa',...Array.from(document.querySelectorAll('[data-clinical-draft]'),el=>el.id),...Array.from(document.querySelectorAll('[data-macro-draft]'),el=>el.id),...Array.from(document.querySelectorAll('[data-energy-draft]'),el=>el.id)];
   const draftDiagnosis=['.diagnosis-problem','.diagnosis-connector','.diagnosis-etiology','.diagnosis-sign-connector','.diagnosis-sign','.diagnosis-evaluation'];
   async function draftApi(action,body={}){const res=await fetch('/api/instalasi/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({action,...body})});const data=await res.json();if(!res.ok)throw Error(data.error||'Draf tidak tersedia.');return data;}
   async function manageDraft(action){
@@ -630,7 +650,7 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
     if(action==='load'){
      if(!existing.draft){formStatus('Dewasa','Belum ada draf aktif.');draftVersion='';return;}
      if(!confirm('Muat draf pribadi dan ganti isian saat ini?'))return;
-     clearFormDewasa();for(const id of draftFields)restoreDraftField(id,existing.draft.fields[id]);refreshLabStatuses();
+     clearFormDewasa();for(const id of draftFields){if((document.getElementById(id).hasAttribute('data-macro-draft')||document.getElementById(id).hasAttribute('data-energy-draft'))&&!Object.hasOwn(existing.draft.fields,id))continue;restoreDraftField(id,existing.draft.fields[id]);}refreshLabStatuses();renderMacroPreview();
      for(let i=1;i<existing.draft.diagnoses.length;i++)tambahBarisDiagnosis();
      const rows=document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');existing.draft.diagnoses.forEach((row,i)=>row.forEach((v,j)=>rows[i].querySelector(draftDiagnosis[j]).value=v));
      refreshPESRows();lastRMDewasa=document.getElementById('noRMDewasa').value.trim();draftVersion=existing.version;formStatus('Dewasa','Draf dimuat. Periksa ulang semua isian sebelum menyimpan asesmen.');
@@ -664,7 +684,7 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
         document.getElementById('ruanganDewasa').value = res.ruangan || '';
         document.getElementById('namaDewasa').value = res.nama || '';
         document.getElementById('tglLahirDewasa').value = res.tglLahir || '';
-        document.getElementById('jkDewasa').value = res.jenisKelamin || 'Laki - Laki';
+        document.getElementById('jkDewasa').value = res.jenisKelamin || 'Laki - Laki';document.getElementById('energyConfirmed').checked=false;renderMacroPreview();
       }
     }).cariPasienDewasaByRM(noRM);
   });
@@ -786,7 +806,10 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
     });
 
     let clinical;try{clinical=clinicalSummaries();}catch(e){formStatus('Dewasa',e.message,true);return;}
+    let macro,energySource;try{macro=macroSettings();energySource=adultEnergySettings();if(energySource&&!energySource.confirmed)throw Error('Periksa dan konfirmasi perhitungan energi terlebih dahulu.');const preview=macroPreview();if(!preview.balanced)throw Error('Distribusi makronutrien belum seimbang dengan target energi.');}catch(e){formStatus('Dewasa',e.message,true);return;}
     const formData = {
+      macro,
+      ...(energySource?{energySource}:{}),
       ruangan: document.getElementById('ruanganDewasa').value,
       noRM: document.getElementById('noRMDewasa').value,
       nama: document.getElementById('namaDewasa').value,
@@ -801,8 +824,7 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
       metodeBMR: document.getElementById('metodeBMR').value,
       ...clinical,
       diagnosisGizi: listDiagnosis,
-      diet: document.getElementById('dietDewasa').value,
-      nutrisionis: document.getElementById('nutrisionisDewasa').value
+      diet: document.getElementById('dietDewasa').value
     };
 
     adultSaved=null;document.getElementById('printAdult').disabled=true;
@@ -821,18 +843,20 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
         document.getElementById('dewasaKatIMT').innerText = res.data.statusGizi;
         document.getElementById('dewasaBBI').innerText = res.data.bbi;
         document.getElementById('adultCalcNotes').innerText = res.data.catatanPerhitungan||'';
-        document.getElementById('dewasaBMR').innerText = res.data.bmr;
-        document.getElementById('dewasaTDEE').innerText = res.data.tdee;
+        document.getElementById('dewasaBMR').innerText = res.data.bmr??'—';
+        document.getElementById('dewasaTDEE').innerText = res.data.estimasi?.source?res.data.tdee.toFixed(2):res.data.tdee;document.getElementById('dewasaTdeeLabel').textContent=res.data.estimasi?.source?'Total energi dari petugas':'Estimasi total energi';
         document.getElementById('dewasaProtein').innerText = res.data.protein;
         document.getElementById('dewasaLemak').innerText = res.data.lemak;
         document.getElementById('dewasaKarbo').innerText = res.data.karbo;
+        const estimate=res.data.estimasi;
+        if(estimate){document.getElementById('dewasaTarget').textContent=estimate.macro.target.toFixed(1);document.getElementById('dewasaEnergyMode').textContent=estimate.macro.config.energyMode==='manual'?'Penyesuaian manual':estimate.source?'Dari perhitungan petugas':'Dari estimasi';document.getElementById('dewasaMacroDetail').textContent=estimateFields(estimate).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k+': '+v).join(' · ');}
         loadRiwayatDewasa();loadReferensiPES();
       }
     }).hitungGiziDewasa(formData);
   });
 
-  const E=id=>document.getElementById(id), historyHeaders=['Ruangan','No. RM','Nama pasien','Jenis kelamin','Tanggal asesmen','BB (kg)','TB (cm)','IMT','BBI','Status gizi','Biokimia','Fisik klinis','Diagnosis gizi (PES)','Diet','Nutrisionis'];
-  function historyRow(i){return [i.ruangan,String(i.noRM??''),i.nama,i.jk,i.tglAssesment,i.bb,i.tb,i.imt,i.bbi,i.statusGizi,i.biokimia??'',i.fisikKlinis??'',i.diagnosisGizi,i.diet,i.nutrisionis];}
+  const E=id=>document.getElementById(id), historyHeaders=['Ruangan','No. RM','Nama pasien','Jenis kelamin','Tanggal asesmen','BB (kg)','TB (cm)','IMT','BBI','Status gizi','Biokimia','Fisik klinis','Diagnosis gizi (PES)','Diet','Nutrisionis','Estimasi tersimpan'];
+  function historyRow(i){return [i.ruangan,String(i.noRM??''),i.nama,i.jk,i.tglAssesment,i.bb,i.tb,i.imt,i.bbi,i.statusGizi,i.biokimia??'',i.fisikKlinis??'',i.diagnosisGizi,i.diet,i.nutrisionis,i.estimasi?'Tersedia':'Belum tersedia'];}
   function filterOptions(id,items,placeholder){const el=E(id),prev=el.value;el.replaceChildren(new Option(placeholder,''));[...new Set(items.filter(Boolean))].sort().forEach(v=>el.append(new Option(v,v)));el.value=[...el.options].some(o=>o.value===prev)?prev:'';}
   function loadRiwayatDewasa() {
     if(historyLoading)return;historyLoading=true;historyReady=false;rawRiwayatDewasa=[];E('adultReload').disabled=true;renderRiwayatDewasaUI();
@@ -849,14 +873,14 @@ html[data-sipapi-theme="dark"] .adult-lab-status[data-state="invalid"]{backgroun
     const invalid=from&&to&&from>to;const tb=E('tbodyRiwayatDewasa');tb.replaceChildren();
     filteredAdult=historyReady&&!invalid?rawRiwayatDewasa.filter(i=>(sel==='ALL'||getYearMonthKey(i.tglAssesment)===sel)&&(!qRM||String(i.noRM).toLowerCase().includes(qRM))&&(!qName||String(i.nama).toLowerCase().includes(qName))&&(!room||i.ruangan===room)&&(!staff||i.nutrisionis===staff)&&(!(from||to)||(/^\d{4}-\d{2}-\d{2}$/.test(i.tglAssesment)&&(!from||i.tglAssesment>=from)&&(!to||i.tglAssesment<=to)))):[];
     E('adultExcel').disabled=!historyReady||!filteredAdult.length||!!invalid;
-    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const latest=tb.rows[tb.rows.length-1];for(const j of [10,11])latest.cells[j].classList.add('adult-clinical-history');const diagnosisCell=tb.rows[tb.rows.length-1].cells[12];const items=String(i.diagnosisGizi||'').split(' | ');if(items.length>1){const list=document.createElement('ol');list.className='mb-0 ps-3';items.forEach(value=>{const li=document.createElement('li');li.textContent=value;list.append(li);});diagnosisCell.replaceChildren(list);}const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Cetak';b.addEventListener('click',()=>printReport('adultPrint','SI-PAPI GIZI — Riwayat asesmen dewasa','Rahasia pasien • Ringkasan berdasarkan data tersimpan; hasil perhitungan yang tidak tersimpan tidak ditampilkan',['Komponen','Hasil'],historyHeaders.map((h,j)=>[h,historyRow(i)[j]])));const act=tb.rows[tb.rows.length-1].insertCell();act.append(b);if(!readOnlyAdult&&i.noRM&&i.noRM!=='-'){const follow=document.createElement('button');follow.type='button';follow.className='btn btn-outline-secondary btn-sm';follow.textContent='Asesmen lanjutan';follow.onclick=()=>{if(!refsReady||savingDewasa||draftBusy||!confirm('Mulai asesmen baru untuk No. RM ini? Isian yang belum disimpan akan diganti.'))return;clearFormDewasa();E('noRMDewasa').value=String(i.noRM);E('noRMDewasa').dispatchEvent(new Event('blur'));E('formDewasa').scrollIntoView({block:'start'});};act.append(follow);}}
+    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const latest=tb.rows[tb.rows.length-1];for(const j of [10,11])latest.cells[j].classList.add('adult-clinical-history');if(i.estimasi){const detail=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('dl');summary.textContent='Lihat estimasi';for(const [label,value] of estimateFields(i.estimasi)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=String(value??'—');list.append(dt,dd);}detail.append(summary,list);latest.cells[15].replaceChildren(detail);}const diagnosisCell=tb.rows[tb.rows.length-1].cells[12];const items=String(i.diagnosisGizi||'').split(' | ');if(items.length>1){const list=document.createElement('ol');list.className='mb-0 ps-3';items.forEach(value=>{const li=document.createElement('li');li.textContent=value;list.append(li);});diagnosisCell.replaceChildren(list);}const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Cetak';b.addEventListener('click',()=>printReport('adultPrint','SI-PAPI GIZI — Riwayat asesmen dewasa','Rahasia pasien • Ringkasan berdasarkan data tersimpan; hasil perhitungan yang tidak tersimpan tidak ditampilkan',['Komponen','Hasil'],[...historyHeaders.map((h,j)=>[h,historyRow(i)[j]]),...estimateFields(i.estimasi)]));const act=tb.rows[tb.rows.length-1].insertCell();act.append(b);if(!readOnlyAdult&&i.noRM&&i.noRM!=='-'){const follow=document.createElement('button');follow.type='button';follow.className='btn btn-outline-secondary btn-sm';follow.textContent='Asesmen lanjutan';follow.onclick=()=>{if(!refsReady||savingDewasa||draftBusy||!confirm('Mulai asesmen baru untuk No. RM ini? Isian yang belum disimpan akan diganti.'))return;clearFormDewasa();E('noRMDewasa').value=String(i.noRM);E('noRMDewasa').dispatchEvent(new Event('blur'));E('formDewasa').scrollIntoView({block:'start'});};act.append(follow);}}
     if(!filteredAdult.length){const td=tb.insertRow().insertCell();td.colSpan=historyHeaders.length+1;td.textContent=historyLoading?'Memuat…':invalid?'Tanggal awal melebihi tanggal akhir.':historyReady?'Tidak ada data sesuai filter.':'Riwayat belum tersedia.';}
     E('adultSummary').textContent=invalid?'Rentang tanggal tidak valid.':historyReady?filteredAdult.length+' dari '+rawRiwayatDewasa.length+' asesmen • '+[...counts].map(([k,v])=>k+': '+v).join(' | '):historyLoading?'Memuat riwayat…':'Riwayat belum tersedia.';
   }
   for(const id of ['searchRM','searchNama','histRoom','histStaff','filterBulanDewasa','histFrom','histTo'])E(id).addEventListener(id.startsWith('search')?'input':'change',renderRiwayatDewasaUI);
   E('adultReload').addEventListener('click',loadRiwayatDewasa);
-  E('adultExcel').addEventListener('click',()=>{if(historyReady&&filteredAdult.length)try{downloadXlsx('SI-PAPI-Asuhan-Dewasa',[historyHeaders,...filteredAdult.map(historyRow)]);}catch{E('adultSummary').textContent='Ekspor gagal. Persempit filter dan coba kembali.';}});
-  E('printAdult').addEventListener('click',()=>{if(!adultSaved)return;const r=adultSaved;const fields=[['No. RM',r.noRM],['Nama pasien',r.nama],['Ruangan',r.ruangan],['Jenis kelamin',r.jenisKelamin],['Tanggal lahir',r.tglLahir],['Tanggal masuk RS',r.tglMasukRS],['Tanggal asesmen',r.tglAssesment],['BB (kg)',r.bb],['TB (cm)',r.tb],['IMT',r.imt],['BBI (kg)',r.bbi],['Kategori IMT sebelum pembulatan',r.statusGizi],['Acuan IMT',r.standarIMT],['Usia (tahun)',r.usia],['Metode REE/BMR',r.metodeBMR],['Faktor aktivitas',r.aktivitas],['Faktor stres',r.faktorStres],['REE/BMR estimasi (kkal)',r.bmr],['Total energi estimasi (kkal)',r.tdee],['Simulasi protein (g)',r.protein],['Simulasi lemak (g)',r.lemak],['Simulasi karbohidrat (g)',r.karbo],['Simulasi cairan, bukan terapi (ml)',r.air],['Catatan estimasi',r.catatanPerhitungan],['Biokimia',r.biokimia],['Fisik klinis',r.fisikKlinis],['Diagnosis gizi (PES)',r.diagnosisGizi],['Diet',r.diet],['Nutrisionis',r.nutrisionis]];printReport('adultPrint','SI-PAPI GIZI — Hasil asesmen gizi dewasa','Rahasia pasien • Hasil perlu verifikasi klinis • Estimasi energi/makro/cairan dan faktor aktivitas hanya pada hasil sesi ini, bukan kolom riwayat.',['Komponen','Hasil'],fields);});
+  E('adultExcel').addEventListener('click',()=>{if(historyReady&&filteredAdult.length)try{downloadXlsx('SI-PAPI-Asuhan-Dewasa',[[...historyHeaders,...estimateHeaders],...filteredAdult.map(i=>[...historyRow(i),...estimateValues(i.estimasi)])]);}catch{E('adultSummary').textContent='Ekspor gagal. Persempit filter dan coba kembali.';}});
+  E('printAdult').addEventListener('click',()=>{if(!adultSaved)return;const r=adultSaved;const fields=[['No. RM',r.noRM],['Nama pasien',r.nama],['Ruangan',r.ruangan],['Jenis kelamin',r.jenisKelamin],['Tanggal lahir',r.tglLahir],['Tanggal masuk RS',r.tglMasukRS],['Tanggal asesmen',r.tglAssesment],['BB (kg)',r.bb],['TB (cm)',r.tb],['IMT',r.imt],['BBI (kg)',r.bbi],['Kategori IMT sebelum pembulatan',r.statusGizi],['Acuan IMT',r.standarIMT],...estimateFields(r.estimasi),['Biokimia',r.biokimia],['Fisik klinis',r.fisikKlinis],['Diagnosis gizi (PES)',r.diagnosisGizi],['Diet',r.diet],['Nutrisionis',r.nutrisionis]];printReport('adultPrint','SI-PAPI GIZI — Hasil asesmen gizi dewasa','Rahasia pasien • Hasil perlu verifikasi klinis • Estimasi energi/makro/cairan tersimpan bersama asesmen; bukan preskripsi.',['Komponen','Hasil'],fields);});
   // A printed result always belongs to the last confirmed write, never edited input.
   E('formDewasa').addEventListener('input',()=>{adultSaved=null;E('printAdult').disabled=true;});
   E('formDewasa').addEventListener('change',()=>{adultSaved=null;E('printAdult').disabled=true;});

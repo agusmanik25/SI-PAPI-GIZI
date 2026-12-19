@@ -7,11 +7,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run build:instalasi && node --test tests/*.test.js",
-    "deploy": "npm run build:instalasi && wrangler deploy",
-    "dry-run": "npm run build:instalasi && wrangler deploy --dry-run",
-    "dev": "npm run build:instalasi && wrangler dev",
-    "build:instalasi": "node scripts/build-instalasi.mjs"
+    "test": "npm run build:instalasi && npm run build:pwa && node --test tests/*.test.js",
+    "deploy": "npm run build:instalasi && npm run build:pwa && wrangler deploy",
+    "dry-run": "npm run build:instalasi && npm run build:pwa && wrangler deploy --dry-run",
+    "dev": "npm run build:instalasi && npm run build:pwa && wrangler dev",
+    "build:instalasi": "node scripts/build-instalasi.mjs",
+    "build:pwa": "node scripts/build-pwa.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

@@ -90,9 +90,21 @@ test('adult clinical UI exposes six optional results, eight symptoms and four vi
  assert.match(html,/\.adult-symptom-option\{background:#29474b;border-color:#58747b;color:#e5f1f0\}/);
  assert.match(html,/clinical=clinicalSummaries\(\)/);
  assert.match(html,/\.\.\.clinical,/);
- assert.match(html,/\.reset\(\);refreshLabStatuses\(\)/);
- assert.match(html,/restoreDraftField\(id,existing\.draft\.fields\[id\]\);refreshLabStatuses\(\)/);
+ assert.match(html,/\.reset\(\);document\.getElementById\('nutrisionisDewasa'\)\.value=recorderName;refreshLabStatuses\(\)/);
+ assert.match(html,/restoreDraftField\(id,existing\.draft\.fields\[id\]\);\}refreshLabStatuses\(\);renderMacroPreview\(\)/);
  assert.match(html,/i\.biokimia\?\?'',i\.fisikKlinis\?\?''/);
  assert.match(html,/'Biokimia',r\.biokimia/);
- assert.match(html,/downloadXlsx\('SI-PAPI-Asuhan-Dewasa',\[historyHeaders,\.\.\.filteredAdult\.map\(historyRow\)\]\)/);
+ assert.match(html,/downloadXlsx\('SI-PAPI-Asuhan-Dewasa',\[\[\.\.\.historyHeaders,\.\.\.estimateHeaders\],\.\.\.filteredAdult\.map\(i=>\[\.\.\.historyRow\(i\),\.\.\.estimateValues\(i\.estimasi\)\]\)\]\)/);
+});
+
+test('adult form shows verified recorder as readonly, never submits or restores it from draft, and keeps it after reset',()=>{
+ const html=renderPage('asuhan',{asuhan:true,uid:'u',name:'Demo'},'nonce-test');
+ assert.match(html,/<input [^>]*id="nutrisionisDewasa" type="text" readonly/);
+ assert.doesNotMatch(html,/<select [^>]*id="nutrisionisDewasa"/);
+ assert.match(html,/recorderName=typeof res\.pencatat==='string'/);
+ assert.match(html,/recorder\.value=recorderName;recorder\.defaultValue=recorderName/);
+ const fields=html.match(/const draftFields=\[([^\n]*)\]/)[1];
+ assert.doesNotMatch(fields,/nutrisionisDewasa/);
+ assert.doesNotMatch(html,/nutrisionis:\s*document\.getElementById\('nutrisionisDewasa'\)/);
+ assert.match(html,/\.reset\(\);document\.getElementById\('nutrisionisDewasa'\)\.value=recorderName/);
 });

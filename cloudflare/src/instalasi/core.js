@@ -1,4 +1,6 @@
-import {adultNutrition,BMI_KEMENKES} from './nutrition.js';
+import {isCustomEnergy,normalizeEnergySource,calculateEnergySource} from './energy-custom.js';
+import {MACRO_HEADER,normalizeMacro,createEstimate,readEstimate} from './macronutrients.js';
+import {adultEnergyNutrition,BMI_KEMENKES} from './nutrition.js';
 import {PES_CATALOG} from './pes-catalog.js';
 import {rankPES} from './pes-suggestions.js';
 import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,previewPublication,publishBatch,deactivateVersion,catalog,formulaCatalog,formulaDetail,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
@@ -106,10 +108,12 @@ function hitungUmurBulan_(birth, exam) {
 }
 function getDaftarRuangan() { authorize_('asuhan'); return activeMaster(spreadsheet_('asuhan'),'asuhan','room',true); }
 function getDaftarNutrisionis() { authorize_('asuhan'); return activeMaster(spreadsheet_('asuhan'),'asuhan','staff',true); }
-function validateAsuhan_(data) {
+function validateAsuhan_(data,actor) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Data tidak valid.');
   const d={};
-  [['ruangan','Ruangan',true,150],['noRM','No. RM',true,100],['nutrisionis','Nutrisionis',true,150],['biokimia','Biokimia',false,2000],['fisikKlinis','Fisik klinis',false,2000],['diet','Diet',false,2000]].forEach(x=>d[x[0]]=text_(data[x[0]],x[1],x[2],x[3]));
+  [['ruangan','Ruangan',true,150],['noRM','No. RM',true,100],['biokimia','Biokimia',false,2000],['fisikKlinis','Fisik klinis',false,2000],['diet','Diet',false,2000]].forEach(x=>d[x[0]]=text_(data[x[0]],x[1],x[2],x[3]));
+  // Identity is determined at the server from the verified profile, never from the form.
+  d.nutrisionis=recorderName_(actor,'Nutrisionis');
   d.jenisKelamin=text_(data.jenisKelamin,'Jenis kelamin',true,20);
   if (!['Laki - Laki','Perempuan'].includes(d.jenisKelamin)) throw new Error('Jenis kelamin tidak valid.');
   d.bb=num_(data.bb,'BB (kg)',true); d.tb=num_(data.tb,'TB (cm)',true);
@@ -121,18 +125,24 @@ function validateAsuhan_(data) {
   if (!d.diagnosisGizi.length) throw new Error('Diagnosis gizi wajib diisi.');
   const ss=spreadsheet_('asuhan');
   if (!activeMaster(ss,'asuhan','room',true).includes(d.ruangan)) throw new Error('Ruangan tidak tersedia pada daftar referensi.');
-  if (!activeMaster(ss,'asuhan','staff',true).includes(d.nutrisionis)) throw new Error('Nutrisionis tidak tersedia pada daftar referensi.');
   d.nama=text_(data.nama,'Nama pasien',true,200);
   d.tglAssesment=isoDate_(data.tglAssesment,'Tanggal asesmen');
   d.tglMasukRS=isoDate_(data.tglMasukRS,'Tanggal masuk RS');
   if(d.tglMasukRS<d.tglLahir || d.tglMasukRS>d.tglAssesment) throw new Error('Tanggal masuk RS tidak sesuai urutan tanggal.');
   if(hitungUmurBulan_(d.tglLahir,d.tglAssesment)<216) throw new Error('Usia pasien belum 18 tahun. Periksa kategori.');
   d.metodeBMR=text_(data.metodeBMR,'Metode BMR',true,20);
-  if(!['mifflin','harris','perkeni'].includes(d.metodeBMR)) throw new Error('Metode BMR tidak valid.');
+  if(!['mifflin','harris','perkeni','manual','custom'].includes(d.metodeBMR)) throw new Error('Metode BMR tidak valid.');
   if(d.metodeBMR==='perkeni') throw new Error('Metode PERKENI lama belum memuat seluruh koreksi pedoman diabetes. Pilih metode estimasi lain atau konsultasikan protokol klinis.');
-  d.aktivitas=num_(data.aktivitas,'Aktivitas fisik',true); d.faktorStres=num_(data.faktorStres,'Faktor stres',true);
-  if(![1.2,1.375,1.55,1.725].includes(d.aktivitas)) throw new Error('Aktivitas fisik tidak valid.');
-  if(![1,1.1,1.2,1.3].includes(d.faktorStres)) throw new Error('Faktor stres tidak valid.');
+  if(isCustomEnergy(d.metodeBMR)){
+    d.energySource=normalizeEnergySource(data.energySource,d.metodeBMR);
+    d.aktivitas=null;d.faktorStres=null;
+  }else{
+    if(data.energySource!==undefined)throw new Error('Data perhitungan mandiri tidak berlaku pada metode otomatis.');
+    d.aktivitas=num_(data.aktivitas,'Aktivitas fisik',true); d.faktorStres=num_(data.faktorStres,'Faktor stres',true);
+    if(![1.2,1.375,1.55,1.725].includes(d.aktivitas)) throw new Error('Aktivitas fisik tidak valid.');
+    if(![1,1.1,1.2,1.3].includes(d.faktorStres)) throw new Error('Faktor stres tidak valid.');
+  }
+  d.macro=normalizeMacro(data.macro);
   return d;
 }
 function rows_(ss, sheetName, cols, rmIndex) {
@@ -175,20 +185,24 @@ function getDaftarReferensiPESDewasa() {
 function hitungGiziDewasa(data) {
   const actor=authorize_('asuhan');
   try {
-    data=validateAsuhan_(data);
+    data=validateAsuhan_(data,actor);
     var ss = spreadsheet_('asuhan');
     var bb = parseFloat(data.bb);
     var tb = parseFloat(data.tb);
     var jk = data.jenisKelamin;
-    var fAktivitas = parseFloat(data.aktivitas || 1.375);
-    var fStres = parseFloat(data.faktorStres || 1.0);
+    var fAktivitas = data.aktivitas;
+    var fStres = data.faktorStres;
     var metodeBMR = data.metodeBMR || "mifflin";
 
     var usia = Math.floor(hitungUmurBulan_(data.tglLahir,data.tglAssesment)/12);
 
-    const {imt,bbi,statusGizi:katGizi,bmr,tdee,protein,lemak,karbo,air,notes}=adultNutrition({
+    const nutrition=adultEnergyNutrition({
       bb,tb,usia,jk,metodeBMR,aktivitas:fAktivitas,faktorStres:fStres
-    });
+    },data.energySource,calculateEnergySource);
+
+    const {imt,bbi,statusGizi:katGizi,bmr,tdee,air,notes}=nutrition;
+    const estimasi=createEstimate(nutrition,{bb,usia,metodeBMR,aktivitas:fAktivitas,faktorStres:fStres},data.macro);
+    const {protein,fat:lemak,carb:karbo}=estimasi.macro;
 
     var diagnosisGiziGabungan = Array.isArray(data.diagnosisGizi) ? data.diagnosisGizi.join(" | ") : (data.diagnosisGizi || "-");
 
@@ -202,8 +216,8 @@ function hitungGiziDewasa(data) {
       biokimia: data.biokimia || "-", fisikKlinis: data.fisikKlinis || "-",
       diagnosisGizi: diagnosisGiziGabungan, diet: data.diet || "-",
       nutrisionis: data.nutrisionis || "-",
-      bmr: Math.round(bmr), tdee: Math.round(tdee),
-      protein: protein.toFixed(1), lemak: lemak.toFixed(1), karbo: karbo.toFixed(1), air: Math.round(air)
+      bmr: bmr===null?null:Math.round(bmr), tdee: nutrition.source?tdee:Math.round(tdee),
+      protein: protein.gram.toFixed(1), lemak: lemak.gram.toFixed(1), karbo: karbo.gram.toFixed(1), air: Math.round(air), estimasi
     };
 
     var sheet = ss.getSheetByName("Input_Dewasa");
@@ -216,19 +230,20 @@ function hitungGiziDewasa(data) {
         "NO", "RUANGAN", "NAMA", "No RM", "TGL LAHIR", "Jenis Kelamin",
         "Tanggal Masuk RS", "Tanggal Assesment", "Berat Badan (Kg)",
         "Tinggi Badan (cm)", "IMT (kg/m2)", "BBI (kg)", "STATUS GIZI",
-        "METODE BMR", "FAKTOR STRES", "BIOKIMIA", "FISIK KLINIS", "DIAGNOSIS GIZI", "DIET", "NUTRISIONIS"
+        "METODE BMR", "FAKTOR STRES", "BIOKIMIA", "FISIK KLINIS", "DIAGNOSIS GIZI", "DIET", "NUTRISIONIS", MACRO_HEADER
       ]);
       /* staged write; commit at request boundary */
       });
     }
 
     sheet=requireSheet_(ss,"Input_Dewasa",20);
+    sheet.ensureReservedHeader(21,MACRO_HEADER);
     var no = 0;
     appendRecord_(sheet,[
       no, resData.ruangan, resData.nama, resData.noRM, resData.tglLahir, resData.jenisKelamin,
       resData.tglMasukRS, resData.tglAssesment, resData.bb, resData.tb,
       resData.imt, resData.bbi, resData.statusGizi, resData.metodeBMR, resData.faktorStres,
-      resData.biokimia, resData.fisikKlinis, resData.diagnosisGizi, resData.diet, resData.nutrisionis
+      resData.biokimia, resData.fisikKlinis, resData.diagnosisGizi, resData.diet, resData.nutrisionis, JSON.stringify(estimasi)
     ],3);
 
     recordEvent_('asuhan_dewasa_simpan',actor);
@@ -243,7 +258,9 @@ function getRiwayatDewasa() {
   try {
     const ss=spreadsheet_('asuhan');
     if(!ss.getSheetByName('Input_Dewasa')) return {success:true,data:[]};
-    const data=rows_(ss,'Input_Dewasa',20,3).filter(r=>r[2]).map(r=>({ruangan:r[1]||'-',nama:r[2],noRM:r[3]||'-',jk:r[5]||'-',tglAssesment:dateString_(r[7])||'-',bb:r[8],tb:r[9],imt:r[10],bbi:r[11],statusGizi:r[12]||'-',biokimia:r[15]??'',fisikKlinis:r[16]??'',diagnosisGizi:r[17]||'-',diet:r[18]||'-',nutrisionis:r[19]||'-'})).sort((a,b)=>b.tglAssesment.localeCompare(a.tglAssesment));
+    const sh=requireSheet_(ss,'Input_Dewasa',20);
+    const hasEstimate=sh.getLastColumn()>=21&&sh.getRange(1,21).getValue()===MACRO_HEADER;
+    const data=rows_(ss,'Input_Dewasa',hasEstimate?21:20,3).filter(r=>r[2]).map(r=>({ruangan:r[1]||'-',nama:r[2],noRM:r[3]||'-',jk:r[5]||'-',tglAssesment:dateString_(r[7])||'-',bb:r[8],tb:r[9],imt:r[10],bbi:r[11],statusGizi:r[12]||'-',biokimia:r[15]??'',fisikKlinis:r[16]??'',diagnosisGizi:r[17]||'-',diet:r[18]||'-',nutrisionis:r[19]||'-',estimasi:hasEstimate?readEstimate(r[20]):null})).sort((a,b)=>b.tglAssesment.localeCompare(a.tglAssesment));
     return {success:true,data:data};
   } catch(e){return fail_(e);}
 }
@@ -419,9 +436,9 @@ function getSuhuData(query) {
   }catch(e){return fail_(e);}
 }
 // Identity comes only from the verified profile forwarded by the private write lock.
-function recorderName_(actor) {
-  if(typeof actor.name!=='string')throw new Error('Petugas pencatat tidak valid. Periksa nama akun.');
-  return text_(actor.name,'Petugas pencatat',true,150);
+function recorderName_(actor,label='Petugas pencatat') {
+  if(typeof actor.name!=='string')throw new Error(label+' tidak valid. Periksa nama akun.');
+  return text_(actor.name,label,true,150);
 }
 function saveTemperatureRecord(data) {
   const actor=authorize_('suhu');
@@ -505,7 +522,7 @@ function getConfigurationStatus() {
   if(a.asuhan){
   check('Database asuhan',()=>{spreadsheet_('asuhan');return 'Dapat diakses';});
   check('Daftar ruangan asuhan',()=>{const n=getDaftarRuangan().length;if(!n)throw new Error('Data daftar ruangan kosong.');return n+' entri';});
-  check('Daftar nutrisionis',()=>{const n=getDaftarNutrisionis().length;if(!n)throw new Error('Data nutrisionis kosong.');return n+' entri';});
+  check('Pencatat asuhan',()=>{recorderName_(a,'Nutrisionis');return 'Nama mengikuti profil akun login; master nutrisionis lama bukan syarat penyimpanan.';});
   check('Konfigurasi antropometri',()=>{const r=adminList(spreadsheet_('asuhan'),a);return r.methods.length+' metode terdaftar; '+r.methods.filter(m=>m.active!==null).length+' aktif';});
   check('Input_Dewasa',()=>{const ss=spreadsheet_('asuhan');if(!ss.getSheetByName('Input_Dewasa'))return 'Belum ada; akan dibuat saat penyimpanan dewasa pertama.';requireSheet_(ss,'Input_Dewasa',20);return 'Header dan jumlah kolom minimum tersedia.';});
   }
@@ -578,8 +595,8 @@ function getDaftarNCPT() {
 }
 
 function getAdultReferences() {
-  authorize_('asuhan');
-  return {success:true,ruangan:getDaftarRuangan(),nutrisionis:getDaftarNutrisionis(),ncpt:getDaftarNCPT(),pes:getDaftarReferensiPESDewasa(),session:getSessionInfo()};
+  const actor=authorize_('asuhan'),pencatat=recorderName_(actor,'Nutrisionis');
+  return {success:true,ruangan:getDaftarRuangan(),pencatat,nutrisionis:[pencatat],ncpt:getDaftarNCPT(),pes:getDaftarReferensiPESDewasa(),session:getSessionInfo()};
 }
 function getSessionInfo() {
   const a = authorize_(),current=new Date();
