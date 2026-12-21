@@ -58,7 +58,8 @@ function serialize(record) {
   f.rm=key(r[0]); f.bk=key(r[18]);
   const log=record.measurements.map(x=>{const a=x.cells;return {d:date(a[2]),w:storedMeasurement(a[3]),l:storedMeasurement(a[4]),h:storedMeasurement(a[5])};}).sort((a,b)=>a.d.localeCompare(b.d));
   if(!goodDate(f.dob)||!goodDate(f.dt)||log.some(e=>!goodDate(e.d)||[e.w,e.l,e.h].some(v=>!Number.isFinite(v)||v<0))) throw new Problem(409,'Format tanggal atau pengukuran lama perlu diperiksa administrator.');
-  return {f,log,version:record.version};
+  const recorder={patient:txt(r[19]),measurements:Object.fromEntries(record.measurements.filter(x=>txt(x.cells[14])).map(x=>[date(x.cells[2]),txt(x.cells[14])]))};
+  return {f,log,version:record.version,...(recorder.patient||Object.keys(recorder.measurements).length?{recorder}:{})};
 }
 function validateActor(actor){
   if(!actor||typeof actor.uid!=='string'||!actor.uid||actor.uid.length>128||/[\/\u0000-\u001f]/.test(actor.uid)||
@@ -176,7 +177,7 @@ function makeSheets({transport,lock}) {
           });
         if(!valid)throw new Problem(503,'Penyimpanan mungkin sudah terjadi, tetapi identitas pencatat belum terverifikasi. Jangan simpan ulang. Hubungi administrator untuk memeriksa spreadsheet dan lock.');
         safeToRelease=true;
-        return {status:'ok',rm:plan.rm,bk:plan.bk,stamp:plan.stamp,version:record.version,measurementsChanged:plan.measurementWrites,measurementCount:record.measurements.length};
+        return {status:'ok',rm:plan.rm,bk:plan.bk,stamp:plan.stamp,version:record.version,measurementsChanged:plan.measurementWrites,measurementCount:record.measurements.length,recorder:{patient:txt(record.patient.cells[19]),measurements:Object.fromEntries(record.measurements.filter(x=>txt(x.cells[14])).map(x=>[date(x.cells[2]),txt(x.cells[14])]))}};
       } finally {
         if(safeToRelease) await lock.release(wr);
       }

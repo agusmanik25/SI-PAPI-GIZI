@@ -3,6 +3,7 @@ export const MASTER_CONFIG='SI_PAPI_MASTER_STATUS';
 export const TEMP_CONFIG='SI_PAPI_SUHU_LIMITS';
 export const SCHEDULE_CONFIG='SI_PAPI_SUHU_JADWAL';
 export const DEFAULT_TIMES=Object.freeze(['06:00','14:00','22:00']);
+const GLOBAL_SCHEDULE='SI_PAPI_GLOBAL';
 const scheduleHead=['Ruangan','Jadwal WITA','Waktu UTC','UID','Username'];
 export const AUDIT_SHEET='SI_PAPI_AUDIT';
 const masterHead=['Jenis','Nama','Aktif','Waktu UTC','UID','Username'];
@@ -112,7 +113,7 @@ export function renameMaster(book,actor,arg,skip,mode){
  updateMaster(book,actor,{module:arg.module,type:arg.type,name:next,action:'add'},skip,mode);
  updateMaster(book,actor,{module:arg.module,type:arg.type,name:old,action:'deactivate'},skip,mode);
  if(prior)updateLimit(book,actor,{room:next,min:prior.min,max:prior.max,active:true},skip);
- if(arg.module==='suhu'&&arg.type==='room'){const prev=schedulesFor(book,[old])[0];if(prev.custom)updateSchedule(book,actor,{room:next,times:prev.times},skip);}
+ if(arg.module==='suhu'&&arg.type==='room'){const prev=schedulesFor(book,[old])[0];if(prev.custom&&!prev.global)updateSchedule(book,actor,{room:next,times:prev.times},skip);}
  return {success:true,message:'Nama baru aktif untuk pencatatan berikutnya. Nama lama dan riwayat tetap dipertahankan.'};
 }
 export function updateLimit(book,actor,arg,skip){
@@ -161,12 +162,15 @@ export function schedulesFor(book,rooms){
   if(typeof room!=='string'||typeof times!=='string')fail('Konfigurasi jadwal tidak valid.',503);
   map.set(norm(room),normalizedTimes(times.split(',')));
  }
- return rooms.map(room=>({room,times:map.get(norm(room))||[...DEFAULT_TIMES],custom:map.has(norm(room))}));
+ const global=map.get(norm(GLOBAL_SCHEDULE));return rooms.map(room=>({room,times:global?[...global]:map.get(norm(room))||[...DEFAULT_TIMES],custom:!!global||map.has(norm(room)),...(global?{global:true}:{})}));
 }
 export function updateSchedule(book,actor,arg,skip){
  confined(actor,'suhu');
- const room=nameValue(arg.room);
- if(!activeMaster(book,'suhu','room',skip).includes(room))fail('Ruangan aktif tidak ditemukan.');
+ const global=arg.global===true;
+ if(global&&arg.confirm!==true)fail('Data jadwal global memerlukan konfirmasi.');
+ const room=global?GLOBAL_SCHEDULE:nameValue(arg.room);
+ if(!global&&!activeMaster(book,'suhu','room',skip).includes(room))fail('Ruangan aktif tidak ditemukan.');
+ if(!global&&schedulesFor(book,[room])[0].global)fail('Data jadwal sudah menggunakan konfigurasi global.');
  const times=normalizedTimes(arg.times);
  append(book,SCHEDULE_CONFIG,scheduleHead,[room,times.join(','),new Date().toISOString(),actor.uid,actor.username]);
  return {success:true,message:'Jadwal WITA disimpan.'};

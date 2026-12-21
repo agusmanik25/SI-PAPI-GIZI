@@ -8,6 +8,8 @@ import {sheetsTransport} from './google.js';
 import {usernameLogin,adminUsernames,usernameInternal,usernameAlarm,actorForUid} from './username.js';
 import {instalasiActor,instalasiPage,instalasiRpc,InstalasiWriteLock,canViewInstalasi} from './instalasi/routes.js';
 import {privateExtended} from './instalasi/extended.js';
+import {offlineEnabled,requestOperation,onceOffline} from './uat-offline.js';
+import {fetchSettings,navigationSettings} from './uat-settings.js';
 import {navigationActor,navigationStyle,renderNavigation,accessStamp} from './navigation.js';
 import {AppError as InstalasiError} from './instalasi/errors.js';
 export {InstalasiWriteLock};
@@ -63,6 +65,12 @@ async function internal(env,body){
  if(!env.SHEETS_DB)throw new Problem(503,'Backend Sheets belum dikonfigurasi.');
  const id=env.SHEETS_DB.idFromName('sipapi-sheets-v1'); // one stable lock across revisions
  return env.SHEETS_DB.get(id).fetch('https://internal.invalid/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+}
+// Navigation is optional: derive visibility from the existing Meal Plan ACL only.
+// A disabled or unavailable Meal Plan must not prevent other modules from opening.
+async function mealplanNavigationAllowed(env,who,settings){
+ if(!mealplanEnabled(env)||settings?.menus?.mealplan===false)return false;
+ try{return (await mealplanRights(env,who)).includes('module');}catch{return false;}
 }
 export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCookie,login=usernameLogin,manage=adminUsernames,resolveActor=actorForUid,sessionControl=controlSession,executeInstalasi}={}){
  return async(req,env)=>{
@@ -150,6 +158,37 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     await bodyJson(req,origin);const who=await session();if(who.p.role!=='admin')throw new Problem(403,'Hanya administrator.');
     return secure(await sessionActivity(env,{action:'list'}));
    }
+   if(path==='/api/nutrition-formulas'){
+    const b=await bodyJson(req,origin,50000),who=await session(),p=who.p;
+    if(p.active!==true||p.accessAsuhan!==true||(b.action!=='read'&&(p.role!=='admin'||p.readOnlyAsuhan===true)))throw new Problem(403,'Akses rumus kebutuhan tidak diberikan.');
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('sipapi-nutrition-formulas-v147'));
+    return secure(await obj.fetch('https://internal.invalid/nutrition-formulas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,actor:{uid:who.uid,admin:p.role==='admin',asuhan:true,readOnly:p.readOnlyAsuhan===true}})}));
+   }
+   if(path==='/api/clinical-references'){
+    const b=await bodyJson(req,origin,120000),who=await session(),p=who.p;
+    if(p.accessAsuhan!==true&&p.accessNcp!==true)throw new Problem(403,'Akses referensi tidak diberikan.');
+    if(b.action!=='read'&&(p.role!=='admin'||p.accessAsuhan!==true||p.readOnlyAsuhan===true))throw new Problem(403,'Hak administrasi referensi tidak diberikan.');
+    if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Referensi tidak tersedia.');
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('sipapi-clinical-references-v147'));
+    return secure(await obj.fetch('https://internal.invalid/clinical-references',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,actor:{uid:who.uid,admin:p.role==='admin',asuhan:p.accessAsuhan===true,ncp:p.accessNcp===true,readOnly:p.readOnlyAsuhan===true}})}));
+   }
+   if(path==='/apps/clinical-references'&&['GET','HEAD'].includes(req.method)){
+    const who=await session();if(who.p.role!=='admin'||who.p.accessAsuhan!==true||who.p.readOnlyAsuhan===true)throw new Problem(403,'Hak administrasi referensi tidak diberikan.');
+    const response=await asset(env,origin,'/private/clinical-references.html',req.method);
+    if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
+    const safeUid=who.uid.replace(/[^a-zA-Z0-9_-]/g,'');
+    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
+   }
+   if(path==='/api/instalasi/lab-catalog'){
+    const b=await bodyJson(req,origin,40000),who=await session(),p=who.p;
+    if(p.active!==true||p.accessAsuhan!==true||!['personal','shared'].includes(b.kind))throw new Problem(403,'Akses asuhan tidak diberikan.');
+    if(b.action!=='list'&&(p.readOnlyAsuhan===true||b.kind==='shared'&&p.role!=='admin'))throw new Problem(403,'Hak tulis tidak diberikan.');
+    if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Layanan pemeriksaan tidak tersedia.');
+    const id=b.kind==='personal'?'adult-lab-catalog:'+who.uid:'adult-lab-catalog-shared';
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName(id));
+    return secure(await obj.fetch('https://internal.invalid/adult-lab-catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,actor:{uid:who.uid,admin:p.role==='admin',asuhan:true,readOnly:p.readOnlyAsuhan===true}})}));
+   }
    if(path==='/api/instalasi/pes-preferences'){
     const b=await bodyJson(req,origin,8192),who=await session();
     if(who.p.accessAsuhan!==true||!['personal','shared'].includes(b.kind))throw new Problem(403,'Akses asuhan tidak diberikan.');
@@ -185,11 +224,13 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(who)await sessionControl(env,who,'revoke');
     return secure(json({ok:true,revoked:!!who},200,{'Set-Cookie':clearCookie()}));
    }
+   if(path==='/api/uat-offline'&&req.method==='GET'){const who=await session();return secure(json({enabled:offlineEnabled(env),uid:who.uid}));}
+   if(path==='/api/ui-settings'){const b=await bodyJson(req,origin,16384),who=await session();return secure(await fetchSettings(env,who,b));}
    if(path==='/api/session'&&req.method==='GET'){
     const {uid,p}=await session(),view=new URL(req.url).searchParams.get('view');
     if(view!==null){
      if(Object.hasOwn(RIGHTS,view))requireApp(p,view);
-     else if(!canViewInstalasi(view,instalasiActor({uid,p},{includeMonitoring:true})))throw new Problem(403,'Akses halaman tidak diberikan.');
+     else if(!canViewInstalasi(view,{...instalasiActor({uid,p},{includeMonitoring:true}),...(['katalog','rumus'].includes(view)?await navigationSettings(env,{uid,p}):{})}))throw new Problem(403,'Akses halaman tidak diberikan.');
     }
     return secure(json({ok:true,uid,access:accessStamp(navigationActor(p))}));
    }
@@ -200,13 +241,18 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
     let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-view" content="'+app[1]+'"><meta name="sipapi-access" content="'+accessStamp(navigationActor(p))+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
-    if(html.includes('<!--SIPAPI_NAV-->'))html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation(navigationActor(p),app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
+    const navSettings=await navigationSettings(env,{uid,p});
+    if(html.includes('<!--SIPAPI_NAV-->')){
+     const mealplan=app[1]!=='ncp'&&await mealplanNavigationAllowed(env,{uid,p},navSettings);
+     html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation({...navigationActor(p),...navSettings,mealplan},app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
+    }
     return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
    if(instalasi&&['GET','HEAD'].includes(req.method)){
-    const actor=instalasiActor(await session(),{includeMonitoring:true});
+    const who=await session();const navSettings=await navigationSettings(env,who);
+    const actor={...instalasiActor(who,{includeMonitoring:true}),...navSettings,mealplan:req.method==='GET'&&await mealplanNavigationAllowed(env,who,navSettings)};
     const {response,csp}=instalasiPage(req,actor);
     return securePage(response,csp,env,req.method);
    }
@@ -214,16 +260,18 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const match=/^\/api\/instalasi\/rpc\/([A-Za-z][A-Za-z0-9]*)$/.exec(path);
     if(!match)throw new Problem(404,'Fungsi tidak ditemukan.');
     if(req.headers.get('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin')throw new Problem(403,'Asal permintaan tidak diizinkan.');
-    const b=await bodyJson(req,origin,match[1]==='hitungGiziDewasa'?256000:65536);
+    const b=await bodyJson(req,origin,['hitungGiziDewasa','previewGiziDewasa'].includes(match[1])?256000:65536);
     const who=await session();
-    return secure(await instalasiRpc(match[1],b.args,who,env,{resolveActor,execute:executeInstalasi}));
+    const operation=requestOperation(req,env,['hitungGiziDewasa','saveTemperatureRecord'].includes(match[1]));
+    return secure(await instalasiRpc(match[1],b.args,who,env,{resolveActor,execute:executeInstalasi,operation}));
    }
    if(path==='/api/pasien'){
     const b=await bodyJson(req,origin);const who=await session();requireApp(who.p,'status-gizi');
     if(!API_ACTIONS.includes(b.action)||!Array.isArray(b.args))throw new Problem(400,'Operasi tidak dikenal.');
     if(b.action==='savePatient'&&who.p.readOnlyApp2===true)throw new Problem(403,'Akun hanya dapat melihat data pemantauan.');
     const actor=b.action==='savePatient'?await resolveActor(who.uid,env):undefined;
-    return secure(await internal(env,{action:b.action,args:b.args,actor}));
+    const operation=requestOperation(req,env,b.action==='savePatient');
+    return secure(await internal(env,{action:b.action,args:b.args,actor,operation}));
    }
    if(path==='/api/admin/lock'){
     const b=await bodyJson(req,origin);const {p}=await session();requireApp(p,'status-gizi');
@@ -265,7 +313,7 @@ export class SheetsDatabase {
   if(['/username-registry','/username-rate'].includes(new URL(req.url).pathname))return usernameInternal(this.ctx.storage,req);
   try{
    if(req.method!=='POST'||new URL(req.url).pathname!=='/rpc')throw new Problem(404,'Operasi tidak tersedia.');
-   const {action,args,id,confirmation,actor}=await req.json();
+   const {action,args,id,confirmation,actor,operation}=await req.json();
    if(action==='lockStatus')return json({ok:true,result:(await this.ctx.storage.get('writeLock'))||null});
    if(action==='lockClear'){
     if(confirmation!=='SAYA SUDAH MEMERIKSA SPREADSHEET'||typeof id!=='string')throw new Problem(400,'Konfirmasi tidak valid.');
@@ -278,7 +326,8 @@ export class SheetsDatabase {
    }
    if(!API_ACTIONS.includes(action)||!Array.isArray(args))throw new Problem(400,'Operasi tidak dikenal.');
    const api=makeSheets({transport:this.makeTransport(this.env),lock:{acquire:()=>this.acquire(),release:t=>this.release(t)}});
-   const result=await api.dispatch(action,args,actor);
+   if(operation&&(!offlineEnabled(this.env)||action!=='savePatient'))throw new Problem(403,'Antrean tidak diizinkan.');
+   const result=await onceOffline(this.ctx.storage,operation,actor?.uid,action,args,()=>api.dispatch(action,args,actor),r=>r?.status==='ok');
    return json({ok:true,result});
   }catch(e){return errorResponse(e);}
  }

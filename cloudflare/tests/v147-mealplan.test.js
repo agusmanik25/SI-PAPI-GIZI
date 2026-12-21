@@ -44,3 +44,14 @@ test('hybrid protected reference route denies direct asset, unauthorized account
  assert.equal((await call('/api/mealplan/reference',{}, {...e,MEALPLAN_BETA:'false'})).status,503);
  who=user('other');assert.equal((await call('/api/mealplan/reference')).status,403);
 });
+
+test('integrated patch: ACL selection lists minimal verified profile fields only to active admins, paginated, no write',async()=>{
+ const {env,db}=make();let pages=0;
+ const fetcher=async(url,o)=>{
+  assert.equal(o.headers.Authorization,'Bearer test');const u=new URL(url);assert.match(u.pathname,/\/documents\/users$/);pages++;
+  const doc={name:'projects/si-papigizi/databases/(default)/documents/users/u'+pages,fields:{name:{stringValue:'Uji '+pages},unit:{stringValue:'Gizi'},email:{stringValue:'private@example.invalid'},role:{stringValue:'user'},active:{booleanValue:true}}};
+  return new Response(JSON.stringify({documents:[doc],...(pages===1?{nextPageToken:'next'}:{})}));
+ };
+ await assert.rejects(handleMealplan(env,user(),{action:'listAclUsers'},{fetcher}),{status:403});assert.equal(pages,0);
+ const result=await handleMealplan(env,user('admin','admin'),{action:'listAclUsers'},{fetcher});assert.equal(pages,2);assert.equal(result.users.length,2);assert.ok(!JSON.stringify(result).includes('private@example'));assert.equal(db.sqlite.prepare('select count(*) n from mp147_acl').get().n,0);
+});

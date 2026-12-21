@@ -27,7 +27,7 @@ class MockSheets{
  sheetMap(list){return new Map(list.map(([name,rows],i)=>[name,{properties:{title:name,sheetId:i+1,gridProperties:{rowCount:1000,columnCount:100}},rows:rows.map(r=>[...r])}]));}
  rows(module,name){return this.store.get(ENV[module]).get(name).rows;}
  async metadata(id){this.reads.push({id,meta:true});const store=this.store.get(id);if(!store)throw Error('not mapped');return {properties:{timeZone:'Asia/Makassar'},sheets:[...store.values()].map(s=>({properties:s.properties}))};}
- async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false}={}){this.reads.push({id,names:[...names],headerOnly,headerRow,diagnosisOnly});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:diagnosisOnly?17:0,rowData:(headerOnly||headerRow?s.rows.slice(0,1):s.rows).map(r=>({values:(diagnosisOnly?r.slice(17,18):r).map(cell)}))}]};});}
+ async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false,interventionHistory=false}={}){this.reads.push({id,names:[...names],headerOnly,headerRow,diagnosisOnly,interventionHistory});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:diagnosisOnly?17:0,rowData:(headerOnly||headerRow?s.rows.slice(0,1):s.rows).map(r=>({values:(diagnosisOnly?r.slice(17,interventionHistory?19:18):r).map(cell)}))}]};});}
  async batchUpdate(id,requests){
   if(this.fail)throw Error('mock commit failure');
   this.writes.push({id,requests:structuredClone(requests)});const book=this.store.get(id);
@@ -44,8 +44,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('38 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,38);
+test('39 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,39);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -154,7 +154,7 @@ test('PES suggestion opt-in and diagnostics',async()=>{
 });
 test('error after stage never returns success or logs record event',async()=>{
  const {client,call,events}=setup();
- client.fail=true;await assert.rejects(()=>call('saveTemperatureRecord',[rec]),/tidak dapat dikonfirmasi/);assert.equal(events.length,0);assert.equal(client.rows('TEMP_SPREADSHEET_ID','Chiller 1').length,3);
+ client.fail=true;await assert.rejects(()=>call('saveTemperatureRecord',[{...rec,tanggal:'2026-12-16'}]),/tidak dapat dikonfirmasi/);assert.equal(events.length,0);assert.equal(client.rows('TEMP_SPREADSHEET_ID','Chiller 1').length,3);
 });
 test('Google serial dates, midnight, leading-zero display, empty cells and formula blank',()=>{
  const n=(Date.UTC(2026,11,17)-Date.UTC(1899,11,30))/86400000;
@@ -216,7 +216,7 @@ test('audit only confirmed writes, bound to actual actor, no clinical or tempera
  const a=await call('getAuditHistory',[{module:'asuhan'}]),t=await call('getAuditHistory',[{module:'suhu'}]);
  assert.equal(a.total,1);assert.equal(t.total,1);assert.equal(a.rows[0].username,clinical.username);assert.equal(t.rows[0].username,temperature.username);
  assert.equal(a.rows[0].action,'asuhan_dewasa_simpan');assert.ok(!JSON.stringify(a).includes(adult.noRM));assert.ok(!JSON.stringify(a).includes(adult.nama));assert.ok(!JSON.stringify(t).includes(rec.keterangan));
- client.fail=true;await assert.rejects(()=>call('saveTemperatureRecord',[rec]),/tidak dapat dikonfirmasi/);assert.equal((await call('getAuditHistory',[{module:'suhu'}])).total,1);assert.ok(client.reads.some(x=>x.headerOnly&&x.names.includes('SI_PAPI_AUDIT')));
+ client.fail=true;await assert.rejects(()=>call('saveTemperatureRecord',[{...rec,tanggal:'2026-12-16'}]),/tidak dapat dikonfirmasi/);assert.equal((await call('getAuditHistory',[{module:'suhu'}])).total,1);assert.ok(client.reads.some(x=>x.headerOnly&&x.names.includes('SI_PAPI_AUDIT')));
 });
 test('adult master disables only new writes and old assessment remains',async()=>{
  const {call}=setup();await call('hitungGiziDewasa',[adult],clinical);
@@ -736,8 +736,8 @@ test('temperature recorder is the verified profile name, not a selectable or for
   const original=structuredClone(client.rows('TEMP_SPREADSHEET_ID',target));
   const before=await call('getAppData',[],actor);assert.equal(before.pencatat,name);assert.deepEqual(before.petugas,[name]);
   const {petugas,...newRec}=rec;
-  for(const input of [newRec,{...rec,petugas:'Nama Orang Lain',name:'Palsu',username:'palsu',uid:'palsu'},{...rec,petugas:{fake:true}}]){
-   const r=await call('saveTemperatureRecord',[input],actor);assert.equal(r.success,true);assert.equal(r.data.petugas,name);assert.equal(client.rows('TEMP_SPREADSHEET_ID',target).at(-1)[col],name);
+  for(const [i,input] of [newRec,{...rec,petugas:'Nama Orang Lain',name:'Palsu',username:'palsu',uid:'palsu'},{...rec,petugas:{fake:true}}].entries()){
+   const r=await call('saveTemperatureRecord',[{...input,tanggal:'2026-12-'+(14-i)}],actor);assert.equal(r.success,true);assert.equal(r.data.petugas,name);assert.equal(client.rows('TEMP_SPREADSHEET_ID',target).at(-1)[col],name);
   }
   assert.deepEqual(client.rows('TEMP_SPREADSHEET_ID',target).slice(0,original.length),original);
   assert.ok(client.reads.every(x=>!x.names?.includes('Pencatat_Suhu')));
@@ -760,7 +760,7 @@ test('temperature works without legacy staff master; admin room and limits, hist
 test('recorder profile changes apply only to new rows; names stay literal and report filter lists other historical recorders',async()=>{
  const {client,call}=setup();
  const a={...temperature,name:'Nama Lama'},b={...temperature,name:'=Nama Baru'};
- for(const actor of [a,b])assert.equal((await call('saveTemperatureRecord',[rec],actor)).success,true);
+ for(const [i,actor] of [a,b].entries())assert.equal((await call('saveTemperatureRecord',[{...rec,tanggal:'2026-12-'+(14-i)}],actor)).success,true);
  const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');assert.equal(rows.at(-2)[4],a.name);assert.equal(rows.at(-1)[4],b.name);
  const saved=client.writes.at(-1).requests[0].appendCells.rows[0].values[4];assert.deepEqual(saved,{userEnteredValue:{stringValue:b.name}});
  const filtered=await call('getSuhuData',[{petugas:a.name,ruangan:'Chiller 1'}]);assert.equal(filtered.total,1);assert.ok(filtered.petugas.includes(b.name));assert.ok(filtered.petugas.includes('Demo Petugas'));
@@ -1205,7 +1205,7 @@ test('PES permits over 30 ordered diagnoses; old rows and column format remain u
  const tooLong=await call('hitungGiziDewasa',[{...adult,diagnosisGizi:Array(24).fill('x'.repeat(2000))}]);
  assert.equal(tooLong.success,false);assert.equal(client.writes.length,writes);
 });
-test('PES suggestions read diagnosis column only, do not write, no raw patient text or usage numbers',async()=>{
+test('PES and intervention suggestions read diagnosis and diet columns only, do not write, no raw patient text or usage numbers',async()=>{
  const {client,call}=setup();
  const p='[NI-1.2] Asupan energi tidak adekuat';
  const d=p+' berkaitan dengan penurunan nafsu makan pasien RAHASIA ditandai dengan asupan 300 kkal';
@@ -1222,7 +1222,7 @@ test('PES opt-out returns no history and does not fetch sheet',async()=>{
  const r=await call('getDaftarReferensiPESDewasa');assert.equal(r.historyEnabled,false);assert.deepEqual(r.problems,[]);assert.equal(client.reads.length,0);
 });
 
-test('final integrated PES: combined references reads R only, history survives, frequency sorted without counts or patient detail',async()=>{
+test('final integrated PES: combined references reads R:S only, history survives, frequency sorted without counts or patient detail',async()=>{
  const h=releaseHarness();await h.login();
  const terms=await h.rpc('getDaftarNCPT');
  const a=terms.find(x=>x.kode==='NI-1.1'),b=terms.find(x=>x.kode==='NI-1.2');
@@ -1234,7 +1234,7 @@ test('final integrated PES: combined references reads R only, history survives, 
  const refs=await h.rpc('getAdultReferences');assert.ok(refs.pes.success);
  assert.deepEqual(refs.pes.problems.map(x=>x.kode),[a.kode,b.kode]);
  assert.doesNotMatch(JSON.stringify(refs.pes),/FIKTIF|300 kkal|000789|"count"|"rank"/);
- const reads=h.client.reads.filter(x=>x.names?.includes('Input_Dewasa'));assert.equal(reads.length,1);assert.equal(reads[0].diagnosisOnly,true);
+ const reads=h.client.reads.filter(x=>x.names?.includes('Input_Dewasa'));assert.equal(reads.length,1);assert.equal(reads[0].diagnosisOnly,true);assert.equal(reads[0].interventionHistory,true);
  assert.deepEqual(reads[0].names,['Input_Dewasa']);
 });
 test('final integrated PES: real session and private preferences lock, no spreadsheet reads/writes and server permission',async()=>{
@@ -1434,4 +1434,78 @@ test('protein weight: server derives weight, stores v3 with existing header; old
  }
  await assert.rejects(()=>call('hitungGiziDewasa',[{...adult,macro}],{...clinical,readOnlyAsuhan:true}),/Akses ditolak/);
  assert.equal(client.writes.length,writes);assert.equal(events.length,audits);
+});
+
+test('integrated patch: duplicate minute rejected, same slot asks for explicit repeat reason, history preserved and audit once',async()=>{
+ for(const mode of ['PER_ROOM','CENTRAL']){
+  const {client,call}=setup({...ENV,TEMP_STORAGE_MODE:mode});
+  const first=await call('saveTemperatureRecord',[rec],temperature);assert.equal(first.success,true);
+  const count=client.writes.length;
+  const duplicate=await call('saveTemperatureRecord',[{...rec,suhu:1}],temperature);
+  assert.equal(duplicate.duplicate,true);assert.equal(duplicate.existing.petugas,temperature.name);assert.equal(client.writes.length,count);
+  const later={...rec,jam:'07:20'},repeat=await call('saveTemperatureRecord',[later],temperature);
+  assert.equal(repeat.repeatRequired,true);assert.equal(client.writes.length,count);
+  const confirm=await call('saveTemperatureRecord',[{...later,repeatOf:repeat.existing.timestamp,repeatReason:'Verifikasi alat'}],temperature);
+  assert.equal(confirm.success,true);assert.equal(client.writes.length,count+1);
+  assert.equal((await call('getSuhuData',[{from:rec.tanggal,to:rec.tanggal}])).data.length,2);
+  assert.equal((await call('getAuditHistory',[{module:'suhu'}])).total,2);
+ }
+});
+test('integrated patch: one explicit WITA schedule applies to all rooms and new equipment',async()=>{
+ const {client,call}=setup();
+ const before=structuredClone(client.rows('TEMP_SPREADSHEET_ID','Chiller 1'));
+ assert.equal((await call('setTemperatureSchedule',[{global:true,times:['08:00','16:00']}])).success,false);
+ assert.equal((await call('setTemperatureSchedule',[{global:true,confirm:true,times:['08:00','16:00']}])).success,true);
+ assert.equal((await call('setMasterAdmin',[{module:'suhu',type:'room',action:'add',name:'Freezer Uji'}])).success,true);
+ const config=await call('getMasterAdmin',[{module:'suhu'}]);assert.equal(config.schedules.length,2);
+ assert.ok(config.schedules.every(x=>x.global&&x.times.join(',')==='08:00,16:00'));
+ assert.deepEqual(client.rows('TEMP_SPREADSHEET_ID','Chiller 1'),before);
+ assert.equal((await call('setTemperatureSchedule',[{room:'Chiller 1',times:['06:00']}])).success,false);
+});
+test('integrated patch: today panel uses valid latest measurement, actual zero, recorder and no fallback to prior days',async()=>{
+ const {client,call}=setup();
+ const today=formatDate(new Date(),'Asia/Makassar','yyyy-MM-dd');
+ const rows=client.rows('TEMP_SPREADSHEET_ID','Chiller 1');
+ rows.push([3,today,'00:00',0,'Pencatat Uji','']);
+ const got=await call('getSuhuData',[{todayOnly:true}],temperature);
+ assert.equal(got.today,today);assert.equal(got.data[0].suhu,0);assert.equal(got.data[0].petugas,'Pencatat Uji');assert.equal(client.writes.length,0);
+});
+
+test('intervention and monitoring suggestions reuse authorised R:S history without exposing values or patients',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'true'});
+ const diet1='Diet uji | Tujuan dan target intervensi: pemenuhan kebutuhan energi 1750 kkal untuk IDENTITAS_UJI | Bentuk, rute, jadwal dan frekuensi pemberian diet: Makanan Lunak, Oral, 2 kali | Edukasi / konseling dan koordinasi pelayanan: edukasi pola makan | Indikator, target, jadwal monitoring dan evaluasi: berat badan 48 kg, Hb 7.1, setiap 3 hari | Evaluasi asuhan sebelumnya / tindak lanjut: evaluasi ulang asupan IDENTITAS_UJI';
+ const diet2='Diet uji | Bentuk, rute, jadwal dan frekuensi pemberian diet: Makanan Biasa, Oral | Indikator, target, jadwal monitoring dan evaluasi: berat badan 60 kg';
+ for(const diet of [diet1,diet2,diet1])assert.equal((await call('hitungGiziDewasa',[{...adult,diet}],clinical)).success,true);
+ const before=client.writes.length;client.reads.length=0;
+ const response=await call('getAdultReferences',[],clinical);
+ const r=response.pes.interventionSuggestions;
+ assert.deepEqual(r.pagtGoals,['Pemenuhan kebutuhan energi dan zat gizi']);
+ assert.deepEqual(r.pagtMonitoring,['Antropometri – berat badan','Biokimia – hemoglobin']);
+ assert.deepEqual(r.pagtFollow,['Evaluasi ulang asupan']);
+ assert.deepEqual(new Set(r.pagtRoute.slice(0,2)),new Set(['Makanan Lunak','Oral']));
+ assert.equal(r.pagtRoute.at(-1),'Makanan Biasa');
+ assert.doesNotMatch(JSON.stringify(response.pes),/IDENTITAS_UJI|1750|48 kg|7\.1|000789|3 hari|"count"|"rank"/);
+ const reads=client.reads.filter(x=>x.names?.includes('Input_Dewasa'));
+ assert.equal(reads.length,1);assert.equal(reads[0].interventionHistory,true);
+ assert.equal(client.writes.length,before);
+ client.reads.length=0;
+ await assert.rejects(call('getDaftarReferensiPESDewasa',[],temperature),{status:403});
+ assert.equal(client.reads.length,0);
+});
+test('intervention suggestions are disabled by the existing PES history opt-out',async()=>{
+ const {client,call}=setup({...ENV,PES_FROM_HISTORY:'false'});
+ const r=await call('getDaftarReferensiPESDewasa',[],clinical);
+ assert.equal(r.historyEnabled,false);assert.ok(Object.values(r.interventionSuggestions).every(x=>x.length===0));
+ assert.equal(client.reads.length,0);assert.equal(client.writes.length,0);
+});
+
+test('UAT adult preview independently validates with no writes or audit, and matches final saved data',async()=>{
+ const {client,call,events}=setup();
+ const snapshot=structuredClone(client.store);
+ const preview=await call('previewGiziDewasa',[adult],clinical);
+ assert.equal(preview.success,true,preview.error);
+ assert.deepEqual(client.store,snapshot);assert.equal(client.writes.length,0);assert.equal(events.length,0);
+ const saved=await call('hitungGiziDewasa',[adult],clinical);assert.equal(saved.success,true,saved.error);assert.deepEqual(preview.data,saved.data);
+ const invalid=await call('previewGiziDewasa',[{...adult,bb:0}],clinical);assert.equal(invalid.success,false);
+ await assert.rejects(()=>call('previewGiziDewasa',[adult],temperature),/Akses ditolak/);
 });

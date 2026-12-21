@@ -15,7 +15,7 @@ function harness({labs=[],symptoms=[],vitals=[],bioNote='',physicalNote=''}={}){
   symMual:{type:'checkbox',checked:false,value:'on'},labHbValue:{type:'number',value:''}};
  const document={querySelectorAll:s=>s==='[data-lab-label]'?rows:s==='[data-symptom]'?symptoms:s==='[data-vital]'?vitals:[],getElementById:id=>fields[id]};
  const c=vm.createContext({document});
- vm.runInContext(script+';globalThis.api={compareLab,clinicalSummaries,refreshLabStatuses,draftFieldValue,restoreDraftField};',c);
+ vm.runInContext(script+';globalThis.api={compareLab,clinicalSummaries,refreshLabStatuses,draftFieldValue,restoreDraftField,clinicalDietSummary};',c);
  return {...c.api,rows,fields};
 }
 const plain=o=>JSON.parse(JSON.stringify(o));
@@ -62,8 +62,8 @@ test('adult clinical draft uses exact values and checkbox state, whitelist, old 
  h.restoreDraftField('symMual',undefined);assert.equal(h.draftFieldValue('symMual'),'');
  h.restoreDraftField('labHbValue','0.50');assert.equal(h.draftFieldValue('labHbValue'),'0.50');
  const ids=[...source.matchAll(/id="([^"]+)" data-clinical-draft/g)].map(m=>m[1]);
- assert.equal(ids.length,30);assert.equal(new Set(ids).size,30);
- const values=Object.fromEntries(ids.map(k=>[k,k.startsWith('sym')?'1':k==='vitalTekanan'?'120/80':'0.5']));
+ assert.equal(ids.length,31);assert.equal(new Set(ids).size,31);
+ const values=Object.fromEntries(ids.map(k=>[k,k==='labRefRevision'?'builtin':k.startsWith('sym')?'1':k==='vitalTekanan'?'120/80':'0.5']));
  const draft={fields:{...values,biokimiaDewasa:'Catatan lama',fisikKlinisDewasa:'Fisik lama'},diagnoses:[]};
  const result=normalizeDraft(draft);
  for(const id of ids)assert.equal(result.fields[id],values[id],id);
@@ -91,7 +91,7 @@ test('adult clinical UI exposes six optional results, eight symptoms and four vi
  assert.match(html,/clinical=clinicalSummaries\(\)/);
  assert.match(html,/\.\.\.clinical,/);
  assert.match(html,/\.reset\(\);document\.getElementById\('nutrisionisDewasa'\)\.value=recorderName;refreshLabStatuses\(\)/);
- assert.match(html,/restoreDraftField\(id,existing\.draft\.fields\[id\]\);\}refreshLabStatuses\(\);renderMacroPreview\(\)/);
+ assert.match(html,/restoreDraftField\(id,existing\.draft\.fields\[id\]\);\}refreshLabStatuses\(\);showExtraLabs\(\);renderMacroPreview\(\)/);
  assert.match(html,/i\.biokimia\?\?'',i\.fisikKlinis\?\?''/);
  assert.match(html,/'Biokimia',r\.biokimia/);
  assert.match(html,/downloadXlsx\('SI-PAPI-Asuhan-Dewasa',\[\[\.\.\.historyHeaders,\.\.\.estimateHeaders\],\.\.\.filteredAdult\.map\(i=>\[\.\.\.historyRow\(i\),\.\.\.estimateValues\(i\.estimasi\)\]\)\]\)/);
@@ -107,4 +107,14 @@ test('adult form shows verified recorder as readonly, never submits or restores 
  assert.doesNotMatch(fields,/nutrisionisDewasa/);
  assert.doesNotMatch(html,/nutrisionis:\s*document\.getElementById\('nutrisionisDewasa'\)/);
  assert.match(html,/\.reset\(\);document\.getElementById\('nutrisionisDewasa'\)\.value=recorderName/);
+});
+
+test('PAGT supplementary assessment is optional, preserves old notes and uses existing bounded summaries',()=>{
+ const h=harness({physicalNote:'catatan lama'});h.fields.pagtScreening={value:'UJI skrining'};h.fields.pagtFollow={value:'UJI tindak lanjut'};h.fields.dietDewasa={value:'catatan diet lama'};
+ for(const id of ['pagtGoals','pagtRoute','pagtEducation','pagtMonitoring'])h.fields[id]={value:''};
+ assert.match(h.clinicalSummaries().fisikKlinis,/catatan lama.*UJI skrining/);
+ assert.equal(h.clinicalDietSummary(),'catatan diet lama | Evaluasi asuhan sebelumnya / tindak lanjut: UJI tindak lanjut');
+ assert.equal(normalizeDraft({fields:{pagtFollow:'UJI tindak lanjut'},diagnoses:[]}).fields.pagtFollow,'UJI tindak lanjut');
+ assert.throws(()=>normalizeDraft({fields:{pagtFollow:'x'.repeat(351)},diagnoses:[]}),{status:400});
+ h.fields.dietDewasa.value='x'.repeat(2000);assert.throws(()=>h.clinicalDietSummary(),/2.000 karakter/);
 });

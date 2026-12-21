@@ -13,7 +13,8 @@ function fullResponse(){return {uid:'test',permissions:['module','plan','plan.wr
 const js=html.split('<script>')[1].split('</script>')[0];
 test('integrated UI starts with verified remote load, never localStorage, renders views, exports known values and missing values',async()=>{
  let nodes={},response=fullResponse(),calls=[];
- let doc={querySelector:()=>({content:'test'}),getElementById:id=>nodes[id]??=({innerHTML:'',textContent:'',style:{},dataset:{},classList:{remove(){},add(){},toggle(){}},querySelectorAll:()=>[],insertAdjacentHTML(){}}),documentElement:{dataset:{}},addEventListener(){}};
+ const node=()=>({children:[],append(...v){this.children.push(...v)},prepend(...v){this.children.unshift(...v)},addEventListener(){},dataset:{},style:{},classList:{remove(){},add(){},toggle(){}},querySelectorAll:()=>[],insertAdjacentHTML(){}});
+ let doc={createElement:node,querySelector:()=>({content:'test'}),getElementById:id=>nodes[id]??=({innerHTML:'',textContent:'',...node()}),documentElement:{dataset:{}},addEventListener(){}};
  const ctx={document:doc,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,DataView,structuredClone,console,AbortSignal,setTimeout,clearTimeout,assert,fetch:async(url,o)=>{if(url.endsWith('/reference'))return new Response(baseText);calls.push(JSON.parse(o.body));return new Response(JSON.stringify(response))}};
  vm.createContext(ctx);vm.runInContext(js,ctx);for(let i=0;i<100&&!vm.runInContext('loaded',ctx);i++)await new Promise(r=>setTimeout(r,10));
  assert.equal(calls[0].action,'load');assert(!js.includes('localStorage.'));
