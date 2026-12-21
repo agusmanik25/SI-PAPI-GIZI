@@ -23,8 +23,8 @@
     "INSTALASI_TEMP_MASTER_HEADER": "false",
     "INSTALASI_PES_FROM_HISTORY": "true",
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
-    "MEALPLAN_BETA": "false",
-    "PWA_ENABLED": "false"
+    "MEALPLAN_BETA": "true",
+    "PWA_ENABLED": "true"
   },
   "durable_objects": {
     "bindings": [
