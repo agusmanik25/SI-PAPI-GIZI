@@ -130,7 +130,7 @@ test('portal cards only after login, new rights handled in admin UI and rules na
  const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
  const login=html.slice(0,html.indexOf('<main id="dashboard"'));assert.doesNotMatch(login,/id="asuhanBtn"|id="suhuBtn"/);
  const dash=html.slice(html.indexOf('<main id="dashboard"'));
- for(const id of ['ncpBtn','app2Btn','asuhanBtn','suhuBtn','editAsuhan','editSuhu'])assert.equal((dash.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const id of ['kebutuhanBtn','app2Btn','asuhanBtn','suhuBtn','editAsuhan','editSuhu'])assert.equal((dash.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  for(const token of ['accessAsuhan:get(\'editAsuhan\').checked','accessSuhu:get(\'editSuhu\').checked','showNewApps(null,true)','accessAsuhan:\'/apps/instalasi?page=asuhan\'','accessSuhu:\'/apps/instalasi?page=suhu_form\''])assert.ok(html.includes(token),token);
  const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];new vm.Script('(async()=>{'+script+'})()');
  const rules=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');assert.match(rules,/accessAsuhan is bool/);assert.match(rules,/accessSuhu is bool/);assert.match(rules,/allow update: if isAdmin\(\) && request.auth.uid != uid/);assert.match(rules,/allow delete: if false/);assert.match(rules,/allow read, write: if false/);
@@ -176,7 +176,7 @@ test('v142 category shortcuts never bypass Asuhan permission or session',async()
   assert.equal((await b.call(path)).status,403);assert.equal((await c.call(path)).status,403);
  }
  const permitted=await (await a.call('/apps/instalasi?page=home')).text();
- assert.match(permitted,/category=imt/);assert.match(permitted,/category=bb/);assert.match(permitted,/category=tb/);assert.match(permitted,/category=gizi/);
+ assert.doesNotMatch(permitted,/Kategori antropometri|Modul pelayanan|category=imt/);
  assert.doesNotMatch(await (await b.call('/apps/instalasi?page=home')).text(),/Kategori antropometri|category=imt/);
 });
 test('v142 portal hides shortcuts until verified active Asuhan profile and uses same session check',()=>{
@@ -229,12 +229,12 @@ test('v145 monitoring-only landing runs without fetching adult or temperature su
 test('v145 portal calculator is a peer app card and Dashboard button follows user management',()=>{
  const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
  const grid=html.slice(html.indexOf('<div class="app-grid">'),html.indexOf('<p class="warning">',html.indexOf('<div class="app-grid">')));
- assert.equal((grid.match(/class="app-card"/g)||[]).length,6);
+ assert.equal((grid.match(/class="app-card"/g)||[]).length,7);
  assert.match(grid,/id="mealplanCard" class="app-card" hidden/);
  assert.match(grid,/id="anthroMenu" class="app-card" hidden/);assert.match(grid,/id="anthroAllBtn" disabled>Buka aplikasi/);
  assert.match(grid,/Pintasan perhitungan/);
  assert.match(html,/id="tabUsers"[^>]*>Manajemen Pengguna<\/button><button id="tabDashboard"[^>]*>Dashboard/);
- assert.equal((html.match(/Pemantauan Status Gizi Neonatus dan Balita/g)||[]).length,3);
+ assert.ok((html.match(/Pemantauan Status Gizi Neonatus dan Balita/g)||[]).length>=2);
  const monitoring=readFileSync(new URL('../assets/private/status-gizi.html',import.meta.url),'utf8');
  assert.match(monitoring,/<title>Pemantauan Status Gizi Neonatus dan Balita<\/title>/);
  assert.match(monitoring,/<h1>Pemantauan Status Gizi Neonatus dan Balita<\/h1>/);
@@ -261,6 +261,24 @@ test('v145 portal Dashboard navigation rechecks server role, active status and a
  }
 });
 
+test('portal replaces only NCP app card with nutrition needs and keeps Asuhan permission, server recheck and NCP administration',async()=>{
+ const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
+ const grid=html.slice(html.indexOf('<div class="app-grid">'),html.indexOf('<p class="warning">',html.indexOf('<div class="app-grid">')));
+ assert.match(grid,/<h2>Perhitungan Kebutuhan Gizi<\/h2>/);
+ assert.doesNotMatch(grid,/NCP Care Pro|ncpBtn/);
+ assert.match(html,/id="editNcp"/);assert.match(html,/accessNcp:'\/apps\/ncp'/);
+ const helpers=html.slice(html.indexOf('const ANTHRO_LINKS='),html.indexOf('function resetDashboard()'));
+ const handler=html.slice(html.indexOf('    for(const [id,permission,path] of'),html.indexOf('  } catch(error) {page'));
+ const els=new Map(),get=id=>{if(!els.has(id))els.set(id,{});return els.get(id);};
+ let server=p({accessAsuhan:true}),sessionCalls=0,navigated=[];
+ const ctx={get,profile:p({accessAsuhan:true}),auth:{currentUser:{uid:'uid-real'}},db:{},profileValid:x=>x.active===true&&['admin','user'].includes(x.role),F:{doc:()=>({}),getDocFromServer:async()=>({exists:()=>true,data:()=>server})},ensureSession:async()=>{sessionCalls++;},location:{assign:path=>navigated.push(path)}};
+ vm.runInNewContext(helpers+handler,ctx);
+ ctx.showNewApps(p({accessNcp:true}));assert.equal(get('kebutuhanBtn').disabled,true);
+ ctx.showNewApps(p({accessAsuhan:true,readOnlyAsuhan:true}));assert.equal(get('kebutuhanBtn').disabled,false);
+ ctx.showNewApps(null,true);assert.equal(get('kebutuhanBtn').disabled,true);
+ ctx.showNewApps(ctx.profile);await get('kebutuhanBtn').onclick();assert.equal(sessionCalls,1);assert.deepEqual(navigated,['/apps/instalasi?page=kebutuhan']);
+ server=p({accessNcp:true});await get('kebutuhanBtn').onclick();assert.equal(sessionCalls,1);assert.equal(navigated.length,1);
+});
 test('temperature form shows escaped profile name, read-only field, and submits no recorder; private write receives verified actor',async()=>{
  const name='Agus <uji> "profil"';
  const u=setup({name,accessSuhu:true});

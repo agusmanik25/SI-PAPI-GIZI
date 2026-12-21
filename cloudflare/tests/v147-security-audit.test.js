@@ -119,7 +119,10 @@ test('audit6 read-only matrix denies every write with its own module flag; malfo
 });
 test('audit6 new guarded pages check scoped rights, lock during connectivity loss and share the same script',()=>{
  const script=read('web/instalasi/Session.html').trim();
- for(const f of ['ncp','status-gizi'])assert.ok(read('assets/private/'+f+'.html').includes(script),f);
+ // Production candidate retains the original NCP session guard byte-for-byte; only the
+ // print-preview-related cover ID is new on other pages.
+ assert.ok(read('assets/private/status-gizi.html').includes(script),'status-gizi');
+ assert.ok(read('assets/private/ncp.html').includes(script.replace("cover.id='sipapi-session-cover';",'')),'ncp original guard');
  assert.match(script,/\?view=/);assert.match(script,/data\.access!==stamp/);assert.match(script,/if\(!r\.ok\)\{lockScreen\(\);return;\}/);
  const portal=read('assets/index.html'),renew=read('assets/session-renew.html');
  assert.match(renew,/intent:'renew'/);assert.match(portal,/const intent=explicitLogin\?'login':'renew'/);

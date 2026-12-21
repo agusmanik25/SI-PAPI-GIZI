@@ -213,9 +213,9 @@ $('printGraph').onclick=async()=>{
    const row=tb.insertRow();[a.room,a.available?a.valid:'Tidak tersedia',numText(a.min),numText(a.max),numText(a.mean),a.available&&a.limit?a.outside:'—'].forEach(v=>row.append(el('td',v)));}
   paper.replaceChildren(title,descNode,img,legends,notes,table);
   if(typeof img.decode==='function')await img.decode();
-  paper.classList.add('active');document.body.classList.add('printing');window.print();
+  showPrintPreview(paper);
  }catch(e){status($('status'),'Grafik tidak dapat dicetak. Gunakan cetak rekap atau coba kembali.','error');}
- finally{document.body.classList.remove('printing');paper.classList.remove('active');paper.replaceChildren();printing=false;$('printGraph').disabled=!ready||!plotModel||plotModel.empty;syncReport30();}
+ finally{if(!document.body.classList.contains('report-preview')){document.body.classList.remove('printing');paper.classList.remove('active');paper.replaceChildren();}printing=false;$('printGraph').disabled=!ready||!plotModel||plotModel.empty;syncReport30();}
 };
 function syncReport30(){
  const room=$('chartRoom').value,end=$('report30End').value;
@@ -250,11 +250,11 @@ async function export30(kind){
    const tb=table.createTBody();for(const row of temp30Grid(report)){const tr=tb.insertRow();for(const v of row)tr.append(el('td',v));}
    paper.replaceChildren(title,...metadata,img,legend,...notices,stamp,el('h2','Tabel pengisian lengkap'),table);
    if(typeof img.decode==='function')await img.decode();
-   paper.classList.add('active','full30');document.body.classList.add('printing');window.print();
+   showPrintPreview(paper,{full30:true});
   }
-  status($('report30Status'),kind==='excel'?'Tabel diekspor.':'Dialog cetak / simpan PDF dibuka.'+(r.dashboard.partial?' Periksa peringatan data parsial pada laporan.':''),'ok');
+  status($('report30Status'),kind==='excel'?'Tabel diekspor.':'Pratinjau laporan siap.'+(r.dashboard.partial?' Periksa peringatan data parsial pada laporan.':''),'ok');
  }catch(e){status($('report30Status'),e.message||'Laporan tidak dapat dibuat.','error');}
- finally{document.body.classList.remove('printing');paper.classList.remove('active','full30');paper.replaceChildren();printing=false;report30Busy=false;syncReport30();}
+ finally{if(!document.body.classList.contains('report-preview')){document.body.classList.remove('printing');paper.classList.remove('active','full30');paper.replaceChildren();}printing=false;report30Busy=false;syncReport30();}
 }
 $('print30').onclick=()=>export30('pdf');$('excel30').onclick=()=>export30('excel');
 applyPreset('30');

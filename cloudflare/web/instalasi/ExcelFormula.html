@@ -1,0 +1,50 @@
+<script>
+const SIPAPI_FORMULA_EXCEL=(()=>{
+const headers={
+ 'Antro Metode':['ID metode','Nama metode','Kategori','Kelompok pasien','Cakupan','Petunjuk'],
+ 'Antro Input':['ID metode','ID input','Nama pengukuran','Satuan','Jenis','Minimum','Maksimum','Pilihan (pisah ;)'],
+ 'Antro Kelayakan':['ID metode','ID input','Rentang / pilihan'],
+ 'Antro Rumus':['ID metode','Urutan','ID hasil','Nama hasil','Satuan','Persamaan (teks)','Desimal','ID sumber'],
+ 'Antro Referensi':['ID metode','ID sumber','Judul sumber','Penulis / tahun','Halaman / lokasi','URL'],
+ 'Antro Tabel':['ID metode','ID tabel','Nama tabel','ID sumber','No. baris','Jenis baris tabel','Urutan','ID kunci / kolom','Rentang / pilihan','Nilai angka'],
+ 'Antro Klasifikasi':['ID metode','ID hasil','Kategori','Rentang','ID sumber'],
+ 'Antro Uji':['ID metode','ID kasus','Nama kasus','Jenis baris data','ID variabel','Nilai angka','Nilai teks','Toleransi','Kategori harapan'],
+ 'Rumus Kebutuhan':['ID rumus','Nama metode','Persamaan (teks)','Dasar berat badan','Satuan hasil','Cakupan','Referensi','ID versi sebelumnya'],
+ 'Uji Kebutuhan':['ID rumus','ID kasus','BB (kg)','TB (cm)','Usia (tahun)','Jenis kelamin','Hasil harapan (kkal)','Sumber uji']
+};
+const num=v=>{if(!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)||!Number.isFinite(Number(v)))throw Error('Nilai angka tidak valid: '+v);return +v;};
+const group=(rows,key)=>{const m=new Map();for(const r of rows){const v=r[key];if(!m.has(v))m.set(v,[]);m.get(v).push(r);}return m};
+const order=(rows,k)=>[...rows].sort((a,b)=>num(a[k])-num(b[k]));
+const noDuplicate=(rows,index)=>{if(new Set(rows.map(r=>r[index])).size!==rows.length)throw Error('Kode atau urutan duplikat.');return rows};
+async function read(file,names){const w=await SIPAPI_EXCEL.workbook(file);const all=Object.fromEntries(await Promise.all(names.map(async n=>[n,await SIPAPI_EXCEL.data(w,n,headers[n])])));const ids=new Set(all[names[0]].map(r=>r[0]));for(const [n,rows] of Object.entries(all))if(rows.some(r=>!ids.has(r[0])))throw Error('ID tidak dikenal pada '+n+'.');return all;}
+async function anthro(file){
+ const names=Object.keys(headers).filter(n=>n.startsWith('Antro ')),r=await read(file,names);
+ const methods=noDuplicate(r['Antro Metode'],0).map(([id,name,category,groupName,scope,notes])=>{
+ const own=n=>r[n].filter(x=>x[0]===id),fields=noDuplicate(own('Antro Input'),1).map(([,id,label,unit,type,min,max,options])=>type==='select'?{id,label,unit:'',type,options:options.split(';').map(s=>s.trim())}:{id,label,unit,type,min:num(min),max:num(max)});
+ const sources=noDuplicate(own('Antro Referensi'),1).map(([,id,title,author,location,url])=>({id,title,author,location,url}));
+ const outputs=noDuplicate(order(own('Antro Rumus'),1),1).map(([,o,id,label,unit,expression,decimals,source])=>({id,label,unit,expression,decimals:num(decimals),source}));
+ const eligibility=own('Antro Kelayakan').map(([,field,match])=>({field,match})),classifications=own('Antro Klasifikasi').map(([,output,label,range,source])=>({output,label,range,source}));
+ const tables=[...group(own('Antro Tabel'),1)].map(([id,rows])=>{const [, ,label,source]=rows[0];let keys,columns;const result=[...group(rows,4)].sort(([a],[b])=>num(a)-num(b)).map(([n,cells])=>{const keyRows=noDuplicate(order(cells.filter(r=>r[5]==='key'),6),6),valRows=noDuplicate(order(cells.filter(r=>r[5]==='value'),6),6);if(keyRows.length+valRows.length!==cells.length||!keyRows.length||!valRows.length)throw Error('Tabel membutuhkan baris key dan value.');const k=keyRows.map(r=>r[7]),c=valRows.map(r=>r[7]);if(keys&&JSON.stringify([keys,columns])!==JSON.stringify([k,c]))throw Error('Kolom tabel tidak konsisten.');keys=k;columns=c;return {keys:keyRows.map(r=>r[8]),values:valRows.map(r=>num(r[9]))}});return {id,label,source,keys,columns,rows:result};});
+ const tests=[...group(own('Antro Uji'),1)].map(([id,rows])=>{const name=rows[0][2],input=Object.create(null),expected=Object.create(null);for(const [,,label,kind,v,number,txt,tolerance,category] of rows){if(kind==='input'){if(Object.hasOwn(input,v))throw Error('Masukan uji duplikat.');input[v]=number!==''?num(number):txt;}else if(kind==='hasil'){if(Object.hasOwn(expected,v))throw Error('Hasil uji duplikat.');expected[v]={value:num(number),tolerance:num(tolerance),category};}else throw Error('Jenis uji harus input atau hasil.');}return {name,input,expected};});
+ return {methodId:id,definition:{name,category,group:groupName,scope,notes,fields,sources,tables,outputs,eligibility,classifications,tests}};
+ });
+ if(!methods.length||methods.length>10)throw Error('Isi 1–10 metode DATA per file.');
+ return {format:'si-papi-anthro-import-v1',title:'Impor Excel Antropometri',notes:'Versi draf; wajib melalui validasi dan publikasi yang sudah ada.',methods};
+}
+function exportAnthro(id,d){const rows={
+ 'Antro Metode':[[id,d.name,d.category||'',d.group,d.scope,d.notes]],
+ 'Antro Input':d.fields.map(f=>[id,f.id,f.label,f.unit,f.type,f.min??'',f.max??'',f.options?.join(';')??'']),
+ 'Antro Kelayakan':d.eligibility.map(x=>[id,x.field,x.match]),
+ 'Antro Rumus':d.outputs.map((x,i)=>[id,i+1,x.id,x.label,x.unit,x.expression,x.decimals,x.source]),
+ 'Antro Referensi':d.sources.map(x=>[id,x.id,x.title,x.author,x.location,x.url]),
+ 'Antro Tabel':d.tables.flatMap(t=>t.rows.flatMap((r,i)=>[...t.keys.map((k,j)=>[id,t.id,t.label,t.source,i+1,'key',j+1,k,r.keys[j],'']),...t.columns.map((k,j)=>[id,t.id,t.label,t.source,i+1,'value',j+1,k,'',r.values[j]])])),
+ 'Antro Klasifikasi':d.classifications.map(x=>[id,x.output,x.label,x.range,x.source]),
+ 'Antro Uji':d.tests.flatMap((t,i)=>[...Object.entries(t.input).map(([k,v])=>[id,'uji'+(i+1),t.name,'input',k,typeof v==='number'?v:'',typeof v==='string'?v:'','','']),...Object.entries(t.expected).map(([k,v])=>[id,'uji'+(i+1),t.name,'hasil',k,v.value,'',v.tolerance,v.category||''])])
+ };SIPAPI_XLSX.download('SI-PAPI-Antropometri-'+id,Object.entries(rows).map(([n,r])=>SIPAPI_XLSX.sheet(n,headers[n],r)));}
+async function nutrition(file){const r=await read(file,['Rumus Kebutuhan','Uji Kebutuhan']);return noDuplicate(r['Rumus Kebutuhan'],0).map(([id,name,expression,basis,unit,scope,reference,previousId])=>{
+ if(!['kkal','kkal/hari'].includes(unit))throw Error('Satuan hasil kebutuhan harus kkal/hari.');const weightBasis=({'BB aktual':'actual','BBI':'bbi','BBI Broca':'bbi',actual:'actual',bbi:'bbi'})[basis];if(!weightBasis)throw Error('Dasar versi terdaftar harus BB aktual atau BBI.');
+ const tests=noDuplicate(r['Uji Kebutuhan'].filter(x=>x[0]===id),1).map(([,caseId,bb,tb,usia,jk,expected])=>({bb:num(bb),tb:num(tb),usia:num(usia),jk:jk==='Laki-laki'?'Laki - Laki':jk,expected:num(expected)}));return {previousId,formula:{name,expression,weightBasis,scope,reference,tests}};});}
+function exportNutrition(records){const a=records.map(f=>[f.id,f.name,f.expression,f.weightBasis,f.unit,f.scope,f.reference,'']),b=records.flatMap(f=>(f.tests||[]).map((t,i)=>[f.id,'uji'+(i+1),t.bb,t.tb,t.usia,t.jk,t.expected,'']));SIPAPI_XLSX.download('SI-PAPI-Rumus-Kebutuhan',[SIPAPI_XLSX.sheet('Rumus Kebutuhan',headers['Rumus Kebutuhan'],a),SIPAPI_XLSX.sheet('Uji Kebutuhan',headers['Uji Kebutuhan'],b)]);}
+return {anthro,nutrition,exportAnthro,exportNutrition};
+})();
+</script>

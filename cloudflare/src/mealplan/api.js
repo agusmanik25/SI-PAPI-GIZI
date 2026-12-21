@@ -20,12 +20,12 @@ export function normalizeGroup(g,v){
  if(g==='plan'){if(!obj(v)||!Array.isArray(v.days)||v.days.length!==11||!Number.isInteger(v.portions))bad();return{id:id(v.id),name:str(v.name,150),diet:str(v.diet,100),portions:number(v.portions,1,100000),days:v.days.map(d=>{if(!Array.isArray(d)||d.length!==5)bad();return d.map(m=>array(m,100).map(i=>item(i)))})}}
  if(g==='prefs'){if(!obj(v)||!['light','dark'].includes(v.theme))bad();return {theme:v.theme,facility:str(v.facility,150,true),author:str(v.author,150,true),approver:str(v.approver,150,true)}}
  if(g==='diet'){let a=array(v,200).map(x=>str(x,100));if(!a.length||new Set(a.map(x=>x.toLowerCase())).size!==a.length)bad();return a}
- if(g==='recipes')return unique(array(v,1000).map(r=>({id:id(r.id),name:str(r.name,150),yield:number(r.yield,.01,1e6),items:array(r.items,100).map(i=>item(i,true))})),'id');
+ if(g==='recipes')return unique(array(v,1000).map(r=>({id:id(r.id),name:str(r.name,150),yield:number(r.yield,.01,1e6),...(r.portions!==undefined?{portions:Number.isInteger(r.portions)?number(r.portions,1,100000):bad('Jumlah porsi harus bulat.')}:{}),items:array(r.items,100).map(i=>item(i,true)),...Object.fromEntries(['origin','category','method','source'].filter(k=>r[k]!==undefined).map(k=>[k,str(r[k],k==='method'?2000:500,true)]))})),'id');
  if(g==='urt')return unique(array(v).map(r=>({id:id(r.id),code:id(r.code),label:str(r.label,120),grams:number(r.grams,.01,1e6),source:str(r.source,500),...(r.halaman_pdf!=null?{halaman_pdf:number(r.halaman_pdf,1,100000)}:{}),basis:'berat_edibel',...(r.nama_pangan?{nama_pangan:str(r.nama_pangan,300)}:{})})),'id');
  if(g==='prices')return unique(array(v,5000).map(r=>({id:id(r.id),code:id(r.code),price:number(r.price,0,1e9),date:day(r.date),supplier:str(r.supplier??'',150,true),note:str(r.note??'',300,true)})),'id');
- if(g==='portionStandards')return unique(array(v).map(r=>({id:id(r.id),code:id(r.code),grams:number(r.grams,.01,1e6),diet:str(r.diet,100)})),'id');
+ if(g==='portionStandards')return unique(array(v).map(r=>({id:id(r.id),...(r.recipe!==undefined?{recipe:id(r.recipe),...(r.rawGrams!==undefined?{rawGrams:number(r.rawGrams,.01,1e6)}:{}),...(r.urtQty!==undefined?{urtQty:number(r.urtQty,.01,1e6),urtLabel:str(r.urtLabel,120)}:{})}:{code:id(r.code)}),grams:number(r.grams,.01,1e6),diet:str(r.diet,100),...(r.source!==undefined?{source:str(r.source,500)}:{})})),'id');
  if(g==='factors')return unique(array(v,2000).map(r=>{let f=number(r.faktor_matang_ke_mentah,.001,1000);return {id:id(r.id),kelompok_sumber:str(r.kelompok_sumber,200),olahan:str(r.olahan,200),faktor_matang_ke_mentah:f,yield_mentah_ke_matang:1/f,status:['rujukan_uji','ambigu_tidak_otomatis'].includes(r.status)?r.status:'rujukan_uji',catatan:str(r.catatan??'',500,true),...(r.halaman_cetak!=null?{halaman_cetak:number(r.halaman_cetak,1,100000)}:{}),...(r.nomor_tabel!=null?{nomor_tabel:number(r.nomor_tabel,1,100000)}:{})}}),'id');
- if(g==='factorMapping')return unique(array(v,2000).map(r=>({kode_matang:id(r.kode_matang),kode_mentah:id(r.kode_mentah),nama_matang:str(r.nama_matang,300),nama_mentah:str(r.nama_mentah,300),id_faktor:id(r.id_faktor),faktor_matang_ke_mentah:number(r.faktor_matang_ke_mentah,.001,1000),status:'pemetaan_rujukan_uji'})),'kode_matang');
+ if(g==='factorMapping')return unique(array(v,2000).map(r=>({kode_matang:id(r.kode_matang),kode_mentah:id(r.kode_mentah),nama_matang:str(r.nama_matang,300),nama_mentah:str(r.nama_mentah,300),id_faktor:id(r.id_faktor),faktor_matang_ke_mentah:number(r.faktor_matang_ke_mentah,.001,1000),status:'pemetaan_rujukan_uji',...(r.catatan!==undefined?{catatan:str(r.catatan,500)}:{})})),'kode_matang');
  bad('Kelompok data tidak dikenal.');
 }
 const now=()=>new Date().toISOString();
@@ -48,7 +48,45 @@ export async function handleMealplan(env,who,b,{fetcher=fetch}={}){
  if(who?.p?.active!==true||!['admin','user'].includes(who.p.role))deny();
  if(!enabled(env))throw new Problem(503,'Meal Plan Beta belum diaktifkan.');
  const db=env.MEALPLAN_DB,a=await rights(env,who),admin=who.p.role==='admin'&&who.p.active===true;
+ if(b.action==='recallSearch'){
+  if(who.p.accessAsuhan!==true)deny();can(a,'foods');
+  const q=str(b.query,100).trim();if(q.length<2)bad('Masukkan minimal dua karakter.');
+  const rows=await all(db,`WITH codes AS (SELECT code FROM mp147_catalog UNION SELECT code FROM mp147_food),
+  merged AS (SELECT j.code,json_patch(COALESCE(c.data,'{}'),COALESCE(f.data,'{}')) AS data FROM codes j LEFT JOIN mp147_catalog c ON c.code=j.code LEFT JOIN mp147_food f ON f.code=j.code)
+  SELECT code,data FROM merged WHERE COALESCE(json_extract(data,'$.inactive'),0)=0 AND json_extract(data,'$.basis_gram_edibel')=100 AND instr(lower(COALESCE(json_extract(data,'$.nama_pangan'),'')),lower(?))>0 ORDER BY json_extract(data,'$.nama_pangan'),code LIMIT 30`,q);
+  const urt=a.includes('urt')?(parse(await getGroup(db,'master','urt'))||[]):[];
+  const foods=rows.map(r=>{const f=parse(r);return {code:r.code,name:f.nama_pangan,type:f.tipe||'',source:f.sumber_lokal||f.sumber_url||'',basis:f.basis_gram_edibel,values:Object.fromEntries(['energi_kkal','protein_total_g','lemak_g','karbohidrat_g'].map(k=>[k,typeof f[k]==='number'&&Number.isFinite(f[k])&&f[k]>=0?f[k]:null])),urt:urt.filter(u=>u.code===r.code&&u.basis==='berat_edibel'&&u.grams>0).map(u=>({label:u.label,grams:u.grams}))};});
+  if(b.includeRecipes===true&&a.includes('recipes')){
+   const recipes=(parse(await getGroup(db,'master','recipes'))||[]).filter(r=>r.name.toLowerCase().includes(q.toLowerCase())).slice(0,15);
+   const codes=[...new Set(recipes.flatMap(r=>r.items.map(i=>i.code)))];
+   if(codes.length){
+    const selected=await all(db,'SELECT j.value AS code,c.data AS base,f.data AS overlay FROM json_each(?) j LEFT JOIN mp147_catalog c ON c.code=j.value LEFT JOIN mp147_food f ON f.code=j.value',JSON.stringify(codes));
+    const catalog=new Map(selected.map(r=>[r.code,r.base||r.overlay?{...(r.base?JSON.parse(r.base):{}),...(r.overlay?JSON.parse(r.overlay):{})}:null]));
+    const keys=['energi_kkal','protein_total_g','lemak_g','karbohidrat_g'];
+    for(const r of recipes){if(!r.items.length||!Number.isFinite(r.yield)||r.yield<=0||r.items.some(i=>!catalog.get(i.code)||catalog.get(i.code).inactive||catalog.get(i.code).basis_gram_edibel!==100||!Number.isFinite(i.grams)||i.grams<=0))continue;
+     const values=Object.fromEntries(keys.map(k=>[k,r.items.every(i=>Number.isFinite(catalog.get(i.code)[k])&&catalog.get(i.code)[k]>=0)?r.items.reduce((sum,i)=>sum+catalog.get(i.code)[k]*i.grams/r.yield,0):null]));
+     foods.push({code:'recipe:'+r.id,name:r.name,type:'Resep',source:'Perhitungan bahan / berat hasil matang; kehilangan zat gizi tidak dimodelkan.',basis:100,values,urt:r.portions?[{label:'Porsi matang',grams:r.yield/r.portions}]:[]});
+    }
+   }
+  }
+  return {foods};
+ }
  if(b.action==='accessInfo')return {enabled:true,permissions:a,admin,allowed:a.includes('module')};
+ if(b.action==='listAclUsers'){
+  if(!admin)deny();
+  const base='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(env.FIREBASE_PROJECT_ID)+'/databases/(default)/documents/users';
+  const users=[],seen=new Set();let pageToken='';
+  for(let page=0;page<20;page++){
+   const url=new URL(base);url.searchParams.set('pageSize','100');if(pageToken)url.searchParams.set('pageToken',pageToken);
+   const r=await fetcher(url.toString(),{headers:{Authorization:'Bearer '+who.token},signal:AbortSignal.timeout(10000)});
+   if(!r.ok)throw new Problem(403,'Daftar pengguna tidak dapat diverifikasi.');
+   const j=await r.json();if(!Array.isArray(j.documents??[]))bad('Daftar pengguna tidak valid.');
+   for(const doc of j.documents??[]){const uid=doc.name?.split('/').at(-1),f=doc.fields;if(!f||!uid||seen.has(uid)||!/^[-A-Za-z0-9_]{1,128}$/.test(uid)||!['admin','user'].includes(f.role?.stringValue))continue;
+    seen.add(uid);users.push({uid,name:String(f.name?.stringValue??'').slice(0,120),unit:String(f.unit?.stringValue??'').slice(0,120),role:f.role.stringValue,active:f.active?.booleanValue===true});}
+   pageToken=j.nextPageToken??'';if(!pageToken)return {users:users.sort((a,b)=>a.name.localeCompare(b.name,'id'))};
+  }
+  throw new Problem(413,'Daftar pengguna terlalu banyak. Hubungi administrator.');
+ }
  if(['getAcl','setAcl'].includes(b.action)){
   if(!admin)deny();const uid=id(b.uid);await targetUser(env,who,uid,fetcher);
   const current=await first(db,'SELECT permissions,revision FROM mp147_acl WHERE uid=?',uid);
@@ -89,14 +127,15 @@ export async function handleMealplan(env,who,b,{fetcher=fetch}={}){
   return {state:result,revisions,overrides:mapped(overrides),permissions:a,uid:who.uid,reference:{baseVersion:MEALPLAN_REFERENCE_VERSION,unchanged,foodMode,hashes:referenceHashes}}
  }
  if(b.action==='save'){
-  const g=b.group;if(!Object.hasOwn(groupRights,g)||g==='food')bad();can(a,groupRights[g]);if(g==='cost'&&!admin)deny();
+  const g=b.group;if(!Object.hasOwn(groupRights,g)||g==='food')bad();can(a,groupRights[g]);if(b.import===true)can(a,'import');if(g==='cost'&&!admin)deny();
   if(g==='prices'&&parse(await getGroup(db,'master','cost'))!==true)deny();
   const scope=scopeFor(g,who.uid),value=normalizeGroup(g,b.value),expected=revision(b.expected),rev=crypto.randomUUID(),data=size(value),at=now();
   if(g==='prices'){const old=parse(await getGroup(db,'master','prices'))||[];const next=new Map(value.map(x=>[x.id,x]));for(const r of old){if(!next.has(r.id)||JSON.stringify(normalizeGroup('prices',[r])[0])!==JSON.stringify(next.get(r.id)))bad('Harga lama tidak boleh ditimpa/hapus. Tambahkan harga dengan tanggal baru.');}}
   let references=[];
   if(g==='plan'){const recipes=parse(await getGroup(db,'master','recipes'))||[];for(const i of value.days.flat(2)){if(i.kind==='recipe'){if(!recipes.some(r=>r.id===i.recipe))bad('Resep tidak tersedia.');}else references.push(i.code)}}
   if(g==='recipes')references=value.flatMap(r=>r.items.map(i=>i.code));
-  if(['urt','prices','portionStandards'].includes(g))references=value.map(r=>r.code);
+  if(['urt','prices','portionStandards'].includes(g))references=value.filter(r=>r.code!==undefined).map(r=>r.code);
+  if(g==='portionStandards'){const recipes=parse(await getGroup(db,'master','recipes'))||[];if(value.some(r=>r.recipe&&!recipes.some(x=>x.id===r.recipe)))bad('Resep standar porsi belum tersedia.');}
   if(g==='factorMapping')references=value.flatMap(r=>[r.kode_matang,r.kode_mentah]);
   if(references.length){let absent=await first(db,'SELECT j.value AS code FROM json_each(?) j LEFT JOIN mp147_catalog c ON c.code=j.value LEFT JOIN mp147_food f ON f.code=j.value WHERE c.code IS NULL AND f.code IS NULL LIMIT 1',JSON.stringify([...new Set(references)]));if(absent)bad('Kode pangan belum tersedia: '+absent.code);}
   if(g==='factorMapping'){const fs=parse(await getGroup(db,'master','factors'))||[];for(const m of value){const f=fs.find(x=>x.id===m.id_faktor);if(!f||f.status==='ambigu_tidak_otomatis'||f.faktor_matang_ke_mentah!==m.faktor_matang_ke_mentah)bad('Faktor pemetaan tidak cocok atau ambigu.');}}
@@ -108,6 +147,14 @@ export async function handleMealplan(env,who,b,{fetcher=fetch}={}){
   const expected=revision(b.expected),rev=crypto.randomUUID(),at=now();
   const existing=await all(db,'SELECT code,data FROM mp147_food WHERE code IN (SELECT value FROM json_each(?))',JSON.stringify(records.map(r=>r.kode_pangan)));
   const byCode=new Map(existing.map(x=>[x.code,parse(x)]));
+  if(b.fillOnly===true){
+   can(a,'import');
+   const base=await all(db,'SELECT code,data FROM mp147_catalog WHERE code IN (SELECT value FROM json_each(?))',JSON.stringify(records.map(x=>x.kode_pangan))),original=new Map(base.map(x=>[x.code,parse(x)]));
+   for(const r of records){const code=r.kode_pangan,prior=original.has(code)||byCode.has(code)?{...original.get(code),...byCode.get(code)}:null;if(!prior)continue;
+    if(r.nama_pangan!==prior.nama_pangan||Object.keys(r).some(k=>!['kode_pangan','nama_pangan','status_detail','basis_gram_edibel','sumber_lokal','sumber_url',...numeric,'bdd_persen'].includes(k)))bad('Impor isi-kosong hanya menambah nilai dan sumber.');
+    for(const k of [...numeric,'bdd_persen'])if(Object.hasOwn(r,k)&&prior[k]!=null&&r[k]!==prior[k])bad('Nilai lama tidak boleh ditimpa: '+code+' '+k);
+   }
+  }
   const payload=size(records.map(x=>({...byCode.get(x.kode_pangan),...x})),200000);
   // Both statements commit atomically. The second can write only if the CAS in the first acquired its unique revision.
   const results=await db.batch([writeState(db,'master','food','{}',expected,rev,who.uid,at),

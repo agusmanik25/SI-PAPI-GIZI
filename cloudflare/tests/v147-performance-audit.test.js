@@ -127,19 +127,19 @@ test('audit 7 writer queue expires only before starting, not during confirmed pr
  const active=write(lock);await entrance;const waiting=write(lock);now+=20001;release();
  assert.equal((await active).status,200);assert.equal((await waiting).status,503);assert.equal(executions,1);assert.equal(lock.pending,0);
 });
-test('audit 7 selected temperature history ignores late responses and does not show another room',async()=>{
- const s=read('web/instalasi/IndexSuhu.html'),pending=[],room={value:'A'},ctx=vm.createContext({$:()=>room,run:(method,arg)=>new Promise(resolve=>pending.push({method,arg,resolve})),must:r=>r,warnText:()=>'',render:()=>{},showWarnings:()=>{},recentSeq:0,dash:{},recentWarning:'',recentState:''});
+test('daily temperature panel ignores late responses',async()=>{
+ const s=read('web/instalasi/IndexSuhu.html'),pending=[],ctx=vm.createContext({run:(method,arg)=>new Promise(resolve=>pending.push({method,arg,resolve})),must:r=>r,warnText:()=>'',render:()=>{},showWarnings:()=>{},recentSeq:0,todayRows:[],todayLabel:'',recentWarning:'',recentState:''});
  vm.runInContext(s.slice(s.indexOf('async function loadRecent()'),s.indexOf('function controls()')),ctx);
- const a=ctx.loadRecent();room.value='B';const b=ctx.loadRecent();assert.equal(pending[0].arg.recentOnly,true);assert.equal(pending[1].arg.ruangan,'B');
- pending[1].resolve({data:[{suhu:2}]});await b;pending[0].resolve({data:[{suhu:1}]});await a;
- assert.equal(ctx.dash.B[0].suhu,2);assert.equal(ctx.dash.A,undefined);
+ const a=ctx.loadRecent(),b=ctx.loadRecent();assert.equal(pending[0].arg.todayOnly,true);assert.equal(pending[1].arg.todayOnly,true);
+ pending[1].resolve({today:'2026-12-17',data:[{suhu:2}]});await b;pending[0].resolve({today:'2026-12-16',data:[{suhu:1}]});await a;
+ assert.equal(ctx.todayRows[0].suhu,2);assert.match(ctx.todayLabel,/2026-12-17/);
 });
 test('audit 7 UI uses combined references, on-demand diagnostics, and one evaluated growth point set per plot',()=>{
  const adult=read('web/instalasi/IndexAsuhan.html'),dash=read('web/instalasi/Landing.html'),child=read('assets/private/status-gizi.html');
  assert.match(adult,/\.getAdultReferences\(\)/);assert.doesNotMatch(adult,/\.getDaftarRuangan\(\)|\.getDaftarNutrisionis\(\)/);
  assert.doesNotMatch(dash,/\$\('check'\)\.click\(\)/);
  assert.match(child,/const points=growthPoints\(\);renderFenton\(points\);plotWho\(points\);plotWho2\(points\)/);
- assert.match(child,/samples=xs\.map\(x=>\(\{x,lms:lookup\(x\)\}\)\)/);
+ assert.match(child,/const gp=graphPoints\(spec,points\?\?growthPoints\(\)\)/);
  assert.match(child,/srv\('ping',\[\{includePatients:true\}\]/);
 });
 test('audit 7 portal admin loading suppresses duplicate refresh but forces reload after updates',()=>{
@@ -155,4 +155,13 @@ test('final PES history query uses diagnosis column R only and preserves bounded
  assert.deepEqual(queried.searchParams.getAll('ranges'),["'Input_Dewasa'!R:R"]);
  c.request=async(_,{onBytes})=>{onBytes(MAX_SHEETS_BYTES+1);return{sheets:[]};};
  await assert.rejects(c.readSheets('sheet_demo_001',['Input_Dewasa'],{diagnosisOnly:true}),{status:413});
+});
+
+test('intervention history requests exactly R:S; same bounded read path, not the full clinical sheet',async()=>{
+ let queried;
+ const c=new GoogleSheetsClient({},async(url,opts)=>{queried=new URL(url);assert.equal(opts.method,'GET');return json({sheets:[]})});c.token='synthetic';
+ await c.readSheets('sheet_demo_001',['Input_Dewasa'],{diagnosisOnly:true,interventionHistory:true});
+ assert.deepEqual(queried.searchParams.getAll('ranges'),["'Input_Dewasa'!R:S"]);
+ c.request=async(_,{onBytes})=>{onBytes(MAX_SHEETS_BYTES+1);return{sheets:[]};};
+ await assert.rejects(c.readSheets('sheet_demo_001',['Input_Dewasa'],{diagnosisOnly:true,interventionHistory:true}),{status:413});
 });

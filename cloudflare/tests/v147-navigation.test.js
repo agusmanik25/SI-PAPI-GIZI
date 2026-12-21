@@ -9,13 +9,13 @@ const origin='https://test.example';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const nav=html=>html.match(/<header id="sipapi-main-nav">[\s\S]*?<\/header>/)?.[0];
 const full={name:'<uji>& "abc"',role:'admin',active:true,accessNcp:true,accessApp2:true,accessAsuhan:true,accessSuhu:true};
-const keys={home:'home',asuhan:'asuhan',antropometri:'antropometri',suhu_form:'suhu_form',suhu_grafik:'suhu_grafik',admin:'admin',antropometri_admin:'antropometri_admin'};
+const keys={kebutuhan:'kebutuhan',kebutuhan_admin:'kebutuhan_admin',katalog:'katalog',rumus:'rumus',home:'home',asuhan:'asuhan',antropometri:'antropometri',suhu_form:'suhu_form',suhu_grafik:'suhu_grafik',admin:'admin',antropometri_admin:'antropometri_admin'};
 const urls=['/apps/instalasi?page=home','/apps/ncp','/apps/status-gizi','/apps/instalasi?page=asuhan','/apps/instalasi?page=antropometri','/apps/instalasi?page=suhu_form','/apps/instalasi?page=suhu_grafik','/apps/instalasi?page=admin','/apps/instalasi?page=antropometri_admin','/#manajemen-pengguna','/#keluar'];
 test('v147 revised nav uses one shared header, exact active page, escaped identity and logo as only portal shortcut',()=>{
  for(const page of Object.keys(routes)){
   const html=renderPage(page,navigationActor(full),'nonce-test');
   const h=nav(html);assert.ok(h,page);
-  for(const url of urls)assert.ok(h.includes('href="'+url+'"'),page+' '+url);
+  for(const url of urls){if(url==='/apps/ncp')assert.ok(!h.includes('href="'+url+'"'),page+' hides NCP menu');else assert.ok(h.includes('href="'+url+'"'),page+' '+url);}
   assert.equal((h.match(/aria-current="page"/g)||[]).length,1,page);
   assert.match(h,new RegExp('href="/apps/instalasi\\?page='+keys[page]+'"[^>]*aria-current="page"'));
   assert.match(h,/class="sipapi-brand" href="\/" aria-label="Kembali ke halaman utama SI-PAPI GIZI"/);
@@ -54,17 +54,41 @@ test('v147 protected NCP and monitoring render server nav and retain original ro
  assert.equal((await call('/apps/status-gizi')).status,303);
  assert.equal((await call('/private/status-gizi.html')).status,404);
 });
-test('v147 navigation deep links require verified profile and do not automatically sign out or write',()=>{
+function portalNavigationHarness(hash='#manajemen-pengguna'){
  const s=read('assets/index.html');
- const code=s.slice(s.indexOf('    function openNavigationDestination()'),s.indexOf("    window.addEventListener('hashchange',openNavigationDestination)"));
+ const code=s.slice(s.indexOf('    function replacePortalFragment('),s.indexOf('    const notifyAdmin='));
+ const make=()=>({hidden:false,textContent:'',focusCount:0,focus(){this.focusCount++},attrs:{},setAttribute(k,v){this.attrs[k]=v},classList:{toggle(){}}});
+ const nodes=Object.fromEntries(['dashboardMessage','tabApps','tabUsers','appSection','adminSection','logout'].map(k=>[k,make()]));
+ let loads=0,replaces=0,hashchange;
+ const ctx={location:{hash,pathname:'/',search:''},history:{replaceState:(_state,_title,url)=>{replaces++;ctx.location.hash=new URL(url,origin).hash;}},auth:{currentUser:null},profile:null,profileValid:p=>p?.active===true,adminAllowed:()=>!!ctx.auth.currentUser&&ctx.profile?.active===true&&ctx.profile?.role==='admin',get:k=>nodes[k],activeTab:'apps',adminLoaded:false,loadUsers:()=>{loads++;ctx.adminLoaded=true;},window:{addEventListener:(name,fn)=>{if(name==='hashchange')hashchange=fn;}}};
+ runInNewContext(code,ctx);
+ return {s,code,ctx,nodes,loads:()=>loads,replaces:()=>replaces,hashchange:()=>hashchange()};
+}
+test('v147 navigation deep links require verified profile and do not automatically sign out or write',()=>{
+ const {s,code,ctx,nodes,loads,replaces}=portalNavigationHarness();
  assert.ok(code.includes('history.replaceState'));assert.doesNotMatch(code,/signOut|backend\(|fetch\(/);
- const nodes={dashboardMessage:{textContent:''},tabUsers:{focus:()=>{}},logout:{focus:()=>{}}};
- let tabs=[],replaces=0;const ctx={location:{hash:'#manajemen-pengguna',pathname:'/',search:''},history:{replaceState:()=>replaces++},auth:{currentUser:null},profile:null,profileValid:p=>p?.active===true,adminAllowed:()=>ctx.profile?.role==='admin',selectTab:t=>tabs.push(t),get:k=>nodes[k]};
- runInNewContext(code,ctx);ctx.openNavigationDestination();assert.equal(replaces,0);assert.deepEqual(tabs,[]);
- ctx.auth.currentUser={uid:'u'};ctx.profile={active:true,role:'user'};ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tidak diberikan/);assert.deepEqual(tabs,[]);
- ctx.profile.role='admin';ctx.openNavigationDestination();assert.deepEqual(tabs,['users']);
- ctx.location.hash='#keluar';ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tekan tombol Keluar/);assert.deepEqual(tabs,['users']);
+ ctx.openNavigationDestination();assert.equal(replaces(),0);assert.equal(loads(),0);
+ ctx.auth.currentUser={uid:'u'};ctx.profile={active:true,role:'user'};ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tidak diberikan/);assert.equal(loads(),0);assert.equal(ctx.location.hash,'');
+ ctx.profile.role='admin';ctx.location.hash='#manajemen-pengguna';ctx.openNavigationDestination();assert.equal(ctx.activeTab,'users');assert.equal(loads(),1);assert.equal(ctx.location.hash,'#manajemen-pengguna');
+ ctx.location.hash='#keluar';ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tekan tombol Logout/);assert.equal(loads(),1);assert.equal(ctx.location.hash,'');
  assert.match(s,/await ensureSession\(user,true,intent\);if\(stamp!==generation\)return;showDashboard\(user,snap.data\(\)\);openNavigationDestination\(\)/);
+});
+test('user management restores requested tab after cached Firestore snapshot resets permissions, never loads on unverified profile',()=>{
+ const {s,ctx,nodes,loads,hashchange}=portalNavigationHarness();
+ ctx.auth.currentUser={uid:'u'};ctx.profile={active:true,role:'admin'};ctx.openNavigationDestination();
+ assert.equal(ctx.activeTab,'users');assert.equal(nodes.adminSection.hidden,false);assert.equal(nodes.appSection.hidden,true);assert.equal(loads(),1);
+ // The production listener clears sensitive UI and profile on an unverified cached snapshot.
+ ctx.profile=null;ctx.activeTab='apps';ctx.adminLoaded=false;nodes.adminSection.hidden=true;nodes.appSection.hidden=false;
+ ctx.openNavigationDestination(false);assert.equal(loads(),1);assert.equal(nodes.adminSection.hidden,true);
+ ctx.profile={active:true,role:'admin'};ctx.openNavigationDestination(false);
+ assert.equal(ctx.activeTab,'users');assert.equal(nodes.adminSection.hidden,false);assert.equal(loads(),2);assert.equal(nodes.tabUsers.focusCount,1);
+ ctx.openNavigationDestination(false);assert.equal(loads(),2);
+ nodes.tabApps.onclick();assert.equal(ctx.location.hash,'');assert.equal(ctx.activeTab,'apps');
+ ctx.openNavigationDestination(false);assert.equal(loads(),2);
+ nodes.tabUsers.onclick();assert.equal(ctx.location.hash,'#manajemen-pengguna');assert.equal(loads(),3);
+ ctx.location.hash='';hashchange();assert.equal(ctx.activeTab,'apps');assert.equal(nodes.adminSection.hidden,true);
+ // Confirm the real listener restores intent only after the cached and invalid-profile gates.
+ assert.match(s,/if\(next.metadata.fromCache\)\{profile=null;[^\n]+return;\}\s*if\(!next.exists\(\)\|\|!profileValid\(next.data\(\)\)\)\{[^\n]+return;\}\s*showDashboard\(user,next.data\(\)\);openNavigationDestination\(false\);/);
 });
 test('v147 mobile and dropdown script toggles visibility state, supports Escape and outside click',()=>{
  const findCode=renderNavigation(navigationActor(full),'home').match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -98,4 +122,75 @@ test('v147 menu hotfix uses ID specificity: desktop hides toggle, mobile shows t
  assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\] #sipapi-menu-toggle\{display:flex[;}]/);
  assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\]\[data-menu-open="false"\] #sipapi-module-links\{display:none\}/);
  assert.match(responsive,/#sipapi-main-nav\[data-ready="true"\]\[data-menu-open="true"\] #sipapi-module-links\{display:flex\}/);
+});
+
+test('Meal Plan top navigation uses only the verified user module ACL, menu visibility and feature flag; NCP remains identical',async()=>{
+ const href='href="/apps/mealplan"';
+ let profile={...full},permissions=['module'],broken=false,lookups=0;
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'test',verify:async()=>({uid:'verified-u',p:profile})});
+ const db={prepare(sql){assert.equal(sql,'SELECT permissions FROM mp147_acl WHERE uid=?');return {bind(uid){assert.equal(uid,'verified-u');return {async first(){lookups++;if(broken)throw Error('D1 unavailable');return permissions===null?null:{permissions:JSON.stringify(permissions)};}};}};}};
+ const env={APP_ORIGIN:origin,MEALPLAN_BETA:'true',MEALPLAN_DB:db,ASSETS:{fetch:async r=>new Response(read('assets'+new URL(r.url).pathname))}};
+ const call=(path,e=env)=>handler(new Request(e.APP_ORIGIN+path,{headers:{Cookie:'test=1'}}),e);
+ const getNav=async(path,e)=>{const response=await call(path,e);assert.equal(response.status,200);return nav(await response.text());};
+ for(const page of ['home','asuhan','antropometri','kebutuhan','katalog','suhu_form','admin'])assert.ok((await getNav('/apps/instalasi?page='+page)).includes(href),page);
+ assert.ok((await getNav('/apps/status-gizi')).includes(href));
+ const count=lookups,ncp=await getNav('/apps/ncp');assert.ok(!ncp.includes(href));assert.equal(lookups,count);
+ assert.equal(ncp,await getNav('/apps/ncp',{...env,MEALPLAN_BETA:'false'}));
+ // No implicit administrator grant, or grant based on other individual Meal Plan permissions.
+ permissions=[];assert.ok(!(await getNav('/apps/instalasi?page=home')).includes(href));
+ permissions=['catalog'];assert.ok(!(await getNav('/apps/instalasi?page=home')).includes(href));
+ permissions=null;assert.ok(!(await getNav('/apps/instalasi?page=home')).includes(href));
+ permissions=['module'];profile={...full,role:'user'};assert.ok((await getNav('/apps/instalasi?page=home')).includes(href));
+ const disabledLookups=lookups;assert.ok(!(await getNav('/apps/instalasi?page=home',{...env,MEALPLAN_BETA:'false'})).includes(href));assert.equal(lookups,disabledLookups);
+ broken=true;assert.ok(!(await getNav('/apps/instalasi?page=home')).includes(href));assert.ok(!(await getNav('/apps/status-gizi')).includes(href));broken=false;
+ const lock={idFromName:()=>1,get:()=>({fetch:async()=>new Response(JSON.stringify({menus:{mealplan:false},catalog:true}))})};
+ const hidden={...env,APP_ORIGIN:'https://si-papi-gizi-staging.agusmanik25.workers.dev',FIREBASE_PROJECT_ID:'si-papi-gizi-staging',UAT_UI_SETTINGS:'true',INSTALASI_WRITE_LOCK:lock};
+ const before=lookups;assert.ok(!(await getNav('/apps/instalasi?page=home',hidden)).includes(href));assert.equal(lookups,before);
+ // Navigation is display only. Direct access still requires the existing module ACL.
+ permissions=null;assert.equal((await call('/apps/mealplan')).status,303);
+ permissions=['module'];assert.equal((await call('/apps/mealplan')).status,200);
+});
+
+test('NCP menu remains hidden from the shared navigation without disabling authorised legacy access',async()=>{
+ const link='href="/apps/ncp"';const allowed=navigationActor(full);
+ for(const view of [...Object.keys(routes),'status-gizi'])assert.ok(!renderNavigation({...allowed,menus:{ncp:true}},view).includes(link),view);
+ assert.ok(renderNavigation(allowed,'ncp').includes(link));
+ let profile={...full};
+ const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'test',verify:async()=>({uid:'u',p:profile})});
+ const env={APP_ORIGIN:origin,ASSETS:{fetch:async r=>new Response(read('assets'+new URL(r.url).pathname))}};
+ const call=path=>handler(new Request(origin+path,{headers:{Cookie:'test=1'}}),env);
+ const existing=await call('/apps/ncp');assert.equal(existing.status,200);assert.ok(nav(await existing.text()).includes(link));
+ profile={...full,accessNcp:false};assert.equal((await call('/apps/ncp')).status,303);
+});
+
+test('shared account menu and portal action use Logout label while retaining the existing safe logout destination',()=>{
+ const allowed=navigationActor(full);assert.match(renderNavigation(allowed,'home'),/href="\/#keluar">Logout<\/a>/);
+ assert.match(read('assets/index.html'),/id="logout">Logout<\/button>/);
+ assert.match(renderNavigation(allowed,'ncp'),/href="\/#keluar">Keluar…<\/a>/);
+});
+
+test('portal Logout confirms server revocation before announcing success, preserves the active session on failure and avoids duplicate clicks',async()=>{
+ const s=read('assets/index.html'),code=s.slice(s.indexOf("    get('logout').onclick=async()=>"),s.indexOf("    for(const [id,permission,path]"));
+ const user={uid:'fictive-user'},nodes={logout:{disabled:false},dashboardMessage:{textContent:''}};
+ let revokeCalls=0,signOutCalls=0,reply={revoked:true},revokeError,signOutError,pending;
+ const messages=[];
+ const ctx={auth:{currentUser:user},get:k=>nodes[k],logoutInProgress:false,
+  revokeSession:async u=>{assert.equal(u,user);revokeCalls++;if(pending)await pending;if(revokeError)throw revokeError;return reply;},
+  A:{async signOut(auth){signOutCalls++;if(signOutError)throw signOutError;auth.currentUser=null;}},
+  message:(text,ok=false)=>messages.push({text,ok}),location:{hash:'#manajemen-pengguna'},replacePortalFragment:()=>{ctx.location.hash='';}};
+ runInNewContext(code,ctx);
+ let release;pending=new Promise(r=>release=r);
+ const first=nodes.logout.onclick();assert.equal(nodes.logout.disabled,true);await nodes.logout.onclick();assert.equal(revokeCalls,1);release();await first;pending=null;
+ assert.equal(signOutCalls,1);assert.equal(messages.at(-1).ok,true);assert.equal(ctx.location.hash,'');assert.equal(nodes.logout.disabled,false);
+ // If no proof of a server-side revocation, local sign-out still occurs, but no false success.
+ ctx.auth.currentUser=user;reply={ok:true,revoked:false};await nodes.logout.onclick();assert.equal(signOutCalls,2);assert.match(messages.at(-1).text,/belum dapat dikonfirmasi/);assert.equal(messages.at(-1).ok,false);
+ // Network/server failure must not falsely confirm logout or abandon an unrevoked session.
+ ctx.auth.currentUser=user;revokeError=Error('offline');await nodes.logout.onclick();assert.equal(signOutCalls,2);assert.equal(ctx.auth.currentUser,user);assert.match(nodes.dashboardMessage.textContent,/belum terkonfirmasi/);assert.equal(nodes.logout.disabled,false);
+ // A stale portal cannot revoke a different server account; even local sign-out failure is handled.
+ revokeError={status:409};signOutError=Error('local signOut failure');await nodes.logout.onclick();assert.equal(signOutCalls,3);assert.equal(ctx.auth.currentUser,user);assert.match(nodes.dashboardMessage.textContent,/belum terkonfirmasi/);assert.equal(nodes.logout.disabled,false);
+ signOutError=null;await nodes.logout.onclick();assert.equal(signOutCalls,4);assert.equal(ctx.auth.currentUser,null);assert.match(messages.at(-1).text,/Sesi server lain tidak diubah/);
+ // Concurrent account replacement must never sign out the new account.
+ ctx.auth.currentUser=user;reply={revoked:true};revokeError=null;pending=new Promise(r=>release=r);
+ const changed=nodes.logout.onclick();ctx.auth.currentUser={uid:'other-user'};release();await changed;
+ assert.equal(signOutCalls,4);assert.equal(ctx.auth.currentUser.uid,'other-user');assert.match(nodes.dashboardMessage.textContent,/Akun yang baru aktif tidak diakhiri/);
 });
