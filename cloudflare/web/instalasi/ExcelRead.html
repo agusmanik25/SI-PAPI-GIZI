@@ -1,0 +1,58 @@
+<script>
+// Local workbook reader. No network, macros, external links, formulas, or cached formula values.
+const SIPAPI_EXCEL=(()=>{
+const fail=m=>{throw Error(m)},decode=b=>new TextDecoder('utf-8',{fatal:true}).decode(b);
+async function workbook(file){
+ if(!file||file.size>12000000)fail('Pilih Excel .xlsx maksimal 12 MB.');
+ const bytes=new Uint8Array(await file.arrayBuffer()),dv=new DataView(bytes.buffer),u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true);
+ if(bytes.length<22)fail('Excel tidak valid.');
+ let end=bytes.length-22;while(end>=Math.max(0,bytes.length-65557)&&(u32(end)!==0x06054b50||end+22+u16(end+20)!==bytes.length))end--;
+ if(end<Math.max(0,bytes.length-65557)||u16(end+4)||u16(end+6)||u16(end+8)!==u16(end+10))fail('ZIP Excel tidak valid.');
+ const count=u16(end+10),central=u32(end+16);let pos=central,total=0;const entries=new Map();
+ if(count>400||central+u32(end+12)!==end)fail('ZIP Excel terlalu kompleks.');
+ for(let i=0;i<count;i++){
+  if(pos+46>end||u32(pos)!==0x02014b50)fail('ZIP Excel rusak.');
+  const flags=u16(pos+8),method=u16(pos+10),size=u32(pos+20),len=u32(pos+24),nl=u16(pos+28),ex=u16(pos+30),co=u16(pos+32),off=u32(pos+42);
+  if(pos+46+nl+ex+co>end||off+30>central||flags&1||![0,8].includes(method)||size>12000000||len>12000000)fail('Entri Excel tidak didukung.');
+  const name=decode(bytes.subarray(pos+46,pos+46+nl));
+  if(name.startsWith('/')||name.includes('\\')||name.split('/').includes('..')||entries.has(name)||/vbaProject|externalLinks|embeddings|activeX/i.test(name))fail('Excel mengandung entri tidak diizinkan.');
+  total+=len;if(total>48000000)fail('Excel terlalu besar setelah dekompresi.');
+  entries.set(name,{method,size,len,off});pos+=46+nl+ex+co;
+ }
+ if(pos!==end)fail('Direktori ZIP tidak konsisten.');
+ const xml=async name=>{
+  const f=entries.get(name);if(!f)fail('Bagian Excel tidak ditemukan: '+name);
+  const {off,size,len,method}=f;if(u32(off)!==0x04034b50||u16(off+8)!==method)fail('Header lokal ZIP tidak valid.');
+  const nl=u16(off+26),ex=u16(off+28),start=off+30+nl+ex;
+  if(start+size>central||decode(bytes.subarray(off+30,off+30+nl))!==name)fail('Offset ZIP tidak valid.');
+  let raw=bytes.subarray(start,start+size);
+  if(method===8){const rd=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();let actual=0,parts=[];while(true){const x=await rd.read();if(x.done)break;actual+=x.value.length;if(actual>len||actual>12000000){await rd.cancel();fail('Dekompresi Excel melebihi batas.');}parts.push(x.value);}raw=new Uint8Array(await new Blob(parts).arrayBuffer());}
+  if(raw.length!==len)fail('Ukuran Excel tidak konsisten.');const src=decode(raw);if(/<!DOCTYPE|<!ENTITY/i.test(src))fail('XML eksternal ditolak.');
+  const d=new DOMParser().parseFromString(src,'application/xml');if(d.querySelector('parsererror'))fail('XML Excel rusak.');return d;
+ };
+ const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels'),relationships=[...rels.getElementsByTagNameNS('*','Relationship')];
+ if(relationships.some(r=>r.getAttribute('TargetMode')==='External'))fail('Tautan eksternal tidak didukung.');
+ const shared=entries.has('xl/sharedStrings.xml')?await xml('xl/sharedStrings.xml'):null,strings=shared?[...shared.getElementsByTagNameNS('*','si')].map(x=>[...x.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join('')):[];
+ const sheets=new Map([...wb.getElementsByTagNameNS('*','sheet')].map(s=>[s.getAttribute('name'),s.getAttribute('r:id')]));
+ return {names:[...sheets.keys()],async rows(name){
+  if(!sheets.has(name))fail('Lembar '+name+' tidak ditemukan.');
+  const r=relationships.find(r=>r.getAttribute('Id')===sheets.get(name)),path=r?.getAttribute('Target').replace(/^\//,'');if(!path)fail('Relasi sheet tidak valid.');
+  const target=path.startsWith('xl/')?path:'xl/'+path;if(!/^xl\/worksheets\/[A-Za-z0-9_.-]+\.xml$/.test(target))fail('Lokasi sheet tidak valid.');
+  const sheet=await xml(target),rows=[];const nodes=[...sheet.getElementsByTagNameNS('*','row')];if(nodes.length>5500)fail('Maksimal 5.500 baris per lembar.');
+  for(const row of nodes){const values=[],number=Number(row.getAttribute('r'));if(!Number.isInteger(number)||number<1||number>6000||rows[number-1])fail('Nomor baris tidak valid.');
+   for(const c of row.getElementsByTagNameNS('*','c')){if(c.getElementsByTagNameNS('*','f').length)fail('Rumus Excel tidak diizinkan. Gunakan teks/nilai.');const m=/^([A-Z]{1,3})(\d+)$/.exec(c.getAttribute('r'));if(!m||Number(m[2])!==number)fail('Alamat sel tidak valid.');
+    const i=[...m[1]].reduce((n,ch)=>26*n+ch.charCodeAt(0)-64,0)-1;if(i>100||values[i]!==undefined)fail('Kolom tidak valid.');
+    const type=c.getAttribute('t'),v=c.getElementsByTagNameNS('*','v')[0]?.textContent??'';if(type==='e'||type==='s'&&!/^\d+$/.test(v)||type==='s'&&strings[Number(v)]===undefined)fail('Nilai Excel tidak valid.');
+    values[i]=type==='s'?strings[Number(v)]:type==='inlineStr'?[...c.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join(''):v;if(values[i].length>20000)fail('Isi sel terlalu panjang.');
+   }rows[number-1]=values;
+  }return rows;
+ }};
+}
+async function data(book,name,headers){
+ const rows=await book.rows(name),head=rows[5]||[];
+ if(head[1]!=='Jenis baris'||headers.some((v,i)=>head[i+2]!==v))fail('Header template berbeda pada '+name+'.');
+ const out=[];for(const r of rows.slice(6)){if(!r)continue;const kind=String(r[1]??'').trim().toUpperCase();if(kind==='CONTOH'||!kind&&!r.slice(2).some(v=>String(v??'').trim()))continue;if(kind!=='DATA')fail('Jenis baris harus DATA atau CONTOH pada '+name+'.');if(!r.slice(2).some(v=>String(v??'').trim()))continue;out.push(headers.map((_,i)=>String(r[i+2]??'').trim()));}return out;
+}
+return Object.freeze({workbook,data});
+})();
+</script>

@@ -62,7 +62,7 @@ test('temperature dashboard generated page retains role-scoped navigation, nonce
 
 test('temperature dashboard mock DOM initializes 30 WITA days, supports comparison, period, deviation history, detail and print',async()=>{
  class Node{
-  constructor(tag='div'){this.tagName=tag;this.children=[];this.value='';this.textContent='';this.style={};this.dataset={};this.attrs={};this.listeners={};this.disabled=false;this.checked=false;this.hidden=false;this.clientWidth=760;this.classList={add(){},remove(){}};}
+  constructor(tag='div'){this.tagName=tag;this.children=[];this.value='';this.textContent='';this.style={};this.dataset={};this.attrs={};this.listeners={};this.disabled=false;this.checked=false;this.hidden=false;this.clientWidth=760;this.classList={add(){},remove(){},contains(){return true}};}
   setAttribute(k,v){this.attrs[k]=String(v);}
   append(...nodes){this.children.push(...nodes);}
   replaceChildren(...nodes){this.children=nodes;this.textContent='';}
@@ -85,10 +85,10 @@ test('temperature dashboard mock DOM initializes 30 WITA days, supports comparis
  const rows=[rec('A',day,'06:00',0,{statusSuhu:'Dalam batas'}),rec('A',day,'07:00',4,{statusSuhu:'Di atas batas'}),rec('B',day,'06:00',25,{statusSuhu:'Batas belum diatur'})];
  const overview=temperatureOverview(rows,['A','B'],limits);
  const fixture={success:true,ruangan:['A','B'],petugas:['Demo'],data:rows,total:rows.length,truncated:false,rekapHarian:{rows:[{ruangan:'A',periode:day,min:0,max:4,mean:2,valid:2,jumlah:2,luarBatas:1,tanpaBatas:0}],total:1,truncated:false},rekapBulanan:{rows:[],total:0,truncated:false},dashboard:{today:day,now:'13:00',overview,heatmap:temperatureHeatmap(rows,[{room:'A',times:['06:00','14:00','22:00']}],{today:day,now:'13:00'}),partial:false}};
- let prints=0,requests=[],excelRows=null,printed=[];
+ let prints=0,previews=0,requests=[],excelRows=null,printed=[];
  const ctx=vm.createContext({
   $,document:{createElement:tag=>new Node(tag),querySelectorAll:q=>q==='[data-days]'?periods:[],body:new Node('body')},window:{devicePixelRatio:1,print:()=>{prints++;printed=$('tempPrint').children.slice();}},ResizeObserver:class{observe(){}disconnect(){}},
-  status:(n,msg)=>{n.textContent=msg;},options:(n,values)=>{if(!values.includes(n.value))n.value='';},fillTable:(n,rows)=>{n.rows=rows;},formatTemp:v=>String(v),warnText:()=>'',must:r=>r,downloadXlsx:(_name,rows)=>excelRows=rows,printReport:()=>{},witaDateTime:()=>day,
+  status:(n,msg)=>{n.textContent=msg;},options:(n,values)=>{if(!values.includes(n.value))n.value='';},fillTable:(n,rows)=>{n.rows=rows;},formatTemp:v=>String(v),warnText:()=>'',must:r=>r,downloadXlsx:(_name,rows)=>excelRows=rows,printReport:()=>{},showPrintPreview:paper=>{previews++;printed=paper.children.slice();},witaDateTime:()=>day,
   run:async(name,q)=>{requests.push([name,q]);if(name==='getSessionInfo')return {today:day};if(q.deviationOnly)return {data:[rows[1]],total:1,truncated:false};if(!q.dashboard)return {data:rows.filter(r=>r.ruangan===q.ruangan),total:2,truncated:false};const result=structuredClone(fixture);if(q.ruangan){result.data=result.data.filter(r=>r.ruangan===q.ruangan);result.total=result.data.length;}return result;}
  });
  vm.runInContext(read('web/instalasi/TemperaturePlot.html').match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
@@ -101,11 +101,11 @@ test('temperature dashboard mock DOM initializes 30 WITA days, supports comparis
  $('plotView').value='raw';$('plotView').listeners.change();assert.match($('chartTitle').textContent,/Pengukuran aktual/);
  $('historyView').value='outside';await ctx.changeHistory();assert.equal($('records').rows.length,1);assert.equal($('records').rows[0].suhu,4);
  await ctx.openDetail('A',day);assert.equal($('detailsPanel').hidden,false);assert.equal($('detailRows').rows.length,2);assert.equal(requests.at(-1)[1].from,day);
- await $('printGraph').onclick();assert.equal(prints,1);assert.equal($('tempPrint').children.length,0);
+ await $('printGraph').onclick();assert.equal(prints,0);assert.equal(previews,1);assert.ok($('tempPrint').children.length>0);
  // A report is explicitly all staff, 30 days, scoped to one focus room even in comparison mode.
  assert.equal($('print30').disabled,false);
  await $('excel30').onclick();assert.ok(excelRows);assert.equal(requests.at(-1)[1].petugas,'');assert.equal(requests.at(-1)[1].from,'2026-11-19');assert.equal(requests.at(-1)[1].ruangan,'A');
- await $('print30').onclick();assert.equal(prints,2);assert.ok(printed.some(n=>n.tagName==='img'));assert.equal(printed.find(n=>n.tagName==='table').children[1].children.length,30);
+ await $('print30').onclick();assert.equal(prints,0);assert.equal(previews,2);assert.ok(printed.some(n=>n.tagName==='img'));assert.equal(printed.find(n=>n.tagName==='table').children[1].children.length,30);
  await ctx.applyPreset('7');assert.equal($('from').value,'2026-12-12');assert.equal($('to').value,day);
  assert.ok(requests.some(([name,q])=>name==='getSuhuData'&&q.dashboard===true));
 });

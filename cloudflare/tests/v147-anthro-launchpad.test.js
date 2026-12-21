@@ -20,40 +20,49 @@ function harness(category='',methods=[]){
  $('categoryFilter').value=category;$('categoryFilter').options=['',...categories,...methods.map(m=>m.category)].map(value=>({value}));
  let calls={draw:0,comparison:0,reset:0,form:0,clear:0};
  const context=vm.createContext({
-  $,categories,methods,mode:'clinical',document:{createElement:tag=>new Node(tag)},
+  $,categories,methods,clinicalLoaded:true,methodKey:m=>m.id+'@'+m.version,options:(el,values)=>{el.options=['',...values].map(value=>({value}));el.value='';},drawMethod:()=>{},mode:'clinical',document:{createElement:tag=>new Node(tag)},
   categoryOrder:(a,b)=>(categories.includes(a)?categories.indexOf(a):99)-(categories.includes(b)?categories.indexOf(b):99)||a.localeCompare(b),
   drawMethods:()=>{calls.draw++;},clearComparison:()=>{calls.comparison++;},resetResult:()=>{calls.reset++;},form:{reset(){calls.form++;}},clear:()=>{calls.clear++;}
  });
- vm.runInContext(code+';globalThis.launchpad={renderCalculatorCards,syncCalculatorView,openCalculator,backToCalculators,showBasic};',context);
+ context.setMode=mode=>{context.mode=mode;calls.mode=mode;};
+ vm.runInContext(code+';globalThis.launchpad={renderCalculatorCards,chooseCalculatorGroup,syncCalculatorView,openCalculator,backToCalculators,showBasic,returnToCalculatorMenu,setRegistry:rows=>{registryCards=rows;registryCount=rows.length},pending:()=>pendingSimKey};',context);
  return {$,calls,...context.launchpad,setMode:mode=>{context.mode=mode;}};
 }
-test('calculator launchpad starts with distinct SI-PAPI category cards and no forms; supports registered custom categories and all methods',()=>{
- const h=harness('',[{category:'<Metode uji>'},{category:'Estimasi berat badan'}]);
+test('calculator launchpad groups registered methods with accessible buttons and retains search and IMT',()=>{
+ const h=harness('',[{id:'bb',version:2,name:'Metode BB',group:'Dewasa',category:'Estimasi berat badan'},{id:'x',version:1,name:'<Metode uji>',group:'Dewasa',category:'<Kategori uji>'}]);
  h.renderCalculatorCards();h.syncCalculatorView();
- assert.equal(h.$('calculatorMenu').hidden,false);assert.equal(h.$('categoryControls').hidden,true);assert.equal(h.$('clinicalMode').hidden,true);assert.equal(h.$('calculatorWorkbar').hidden,true);
+ assert.equal(h.$('calculatorMenu').hidden,false);assert.equal(h.$('categoryControls').hidden,true);assert.equal(h.$('clinicalMode').hidden,true);
+ assert.equal(h.$('calculatorFilters').hidden,true);
+ assert.equal(h.$('calculatorCards').children.length,0);
+ const groups=h.$('calculatorGroups').children;
+ assert.deepEqual(groups.map(card=>card.dataset.kind),['imt','bb','tb','gizi','other','all']);
+ assert.equal(groups[1].children[0].textContent,'Estimasi BB');
+ assert.equal(groups[2].children[0].textContent,'Estimasi TB');
+ groups.at(-1).events.click();
+ assert.equal(h.$('calculatorFilters').hidden,false);
  const cards=h.$('calculatorCards').children;
- assert.deepEqual(cards.map(card=>card.dataset.kind),['imt','bb','tb','gizi','other','all']);
- assert.equal(cards[4].children[1].textContent,'<Metode uji>');
- assert.equal(cards[0].children[0].attrs['aria-hidden'],'true');
+ assert.deepEqual(cards.map(card=>card.dataset.kind),['imt','method','method']);
+ assert.equal(cards[2].children[0].textContent,'<Metode uji>');
  for(const card of cards){assert.equal(card.tag,'button');assert.equal(card.type,'button');}
  h.$('sexFilter').value='Perempuan';h.$('ageFilter').value='30-59';h.$('method').value='old@1';
  cards[1].events.click();
  assert.equal(h.$('categoryFilter').value,'Estimasi berat badan');
  assert.equal(h.$('calculatorMenu').hidden,true);assert.equal(h.$('clinicalMode').hidden,false);assert.equal(h.$('categoryControls').hidden,false);
  assert.equal(h.$('calculatorTitle').textContent,'Estimasi berat badan');assert.equal(h.$('calculatorTitle').focused,true);
- assert.equal(h.$('sexFilter').value,'');assert.equal(h.$('ageFilter').value,'');assert.equal(h.$('method').value,'');
+ assert.equal(h.$('sexFilter').value,'');assert.equal(h.$('ageFilter').value,'');assert.equal(h.$('method').value,'bb@2');
  assert.equal(h.calls.comparison,1);assert.equal(h.calls.reset,1);
  h.$('calculatorBack').events.click();assert.equal(h.$('calculatorMenu').hidden,false);assert.equal(h.$('clinicalMode').hidden,true);assert.equal(h.$('calculatorMenuTitle').focused,true);
  assert.equal(h.calls.comparison,2);
- h.$('calculatorCards').children.at(-1).events.click();
- assert.equal(h.$('calculatorTitle').textContent,'Semua metode');assert.equal(h.$('categoryFilter').value,'');assert.equal(h.$('clinicalMode').hidden,false);
+ h.$('methodSearchHome').value='metode bb';h.renderCalculatorCards();assert.equal(h.$('calculatorCards').children.length,1);
+ h.chooseCalculatorGroup('<Kategori uji>');assert.equal(h.$('calculatorCards').children.length,1);
 });
-test('portal category shortcuts open work view directly, and invalid cards do not alter state',()=>{
+test('portal category shortcuts open their group with filters, and invalid cards do not alter state',()=>{
  const h=harness('Estimasi tinggi badan');
- h.syncCalculatorView();
- assert.equal(h.$('calculatorMenu').hidden,true);
- assert.equal(h.$('calculatorTitle').textContent,'Estimasi tinggi badan');
- assert.equal(h.$('categoryControls').hidden,false);
+ h.renderCalculatorCards();h.syncCalculatorView();
+ assert.equal(h.$('calculatorMenu').hidden,false);
+ assert.equal(h.$('calculatorGroupTitle').textContent,'Estimasi tinggi badan');
+ assert.equal(h.$('calculatorFilters').hidden,false);
+ assert.equal(h.$('categoryControls').hidden,true);
  h.openCalculator('Tidak terdaftar');
  assert.equal(h.$('categoryFilter').value,'Estimasi tinggi badan');assert.equal(h.calls.draw,0);
 });
@@ -97,11 +106,11 @@ test('launchpad keeps guarded controls, accessible buttons, responsive styles an
 
 test('explicit new measurement clears old input, result and comparison without leaving the selected category',()=>{
  const h=harness('Estimasi berat badan');
- h.syncCalculatorView();h.$('sexFilter').value='Perempuan';h.$('ageFilter').value='30-59';h.$('method').value='old@1';
+ h.openCalculator('Estimasi berat badan');h.$('sexFilter').value='Perempuan';h.$('ageFilter').value='30-59';h.$('method').value='old@1';
  h.$('newMeasurement').events.click();
  assert.equal(h.$('categoryFilter').value,'Estimasi berat badan');
  assert.equal(h.$('sexFilter').value,'');assert.equal(h.$('ageFilter').value,'');assert.equal(h.$('method').value,'');
- assert.equal(h.calls.comparison,1);assert.equal(h.calls.reset,1);assert.equal(h.calls.form,1);
+ assert.equal(h.calls.comparison,2);assert.equal(h.calls.reset,2);assert.equal(h.calls.form,2);
  assert.equal(h.$('clinicalMode').hidden,false);assert.equal(h.$('sexFilter').focused,true);
 });
 test('completed-years navigation includes fractional ages and correctly distinguishes partial boundaries',()=>{
@@ -138,7 +147,7 @@ test('late catalogue responses cannot replace currently active mode or reset a n
  const clinical=source.slice(source.indexOf('async function loadMethods(){'),source.indexOf("\n$('clinicalSearch').addEventListener"));
  const simulation=source.slice(source.indexOf('async function loadSimulation(){'),source.indexOf("\n$('runSim').addEventListener"));
  const elements={};const $=id=>elements[id]??=( {disabled:false} );
- const queue=[],calls=[];const ctx=vm.createContext({$,mode:'clinical',loading:false,loadToken:0,simLoadToken:0,clinicalLoaded:false,simLoaded:false,clinicalUnavailable:0,simUnavailable:0,methods:[],simMethods:[],run:()=>new Promise(resolve=>queue.push(resolve)),must:r=>r,drawMethods:()=>calls.push('clinical'),drawSimMethods:()=>calls.push('sim'),status:()=>{},refreshCategories:()=>calls.push('categories'),renderCalculatorCards:()=>{},options:()=>{}});
+ const queue=[],calls=[];const ctx=vm.createContext({$,mode:'clinical',loading:false,loadToken:0,simLoadToken:0,clinicalLoaded:false,simLoaded:false,clinicalUnavailable:0,simUnavailable:0,registryCards:[],registryCount:0,registryError:'',methods:[],simMethods:[],run:()=>new Promise(resolve=>queue.push(resolve)),must:r=>r,drawMethods:()=>calls.push('clinical'),drawSimMethods:()=>calls.push('sim'),status:()=>{},refreshCategories:()=>calls.push('categories'),renderCalculatorCards:()=>{},options:()=>{}});
  vm.runInContext(clinical+'\n'+simulation,ctx);
  const old=ctx.loadMethods();
  ctx.mode='simulation';ctx.loadToken++;ctx.loading=false;
@@ -154,8 +163,60 @@ test('late catalogue responses cannot replace currently active mode or reset a n
  queue[2]({methods:[{id:'obsolete'}]});await older;
  assert.equal(ctx.simMethods.length,0);
  queue[3]({methods:[{id:'new',group:'A'}],unavailableCount:1});await fresh;
- assert.equal(ctx.methods[0].id,'new');assert.equal(ctx.clinicalUnavailable,1);assert.equal(ctx.loading,false);
+ queue[4]({methods:[],methodCount:0});await Promise.resolve();assert.equal(ctx.methods[0].id,'new');assert.equal(ctx.clinicalUnavailable,1);assert.equal(ctx.loading,false);
  assert.equal(calls.filter(x=>x==='categories').length,2);
  assert.match(source,/if\(mode!=='clinical'\)\{\+\+loadToken;loading=false/);
  assert.match(source,/if\(mode!=='simulation'\)\{\+\+simLoadToken/);
+});
+
+test('registered reference method opens arithmetic form directly, invalid definition remains reference only, back resets selection',()=>{
+ const h=harness();
+ h.setRegistry([{id:'cerra',version:1,name:'Cerra',group:'Dewasa',category:'Estimasi berat badan',status:'simulation_only'},{id:'broken',version:3,name:'Invalid',group:'Dewasa',category:'Estimasi berat badan',status:'invalid'}]);
+ h.chooseCalculatorGroup('Estimasi berat badan');
+ assert.equal(h.$('calculatorCards').children.length,2);
+ h.$('calculatorCards').children[0].events.click();
+ assert.equal(h.calls.mode,'simulation');
+ assert.equal(h.pending(),'cerra@1');
+ assert.equal(h.$('categoryFilter').value,'Estimasi berat badan');
+ h.returnToCalculatorMenu();assert.equal(h.calls.mode,'clinical');assert.equal(h.pending(),'');
+ assert.equal(h.$('categoryFilter').value,'');
+ h.$('calculatorCards').children[1].events.click();assert.equal(h.calls.mode,'formula');assert.equal(h.pending(),'');
+});
+test('reference calculator selects exact pending version only after lookup and requires the existing synthetic confirmation',()=>{
+ const src=source.slice(source.indexOf('function drawSimMethods(){'),source.indexOf('async function loadSimulation(){'));
+ const elements={};const $=id=>elements[id]??={value:''};
+ const exact={id:'cerra',version:1,name:'Cerra',group:'Dewasa',category:'Estimasi berat badan',status:'simulation_only'},other={...exact,version:2};
+ const calls=[];const ctx=vm.createContext({$,simMethods:[],simLoaded:false,simUnavailable:0,pendingSimKey:'cerra@1',categoryMatch:()=>true,groupMethods:(el,rows)=>{el.value='';el.options=rows.map(m=>({value:m.id+'@'+m.version}));},methodKey:m=>m.id+'@'+m.version,drawSimMethod:()=>calls.push($('simMethod').value),simLabels:{simulation_only:'Khusus simulasi'},status:(el,t)=>{el.textContent=t},methodFit:()=>({reasons:[]})});
+ vm.runInContext(src,ctx);
+ ctx.drawSimMethods();assert.equal(ctx.pendingSimKey,'cerra@1');assert.equal($('simMethod').value,'');
+ ctx.simLoaded=true;ctx.simMethods=[exact];ctx.drawSimMethods();assert.equal($('simMethod').value,'cerra@1');assert.equal(ctx.pendingSimKey,'');assert.equal(calls.at(-1),'cerra@1');
+ ctx.pendingSimKey='cerra@1';ctx.simMethods=[other];ctx.drawSimMethods();assert.equal($('simMethod').value,'');assert.match($('simCatalogStatus').textContent,/Versi terpilih tidak tersedia/);
+ assert.match(source,/id="syntheticConfirmed" type="checkbox" required/);
+ assert.match(source,/!\$\('syntheticConfirmed'\)\.checked\)return/);
+ assert.match(source,/run\('runAnthroSimulationInput',\{methodId:m.id,version:m.version,input,syntheticConfirmed:true\}\)/);
+ assert.doesNotMatch(source,/function setMode\(next\)\{if\(next==='simulation'\)return/);
+});
+
+test('sex filters use declared registry metadata, preserve unknown methods, and carry sex into the selected calculator',()=>{
+ const make=(id,sexOptions,category='Estimasi berat badan')=>({id,version:1,name:id,category,group:'Dewasa',sexOptions});
+ const h=harness('',[make('BB laki-laki',['Laki-laki']),make('BB perempuan',['Perempuan']),make('BB keduanya',['Laki-laki','Perempuan']),make('TB perempuan',['Perempuan'],'Estimasi tinggi badan')]);
+ h.setRegistry([{...make('BB tidak dinyatakan',[]),status:'simulation_only'}]);
+ const names=()=>h.$('calculatorCards').children.map(c=>c.children[0].textContent);
+ h.chooseCalculatorGroup('Estimasi berat badan');
+ assert.deepEqual(names(),['BB laki-laki','BB perempuan','BB keduanya','BB tidak dinyatakan']);
+ assert.match(h.$('calculatorCards').children[3].children[1].textContent,/Jenis kelamin belum dinyatakan/);
+ h.$('methodSexHome').value='Perempuan';h.renderCalculatorCards();
+ assert.deepEqual(names(),['BB perempuan','BB keduanya']);
+ h.$('calculatorCards').children[0].events.click();
+ assert.equal(h.$('sexFilter').value,'Perempuan');
+ assert.equal(h.$('method').value,'BB perempuan@1');
+ h.backToCalculators();
+ assert.deepEqual(names(),['BB perempuan','BB keduanya']);
+ h.$('methodSexHome').value='Laki-laki';h.renderCalculatorCards();
+ assert.deepEqual(names(),['BB laki-laki','BB keduanya']);
+ h.$('methodSexHome').value='unspecified';h.renderCalculatorCards();
+ assert.deepEqual(names(),['BB tidak dinyatakan']);
+ h.chooseCalculatorGroup('Estimasi tinggi badan');
+ assert.deepEqual(names(),['TB perempuan']);
+ assert.equal(h.$('methodSexHome').value,'');
 });

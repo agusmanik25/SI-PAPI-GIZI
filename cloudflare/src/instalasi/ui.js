@@ -1,6 +1,6 @@
 import pages from './generated/pages.js';
 import {navigationStyle,renderNavigation,accessStamp} from '../navigation.js';
-export const routes=Object.freeze({home:null,asuhan:'asuhan',suhu_form:'suhu',suhu_grafik:'suhu',admin:'admin',antropometri:'asuhan',antropometri_admin:'adminAsuhan'});
+export const routes=Object.freeze({home:null,katalog:'catalog',rumus:'asuhan',kebutuhan:'asuhan',kebutuhan_admin:'adminAsuhan',asuhan:'asuhan',suhu_form:'suhu',suhu_grafik:'suhu',admin:'admin',antropometri:'asuhan',antropometri_admin:'adminAsuhan'});
 const escapeHtml=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 export function renderPage(page,actor,nonce){
   let html=Object.hasOwn(pages,page)?pages[page]:pages.denied;

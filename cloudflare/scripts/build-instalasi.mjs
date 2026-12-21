@@ -1,9 +1,13 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const here=new URL('../',import.meta.url);
 const readPage=name=>{
+ if(name==='WeightBasis'){
+  const source=readFileSync(new URL('src/instalasi/weight-basis.js',here),'utf8').replace(/^export /gm,'');
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_WEIGHT_BASIS=selectWeightBasis;})();</script>';
+ }
  if(name==='MacroEngine'){
   const source=['nutrition','energy-custom','macronutrients'].map(file=>readFileSync(new URL('src/instalasi/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
-  return '<script>(()=>{'+source+'\nwindow.SIPAPI_MACRO=Object.freeze({adultNutrition,adultEnergyNutrition,calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,defaultMacro,MACRO_KEYS,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>';
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_MACRO=Object.freeze({adultAnthropometry,bmiIndonesia,adultNutrition,adultEnergyNutrition,calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,defaultMacro,MACRO_KEYS,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>';
  }
  return readFileSync(new URL('web/instalasi/'+name+'.html',here),'utf8');
 };
@@ -12,13 +16,14 @@ function expand(name,stack=[]){
   return readPage(name).replace(/<!--INCLUDE:([A-Za-z]+)-->/g,(_,sub)=>expand(sub,[...stack,name]));
 }
 const pages={};
-for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
+for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['katalog','Catalog','Katalog & Referensi'],['kebutuhan','NutritionNeeds','Perhitungan Kebutuhan Gizi'],['kebutuhan_admin','NutritionAdmin','Manajemen Rumus Kebutuhan Gizi'],['rumus','Anthropometry','Katalog Rumus'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
   let html=expand(name);
   if(route!=='denied')html=html.replace('</head>','<meta name="sipapi-user" content="<!--SESSION_UID-->"></head>').replace(/<body(?:\s[^>]*)?>/i,m=>m+readPage('Session')+readPage('Appearance')+'<span hidden id="reportActor"><!--USER_NAME--></span>');
   // Source role markers are never nested.
   if((html.match(/<!--ROLE:/g)||[]).length!==(html.match(/<!--\/ROLE-->/g)||[]).length)throw Error('Unbalanced role marker');
   if(/<\?|\bgoogle\.script\.run\b|\son(?:click|change|submit|load|blur)\s*=/i.test(html))throw Error('Unsupported template or event attribute in '+name);
   if(!/<title>/i.test(html))html=html.replace('</head>','<title>'+title+' – Instalasi Gizi RSMS</title></head>');
+  if(['asuhan','suhu_form'].includes(route))html=html.replace('</body>',readPage('OfflineQueue')+'</body>');
   pages[route]=html;
 }
 mkdirSync(new URL('src/instalasi/generated/',here),{recursive:true});
@@ -32,23 +37,21 @@ const growth=readFileSync(new URL('src/monitoring-growth.js',here),'utf8').repla
 const monitoring=readFileSync(monitoringPath,'utf8');
 const block=/\/\/ BEGIN GENERATED GROWTH ENGINE[\s\S]*?\/\/ END GENERATED GROWTH ENGINE/;
 if(!block.test(monitoring))throw Error('Missing growth engine marker');
-writeFileSync(monitoringPath,monitoring.replace(block,()=> '// BEGIN GENERATED GROWTH ENGINE\n'+data+growth+'// END GENERATED GROWTH ENGINE'));
+writeFileSync(monitoringPath,monitoring.replace(block,()=> '// BEGIN GENERATED GROWTH ENGINE\n'+data+growth+'// END GENERATED GROWTH ENGINE').replace(/<!-- BEGIN UAT OFFLINE -->[\s\S]*?<!-- END UAT OFFLINE -->/,()=> '<!-- BEGIN UAT OFFLINE -->'+readPage('OfflineQueue')+'<!-- END UAT OFFLINE -->'));
 
-// Share a single reference-only viewer between the two protected NCP modules.
-const ncpPath=new URL('assets/private/ncp.html',here);
-let ncp=readFileSync(ncpPath,'utf8');
-const energyBlock=/<!-- BEGIN CUSTOM ENERGY ENGINE -->[\s\S]*?<!-- END CUSTOM ENERGY ENGINE -->/;
-if(!energyBlock.test(ncp))throw Error('Missing custom energy engine marker');
-const energySource=['energy-custom','macronutrients'].map(file=>readFileSync(new URL('src/instalasi/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
-ncp=ncp.replace(energyBlock,()=> '<!-- BEGIN CUSTOM ENERGY ENGINE -->\n<script>(()=>{'+energySource+'\nwindow.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>\n<!-- END CUSTOM ENERGY ENGINE -->');
-const encptBlock=/<!-- eNCPT REFERENCE ONLY -->[\s\S]*?<!-- \/eNCPT REFERENCE ONLY -->/;
-if(!encptBlock.test(ncp))throw Error('Missing eNCPT reference marker');
-writeFileSync(ncpPath,ncp.replace(encptBlock,()=>readPage('EncptReference').trim()));
-
+// Production candidate: NCP is carried forward verbatim; do not regenerate its embedded scripts.
 // Keep one verified page-session guard across protected legacy and Instalasi modules.
-for(const file of ['ncp','status-gizi']){
+for(const file of ['status-gizi']){
  const url=new URL('assets/private/'+file+'.html',here),source=readFileSync(url,'utf8');
  const marker=/<!-- BEGIN SHARED SESSION GUARD -->[\s\S]*?<!-- END SHARED SESSION GUARD -->/;
  if(!marker.test(source))throw Error('Missing shared session guard in '+file);
  writeFileSync(url,source.replace(marker,()=> '<!-- BEGIN SHARED SESSION GUARD -->\n'+readPage('Session').trim()+'\n<!-- END SHARED SESSION GUARD -->'));
+}
+
+// Import/export helper, protected legacy pages only. No changes to NCP.
+for(const [file,names] of [['mealplan',['ExcelRead','ExcelTemplate']],['clinical-references',['ExcelRead','ExcelWrite','ExcelTemplate']],['status-gizi',['Reports']]]){
+ const url=new URL('assets/private/'+file+'.html',here),source=readFileSync(url,'utf8'),marker=/<!-- BEGIN EXCEL HELPERS -->[\s\S]*?<!-- END EXCEL HELPERS -->/;
+ let fragment=names.map(readPage).join('');if(file==='status-gizi')fragment=fragment.slice(fragment.indexOf('<script>'));
+ const content='<!-- BEGIN EXCEL HELPERS -->'+fragment+'<!-- END EXCEL HELPERS -->';
+ writeFileSync(url,marker.test(source)?source.replace(marker,()=>content):source.replace('</body>',()=>content+'</body>'));
 }

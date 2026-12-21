@@ -1,0 +1,61 @@
+<script>
+// UAT only: authenticated live page, encrypted outbox; never cache protected pages or tokens.
+(()=>{
+ if(location.origin!=='https://si-papi-gizi-staging.agusmanik25.workers.dev')return;
+ const uid=document.querySelector('meta[name="sipapi-user"]')?.content;
+ const view=document.querySelector('meta[name="sipapi-view"]')?.content;
+ if(!uid||!['asuhan','suhu_form','status-gizi'].includes(view)||!crypto.subtle||!window.indexedDB)return;
+ const permissions={asuhan:'sipapi-readonly-asuhan',suhu_form:'sipapi-readonly-suhu','status-gizi':'sipapi-readonly-app2'};
+ if(document.querySelector('meta[name="'+permissions[view]+'"]')?.content==='true')return;
+ const routes={asuhan:'/api/instalasi/rpc/hitungGiziDewasa',suhu_form:'/api/instalasi/rpc/saveTemperatureRecord','status-gizi':'/api/pasien'};
+ let pass='',confirmedAt=0,enabled=false,busy=false;
+ const enc=new TextEncoder(),decoder=new TextDecoder(),headers={'X-SIPAPI-User':uid};
+ const db=()=>new Promise((resolve,reject)=>{const request=indexedDB.open('sipapi-uat-encrypted-outbox',1);request.onupgradeneeded=()=>request.result.createObjectStore('queue',{keyPath:'id'});request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+ async function io(mode,op){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('queue',mode),r=op(tx.objectStore('queue'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{d.close();}}
+ const own=async()=> (await io('readonly',s=>s.getAll())).filter(r=>r.uid===uid&&r.view===view);
+ async function derive(secret,salt){const base=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+ const aad=r=>enc.encode(JSON.stringify([r.id,r.uid,r.view,r.created]));
+ let panel,status,unlock,field;
+ const message=msg=>{if(status)status.textContent=msg;};
+ async function verify(){if(!navigator.onLine||document.hidden)return false;const [cap,session]=await Promise.all([fetch('/api/uat-offline',{headers,cache:'no-store'}),fetch('/api/session?view='+encodeURIComponent(view),{headers,cache:'no-store'})]);if(!cap.ok||!session.ok)return false;const c=await cap.json(),s=await session.json();if(c.uid!==uid||s.uid!==uid||c.enabled!==true||s.access!==document.querySelector('meta[name="sipapi-access"]')?.content)return false;confirmedAt=Date.now();return true;}
+ function lock(){pass='';confirmedAt=0;if(field)field.value='';message('Antrean terkunci. Buka kembali setelah verifikasi akun.');}
+ window.addEventListener('pagehide',lock);document.addEventListener('visibilitychange',()=>{if(document.hidden)lock();});
+ async function sync(){
+  if(!pass||busy||!navigator.onLine||document.hidden)return;
+  busy=true;try{if(!await verify()){lock();return;}const records=await own();let n=0;
+   for(const r of records.sort((a,b)=>a.created-b.created)){
+    if(!pass||document.hidden||!navigator.onLine)break;
+    if(r.review||Date.now()-r.created>86400000){message('Ada operasi perlu pemeriksaan. Periksa riwayat; tidak dikirim ulang otomatis.');return;}
+    let body;try{body=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:r.iv,additionalData:aad(r)},await derive(pass,r.salt),r.cipher)));}catch{lock();message('Frasa sandi tidak sesuai dengan antrean.');return;}
+    if(!pass||document.hidden)break;
+    const res=await fetch(routes[view],{method:'POST',headers:{...headers,'Content-Type':'application/json','X-SIPAPI-Operation':r.id},cache:'no-store',credentials:'same-origin',body:JSON.stringify(body)});
+    if(!res.ok){if([401,403].includes(res.status)){lock();return;}r.review=true;await io('readwrite',s=>s.put(r));message('Sinkronisasi perlu diperiksa (HTTP '+res.status+'). Tidak ada penulisan ulang otomatis.');return;}
+    const out=(await res.json()).result,ok=view==='status-gizi'?out?.status==='ok':out?.success===true;
+    if(!ok){r.review=true;await io('readwrite',s=>s.put(r));message('Server menolak atau meminta konfirmasi. Periksa riwayat sebelum tindakan berikutnya.');return;}
+    await io('readwrite',s=>s.delete(r.id));n++;
+   }
+   message(n?n+' operasi dikonfirmasi server. Muat ulang riwayat.':'Tidak ada operasi menunggu.');
+  }catch{message('Koneksi terputus. Operasi tetap dalam antrean terenkripsi; coba kembali saat online.');}finally{busy=false;}
+ }
+ window.sipapiQueueOffline=async(method,args)=>{
+  if(navigator.onLine||!enabled||!pass||document.hidden||document.body.style.visibility==='hidden'||Date.now()-confirmedAt>600000)throw Error('Antrean offline belum siap. Buka antrean saat online dan periksa sesi. Data belum disimpan.');
+  const expected={asuhan:'hitungGiziDewasa',suhu_form:'saveTemperatureRecord','status-gizi':'savePatient'}[view];
+  if(method!==expected)throw Error('Operasi tidak dikenal.');
+  const rows=await own();if(rows.length>=20)throw Error('Antrean penuh. Sinkronkan terlebih dahulu.');
+  const body=view==='status-gizi'?{action:method,args}:{args};
+  for(const item of rows){let old;try{old=decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:item.iv,additionalData:aad(item)},await derive(pass,item.salt),item.cipher));}catch{throw Error('Frasa sandi tidak cocok dengan antrean sebelumnya.');}if(old===JSON.stringify(body))throw Error('Operasi yang sama sudah berada dalam antrean; jangan input ulang.');}
+  const plain=enc.encode(JSON.stringify(body));if(plain.length>250000)throw Error('Data terlalu besar untuk antrean.');
+  const r={id:crypto.randomUUID(),uid,view,created:Date.now(),salt:crypto.getRandomValues(new Uint8Array(16)),iv:crypto.getRandomValues(new Uint8Array(12)),review:false};
+  r.cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv:r.iv,additionalData:aad(r)},await derive(pass,r.salt),plain);
+  await io('readwrite',s=>s.add(r));message('Tersimpan dalam antrean terenkripsi perangkat; BELUM tersimpan di spreadsheet. Jangan input ulang.');return true;
+ };
+ async function init(){try{if(!await verify())return;enabled=true;
+  panel=document.createElement('details');panel.style.cssText='margin:12px;padding:12px;border:1px solid #8eb6b6;border-radius:9px';const title=document.createElement('summary');title.textContent='Antrean offline · Uji staging (data fiktif)';const info=document.createElement('p');info.textContent='Siapkan saat online. Gunakan frasa sandi minimal 12 karakter; data antrean terenkripsi di perangkat dan hanya terkirim setelah server memverifikasi akun. Halaman tetap terkunci jika sesi tidak dapat diverifikasi. Jangan gunakan data pasien asli.';field=document.createElement('input');field.type='password';field.autocomplete='off';field.placeholder='Frasa sandi antrean';field.minLength=12;field.setAttribute('aria-label','Frasa sandi antrean');unlock=document.createElement('button');unlock.type='button';unlock.textContent='Buka / siapkan antrean';const send=document.createElement('button');send.type='button';send.textContent='Sinkronkan sekarang';const clear=document.createElement('button');clear.type='button';clear.textContent='Hapus antrean perangkat';status=document.createElement('p');status.setAttribute('role','status');
+  panel.append(title,info,field,unlock,send,clear,status);const host=document.querySelector('main')||document.querySelector('.container-fluid')||document.body;host.prepend(panel);
+  unlock.onclick=async()=>{try{if(field.value.length<12||!await verify())throw Error('Gunakan minimal 12 karakter dan koneksi aktif.');pass=field.value;field.value='';message('Antrean siap selama halaman aktif.');await sync();}catch(e){message(e.message);}};
+  send.onclick=sync;clear.onclick=async()=>{if(!pass||!await verify())return message('Buka dan verifikasi akun terlebih dahulu.');if(!confirm('Hapus antrean perangkat? Data yang belum dikirim akan hilang. Pastikan riwayat sudah diperiksa.'))return;for(const r of await own())await io('readwrite',s=>s.delete(r.id));message('Antrean perangkat dibersihkan. Spreadsheet tidak diubah.');};
+  window.addEventListener('online',sync);setInterval(()=>{if(navigator.onLine&&pass)sync();},30000);message((await own()).length+' operasi pada perangkat ini.');
+ }catch{enabled=false;}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>

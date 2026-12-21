@@ -1,3 +1,8 @@
+import {privateLabCatalog} from './lab-catalog.js';
+import {privateNutritionFormulas} from './nutrition-formulas.js';
+import {offlineEnabled,onceOffline} from '../uat-offline.js';
+import {settingsInternal} from '../uat-settings.js';
+import {privateClinicalReferences} from './clinical-references.js';
 import {privatePES} from './pes-preferences.js';
 // Integration boundary: SI-PAPI's existing verified Firebase session is the sole identity source.
 import {Problem,json} from '../errors.js';
@@ -34,7 +39,7 @@ export function instalasiEnv(env){
  };
 }
 export function canViewInstalasi(page,actor){
- return Object.hasOwn(routes,page)&&(page==='home'||((actor.asuhan||actor.suhu)&&(routes[page]==='adminAsuhan'?actor.admin&&actor.asuhan:actor[routes[page]]===true)));
+ return Object.hasOwn(routes,page)&&(page==='home'||page==='katalog'&&actor.catalog!==false||page==='rumus'&&actor.catalog!==false&&actor.asuhan===true||(!['katalog','rumus'].includes(page)&&(actor.asuhan||actor.suhu)&&(routes[page]==='adminAsuhan'?actor.admin&&actor.asuhan:actor[routes[page]]===true)));
 }
 export function instalasiPage(request,actor){
  const page=String(new URL(request.url).searchParams.get('page')||'home').toLowerCase();
@@ -44,7 +49,7 @@ export function instalasiPage(request,actor){
  const csp="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
  return {response:new Response(request.method==='HEAD'?null:renderPage(denied?'denied':page,actor,nonce),{status:denied?403:200,headers:{'Content-Type':'text/html; charset=utf-8'}}),csp};
 }
-export async function instalasiRpc(method,args,who,env,{resolveActor,execute=executeRpc}){
+export async function instalasiRpc(method,args,who,env,{resolveActor,execute=executeRpc,operation}){
  const actor=instalasiActor(who);
  const spec=authorizeMethod(method,args,actor);
  if(spec.write){
@@ -53,7 +58,7 @@ export async function instalasiRpc(method,args,who,env,{resolveActor,execute=exe
   if(registered?.uid!==actor.uid||typeof registered.username!=='string'||!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(registered.username))throw new Problem(409,'Username belum diatur. Hubungi administrator.');
   if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Penguncian database Instalasi Gizi belum tersedia.');
   const lock=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('sipapi-instalasi-writer-v1'));
-  return lock.fetch('https://internal.invalid/instalasi-write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args,actor:{...actor,username:registered.username}})});
+  return lock.fetch('https://internal.invalid/instalasi-write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args,actor:{...actor,username:registered.username},operation})});
  }
  return json({result:await execute(method,args,actor,instalasiEnv(env),{write:false})});
 }
@@ -75,13 +80,18 @@ export class InstalasiWriteLock {
   try{
    await previous;
    if(this.now()-queuedAt>=20000)return busy();
+   if(new URL(req.url).pathname==='/ui-settings')return await settingsInternal(this.ctx.storage,req);
+   if(new URL(req.url).pathname==='/adult-lab-catalog')return await privateLabCatalog(this.ctx.storage,req);
+   if(new URL(req.url).pathname==='/nutrition-formulas')return await privateNutritionFormulas(this.ctx.storage,req);
+   if(new URL(req.url).pathname==='/clinical-references')return await privateClinicalReferences(this.ctx.storage,req);
    if(new URL(req.url).pathname==='/instalasi-pes-preferences')return await privatePES(this.ctx.storage,req);
    if(new URL(req.url).pathname==='/instalasi-draft')return await privateExtended(this.ctx.storage,req,'draft');
    if(req.method!=='POST'||new URL(req.url).pathname!=='/instalasi-write')throw new AppError('Akses ditolak.',403);
-   const {method,args,actor:raw}=await req.json(),actor=validWriteActor(raw);
+   const {method,args,actor:raw,operation}=await req.json(),actor=validWriteActor(raw);
    const spec=authorizeMethod(method,args,actor);
    if(!spec.write)throw new AppError('Akses ditolak.',403);
-   return json({result:await this.execute(method,args,actor,instalasiEnv(this.env),{write:true})});
+   if(operation&&(!offlineEnabled(this.env)||!['hitungGiziDewasa','saveTemperatureRecord'].includes(method)))throw new AppError('Antrean tidak diizinkan.',403);
+   return json({result:await onceOffline(this.ctx.storage,operation,actor.uid,method,args,()=>this.execute(method,args,actor,instalasiEnv(this.env),{write:true}),r=>r?.success===true)});
   }catch(e){
    const err=publicError(e);
    return json({error:err.message},err.status);
