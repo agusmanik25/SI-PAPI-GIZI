@@ -1,3 +1,4 @@
+import {privateClinicalReferences} from './clinical-references.js';
 import {privatePES} from './pes-preferences.js';
 // Integration boundary: SI-PAPI's existing verified Firebase session is the sole identity source.
 import {Problem,json} from '../errors.js';
@@ -75,6 +76,7 @@ export class InstalasiWriteLock {
   try{
    await previous;
    if(this.now()-queuedAt>=20000)return busy();
+   if(new URL(req.url).pathname==='/clinical-references')return await privateClinicalReferences(this.ctx.storage,req);
    if(new URL(req.url).pathname==='/instalasi-pes-preferences')return await privatePES(this.ctx.storage,req);
    if(new URL(req.url).pathname==='/instalasi-draft')return await privateExtended(this.ctx.storage,req,'draft');
    if(req.method!=='POST'||new URL(req.url).pathname!=='/instalasi-write')throw new AppError('Akses ditolak.',403);

@@ -774,6 +774,8 @@
     }
 
     /* PRINT STYLES */
+    @page{size:A4;margin:12mm}
+    @media print{.report-paper tr{break-inside:avoid}.report-paper :is(td,th){overflow-wrap:anywhere}.report-paper thead{display:table-header-group}}
     @media print {
       body {
         background-color: white;
@@ -1076,7 +1078,7 @@ let pending=null,stopped=false,checking=false,cover=null;
 function leave(){stopped=true;document.body.style.visibility='hidden';location.replace('/');}
 function lockScreen(){
  document.body.style.visibility='hidden';
- if(!cover){cover=document.createElement('div');cover.setAttribute('role','alert');cover.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;background:#f1f6f6;color:#18383e;display:grid;place-content:center;text-align:center;padding:24px;gap:14px;font:16px system-ui';const msg=document.createElement('p');msg.textContent='Akses belum dapat diverifikasi. Periksa koneksi sebelum melanjutkan.';const retry=document.createElement('button');retry.type='button';retry.textContent='Periksa kembali';retry.addEventListener('click',verify);const back=document.createElement('a');back.href='/';back.textContent='Kembali ke portal';cover.append(msg,retry,back);document.body.append(cover);}
+ if(!cover){cover=document.createElement('div');cover.id='sipapi-session-cover';cover.setAttribute('role','alert');cover.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;background:#f1f6f6;color:#18383e;display:grid;place-content:center;text-align:center;padding:24px;gap:14px;font:16px system-ui';const msg=document.createElement('p');msg.textContent='Akses belum dapat diverifikasi. Periksa koneksi sebelum melanjutkan.';const retry=document.createElement('button');retry.type='button';retry.textContent='Periksa kembali';retry.addEventListener('click',verify);const back=document.createElement('a');back.href='/';back.textContent='Kembali ke portal';cover.append(msg,retry,back);document.body.append(cover);}
 }
 function unlock(){cover?.remove();cover=null;document.body.style.visibility='';}
 window.sipapiRenewSession=()=>{
@@ -1264,54 +1266,54 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
           <tbody>
             <tr>
               <td>Hemoglobin (Hb)</td>
-              <td><input type="number" id="labHb" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labHb" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>g/dL</td>
-              <td><input type="number" min="0" step="any" id="labHbMin" aria-label="Min rujukan Hb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labHbMax" aria-label="Max rujukan Hb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labHbMin" readonly aria-label="Min rujukan Hb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labHbMax" readonly aria-label="Max rujukan Hb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusHb" class="lab-indicator">-</span></td>
             </tr>
-            <tr>
+            <tr data-ncp-lab-extra hidden>
               <td>Albumin</td>
-              <td><input type="number" id="labAlb" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labAlb" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>g/dL</td>
-              <td><input type="number" min="0" step="any" id="labAlbMin" aria-label="Min rujukan Alb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labAlbMax" aria-label="Max rujukan Alb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labAlbMin" readonly aria-label="Min rujukan Alb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labAlbMax" readonly aria-label="Max rujukan Alb" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusAlb" class="lab-indicator">-</span></td>
             </tr>
             <tr>
               <td>Gula Darah Sewaktu (GDS)</td>
-              <td><input type="number" id="labGds" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labGds" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>mg/dL</td>
-              <td><input type="number" min="0" step="any" id="labGdsMin" aria-label="Min rujukan Gds" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labGdsMax" aria-label="Max rujukan Gds" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labGdsMin" readonly aria-label="Min rujukan Gds" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labGdsMax" readonly aria-label="Max rujukan Gds" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusGds" class="lab-indicator">-</span></td>
             </tr>
-            <tr>
+            <tr data-ncp-lab-extra hidden>
               <td>Kolesterol Total</td>
-              <td><input type="number" id="labKol" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labKol" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>mg/dL</td>
-              <td><input type="number" min="0" step="any" id="labKolMin" aria-label="Min rujukan Kol" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labKolMax" aria-label="Max rujukan Kol" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labKolMin" readonly aria-label="Min rujukan Kol" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labKolMax" readonly aria-label="Max rujukan Kol" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusKol" class="lab-indicator">-</span></td>
             </tr>
-            <tr>
+            <tr data-ncp-lab-extra hidden>
               <td>Ureum</td>
-              <td><input type="number" id="labUreum" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labUreum" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>mg/dL</td>
-              <td><input type="number" min="0" step="any" id="labUreumMin" aria-label="Min rujukan Ureum" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labUreumMax" aria-label="Max rujukan Ureum" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labUreumMin" readonly aria-label="Min rujukan Ureum" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labUreumMax" readonly aria-label="Max rujukan Ureum" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusUreum" class="lab-indicator">-</span></td>
             </tr>
-            <tr>
+            <tr data-ncp-lab-extra hidden>
               <td>Kreatinin</td>
-              <td><input type="number" id="labKreatinin" class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
+              <td><input type="number" id="labKreatinin" disabled class="form-input" style="padding: 4px 8px;" placeholder="Nilai" oninput="checkLabLimits(); updateReport();" min="0" step="any"></td>
               <td>mg/dL</td>
-              <td><input type="number" min="0" step="any" id="labKreatininMin" aria-label="Min rujukan Kreatinin" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
-              <td><input type="number" min="0" step="any" id="labKreatininMax" aria-label="Max rujukan Kreatinin" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labKreatininMin" readonly aria-label="Min rujukan Kreatinin" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
+              <td><input type="number" min="0" step="any" id="labKreatininMax" readonly aria-label="Max rujukan Kreatinin" class="form-input" placeholder="Opsional" oninput="checkLabLimits(); updateReport();"></td>
               <td><span id="statusKreatinin" class="lab-indicator">-</span></td>
             </tr>
           </tbody>
-        </table>
+        </table><p id="ncpLabRefStatus" role="status">Memuat referensi laboratorium…</p><label><input type="checkbox" id="ncpLabApplyRef" onchange="checkLabLimits();updateReport()"> Gunakan batas rujukan sesuai laporan pasien ini</label><button type="button" class="btn btn-secondary" id="addNcpLab" onclick="showNextNcpLab()">+ Tambah hasil pemeriksaan</button>
       </div>
 
       <!-- Fisik & Klinis -->
@@ -1736,7 +1738,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
               <select id="diagDomain" class="form-select" onchange="populateDiagCodes()">
                 <option value="NI">Intake / Asupan (NI)</option>
                 <option value="NC">Klinis (NC)</option>
-                <option value="NB">Perilaku / Lingkungan (NB)</option>
+                <option value="NB">Perilaku / Lingkungan (NB)</option><option value="NO">Situasi gizi (NO)</option>
               </select>
             </div>
             
@@ -1756,7 +1758,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
           <div>
             <div class="form-group">
               <label class="form-label" for="diagE">Etiology (E) - Penyebab / Berkaitan dengan...</label>
-              <textarea id="diagE" class="form-textarea" placeholder="Contoh: penurunan fungsi ginjal, kurangnya edukasi gizi, kesulitan mengunyah" oninput="updatePesLivePreview()"></textarea>
+              <select id="ncpEtiologyRef" class="form-select" aria-label="Pilih etiologi referensi" hidden onchange="if(this.value){document.getElementById('diagE').value=this.value;updatePesLivePreview();this.value=''}"></select><textarea id="diagE" class="form-textarea" placeholder="Contoh: penurunan fungsi ginjal, kurangnya edukasi gizi, kesulitan mengunyah" oninput="updatePesLivePreview()"></textarea>
             </div>
             
             <div class="form-group">
@@ -2041,7 +2043,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
     <!-- STEP 5: LAPORAN ADIME LENGKAP -->
     <section id="laporan" class="tab-content">
       
-      <!-- Tombol Ekspor -->
+      <!-- Tombol Ekspor --><p id="ncpPrintStatus" class="action-buttons-report" role="status"></p>
       <div class="flex-center action-buttons-report" style="justify-content: flex-end; gap: 12px; margin-bottom: 16px;">
         <button type="button" class="btn btn-secondary" onclick="resetForm()">
           <svg style="width:16px; height:16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -2051,7 +2053,7 @@ setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!
           <svg style="width:16px; height:16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
           Salin Teks Ringkasan
         </button>
-        <button type="button" class="btn btn-primary" onclick="window.print()">
+        <button type="button" class="btn btn-primary" onclick="printNcpReport()">
           <svg style="width:16px; height:16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-5a2 2 0 00-2-2H5a2 2 0 00-2 2v5a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
           Cetak Rekam Medis (PDF)
         </button>
@@ -2495,6 +2497,22 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
       Kreatinin: { label: "Kreatinin", unit: "mg/dL" }
     };
 
+    function showNextNcpLab(){const row=document.querySelector('[data-ncp-lab-extra][hidden]');if(row){row.hidden=false;row.querySelector('input').focus();}document.getElementById('addNcpLab').hidden=!document.querySelector('[data-ncp-lab-extra][hidden]');}
+    let ncpSharedRef=null;
+    async function loadNcpSharedReference(){
+      try{
+        const r=await fetch('/api/clinical-references',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':document.querySelector('meta[name="sipapi-user"]')?.content||''},body:JSON.stringify({action:'read'})});
+        const data=await r.json();if(!r.ok)throw Error(data.error||'Referensi tidak tersedia.');ncpSharedRef=data;
+        const map={Hb:'Hb',Gds:'Gds',Alb:'Albumin',Kol:'Kolesterol',Ureum:'Ureum',Kreatinin:'Kreatinin'};
+        for(const [key,id] of Object.entries(map)){const l=data.labs[id];if(!l)continue;LAB_REFS[key].unit=l.unit;const el=document.getElementById('lab'+key);el.disabled=false;el.closest('tr').cells[2].textContent=l.unit;for(const suffix of ['Min','Max']){const inp=document.getElementById('lab'+key+suffix);inp.value=inp.defaultValue=l[suffix.toLowerCase()];inp.title=l.source||'Belum ditetapkan';}}
+        document.getElementById('ncpLabRefStatus').textContent=data.revision?'Referensi aktif '+data.revision.slice(0,8)+' — pastikan sesuai laporan.':'Batas rujukan belum ditetapkan oleh administrator.';
+        for(const t of data.terms){const domain=t.code.split('-')[0],list=DIAGNOSIS_DB[domain]||[];DIAGNOSIS_DB[domain]=list.filter(x=>x.code!==t.code);if(t.active)DIAGNOSIS_DB[domain].push({code:t.code,text:t.code+' '+t.name});}
+        window.SIPAPI_ENCPT_TABLE?.setBuiltin('ncpRef',Object.entries(DIAGNOSIS_DB).flatMap(([domain,entries])=>entries.map(item=>({domain,code:item.code,id:item.text.slice(item.code.length+1)}))));
+        // Do not replace a problem already entered during the asynchronous reference request.
+        if(!document.getElementById('diagE').value&&!document.getElementById('diagS').value&&!savedDiagnoses.length)populateDiagCodes();
+        checkLabLimits();updateReport();
+      }catch(e){document.getElementById('ncpLabRefStatus').textContent='Referensi tidak tersedia. Muat ulang untuk mengisi hasil laboratorium terstruktur.';}
+    }
     /* STATE OF ACTIVE DIAGNOSES */
     let savedDiagnoses = [];
     const TAB_ORDER = ['asesmen', 'diagnosis', 'intervensi', 'monev', 'laporan'];
@@ -2503,12 +2521,20 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
     // Initialize application on window load
     window.onload = function() {
       populateDiagCodes();
+      loadNcpSharedReference();
       calculateNutrition();
       checkLabLimits();
       updatePesLivePreview();
       updateReport();
     };
 
+    function printNcpReport(){
+      if(document.body.style.visibility==='hidden')return;
+      calculateNutrition();checkLabLimits();updateReport();
+      const status=document.getElementById('ncpPrintStatus');
+      try {if(typeof window.print!=='function')throw Error();window.print();status.textContent='Jika dialog tidak tampil, gunakan menu Cetak browser.';}
+      catch {status.textContent='Dialog cetak tidak tersedia. Gunakan menu Cetak browser.';}
+    }
     window.addEventListener("beforeprint",()=>{calculateNutrition();checkLabLimits();updateReport();});
 
     /* NAVIGATION LOGIC */
@@ -2535,7 +2561,7 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
 
       if (currentTabIndex === TAB_ORDER.length - 1) {
         btnNext.innerHTML = 'Cetak Laporan &rarr;';
-        btnNext.setAttribute('onclick', 'window.print()');
+        btnNext.setAttribute('onclick', 'printNcpReport()');
       } else {
         btnNext.innerHTML = 'Lanjut &rarr;';
         btnNext.setAttribute('onclick', 'navigateTab(1)');
@@ -2758,10 +2784,11 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
   }
 
     function ncpLabFields(key){
-      return ['', 'Min', 'Max'].map(suffix=>{
+      const vals=['', 'Min', 'Max'].map(suffix=>{
         const el=document.getElementById('lab'+key+suffix);
         return el.validity?.badInput?'!':el.value;
       });
+      return ncpSharedRef&&(!vals[0]||!document.getElementById('ncpLabApplyRef').checked)?[vals[0],'','']:vals;
     }
     function ncpLabReference(min,max){
       return min&&max?min+'–'+max:min?'≥ '+min:max?'≤ '+max:'Belum diisi';
@@ -2800,7 +2827,7 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
       const select = document.getElementById('diagCode');
       select.innerHTML = "";
 
-      DIAGNOSIS_DB[domain].forEach(diag => {
+      (DIAGNOSIS_DB[domain]||[]).forEach(diag => {
         const opt = document.createElement('option');
         opt.value = diag.code;
         opt.textContent = diag.text;
@@ -2812,7 +2839,8 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
 
     function onDiagSelectChange() {
       const select = document.getElementById('diagCode');
-      const text = select.options[select.selectedIndex].textContent;
+      const text = select.options[select.selectedIndex]?.textContent||'';
+      const e=document.getElementById('ncpEtiologyRef'),t=ncpSharedRef?.terms?.find(t=>t.code===select.value&&t.active);e.replaceChildren(new Option('Pilih referensi etiologi',''),...(t?.etiologies||[]).map(v=>new Option(v,v)));e.hidden=!(t?.etiologies?.length);
       document.getElementById('diagP').value = text;
       updatePesLivePreview();
     }
@@ -2938,7 +2966,7 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
           tr.insertCell().textContent=(result.state==='invalid'?'Periksa isian':ncpLabReference(min,max))+' '+ref.unit;
           const statusSpan=document.createElement('span');
           statusSpan.className=statusClass;
-          statusSpan.textContent=status;
+          statusSpan.textContent=status+(ncpSharedRef?.revision?' · Ref '+ncpSharedRef.revision.slice(0,8):'');
           tr.insertCell().appendChild(statusSpan);
           labRows.appendChild(tr);
         }
@@ -3074,9 +3102,11 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
         
         // Reset Lab
         for (const key in LAB_REFS) {
-          for(const suffix of ["","Min","Max"])document.getElementById(`lab${key}${suffix}`).value = "";
+          document.getElementById(`lab${key}`).value = "";
+          for(const suffix of ["Min","Max"]){const el=document.getElementById(`lab${key}${suffix}`);el.value=ncpSharedRef?el.defaultValue:"";}
         }
         
+        document.getElementById("ncpLabApplyRef").checked=false;document.querySelectorAll("[data-ncp-lab-extra]").forEach(r=>r.hidden=true);document.getElementById("addNcpLab").hidden=false;
         // Reset Clin
         const clinIds = ['clinMual', 'clinMuntah', 'clinDiare', 'clinKonstipasi', 'clinDisfagia', 'clinMengunyah', 'clinEdema', 'clinAsites'];
         clinIds.forEach(id => {
@@ -3144,6 +3174,7 @@ window.SIPAPI_ENERGY=Object.freeze({calculateEnergySource,describeEnergySource,i
           labStr += `  - ${LAB_REFS[key].label}: ${val&&val!=='!'?val:"-"} ${LAB_REFS[key].unit} (rujukan ${result.state==='invalid'?'Periksa isian':ncpLabReference(min,max)}; ${status})\n`;
         }
       }
+      if(labStr&&ncpSharedRef?.revision)labStr+='  Versi referensi: '+ncpSharedRef.revision+'\n';
       if (!labStr) labStr = "  (Tidak ada data lab)\n";
 
       const symptoms = [];

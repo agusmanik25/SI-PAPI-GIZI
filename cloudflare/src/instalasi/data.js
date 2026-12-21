@@ -71,8 +71,8 @@ async function loadSuhu(client,env,book,method,arg){
   if(method==='getAuditHistory'){await book.load(client,[AUDIT_SHEET]);return;}
   const adminOnly=['getMasterAdmin','setMasterAdmin','setTemperatureSchedule','setTemperatureLimit'].includes(method);
   // Legacy staff master is for historical filters and master administration only.
-  const legacy=(method==='getSuhuData'&&arg?.recentOnly!==true)||['getMasterAdmin','setMasterAdmin','previewMasterRename','renameMasterAdmin'].includes(method);
-  await book.load(client,[...tempMaster,...(legacy?['Pencatat_Suhu']:[]),MASTER_CONFIG,TEMP_CONFIG,...(['getDashboardData','getMasterAdmin','setTemperatureSchedule','renameMasterAdmin'].includes(method)||(method==='getSuhuData'&&arg?.dashboard===true)?[SCHEDULE_CONFIG]:[])]);
+  const legacy=(method==='getSuhuData'&&arg?.recentOnly!==true&&arg?.todayOnly!==true)||['getMasterAdmin','setMasterAdmin','previewMasterRename','renameMasterAdmin'].includes(method);
+  await book.load(client,[...tempMaster,...(legacy?['Pencatat_Suhu']:[]),MASTER_CONFIG,TEMP_CONFIG,...(['getDashboardData','getMasterAdmin','setTemperatureSchedule','renameMasterAdmin','saveTemperatureRecord'].includes(method)||(method==='getSuhuData'&&arg?.dashboard===true)?[SCHEDULE_CONFIG]:[])]);
   if(API[method]?.write)await book.load(client,[AUDIT_SHEET],{headerOnly:true});
   if(adminOnly)return;
   const mode=config(env,'TEMP_STORAGE_MODE','PER_ROOM').toUpperCase();
@@ -92,6 +92,7 @@ async function loadSuhu(client,env,book,method,arg){
 export async function executeRpc(method,args,actor,env,{client,write=false,logger=console}={}){
   const spec=authorizeMethod(method,args,actor);
   if(method==='getAppData'&&args.length&&(!args[0]||typeof args[0]!=='object'||Array.isArray(args[0])||Object.keys(args[0]).length!==1||args[0].referenceOnly!==true))throw new AppError('Parameter tidak valid.');
+  if(method==='getSuhuData'&&args[0]?.todayOnly===true&&Object.keys(args[0]).some(k=>k!=='todayOnly'))throw new AppError('Parameter ringkasan harian tidak valid.');
   if(method==='getSuhuData'&&args[0]?.recentOnly===true&&(!args[0].ruangan||args[0].dashboard===true||args[0].deviationOnly===true||args[0].from||args[0].to||args[0].petugas))throw new AppError('Parameter riwayat terakhir tidak valid.');
   if(Boolean(spec.write)!==write)throw new AppError('Jalur operasi tulis tidak valid.',403);
   const tz=config(env,'APP_TIMEZONE','Asia/Makassar');validateTimezone(tz);
@@ -109,7 +110,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
     }
   };
   // Read only the sheets needed for the permitted endpoint and selected module.
-  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan,method==='getDaftarReferensiPESDewasa'?{diagnosisOnly:true}:undefined);if(method==='getAdultReferences'&&config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'){try{await book.load(clientInstance,[adult],{diagnosisOnly:true});}catch{/* Optional suggestions remain unavailable; master references still load. */}}if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
+  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan,method==='getDaftarReferensiPESDewasa'?{diagnosisOnly:true,interventionHistory:true}:undefined);if(method==='getAdultReferences'&&config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'){try{await book.load(clientInstance,[adult],{diagnosisOnly:true,interventionHistory:true});}catch{/* Optional suggestions remain unavailable; master references still load. */}}if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
   if(suhu)await stage('suhu',book=>loadSuhu(clientInstance,env,book,method,args[0]));
   const runtime={
     actor,timezone:tz,prop:(name,fallback)=>config(env,name,fallback),

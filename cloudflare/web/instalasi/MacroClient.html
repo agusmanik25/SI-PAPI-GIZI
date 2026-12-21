@@ -41,7 +41,38 @@ function macroNutrition(){
 function macroWeights(nutrition){return {bb:Number(macroEl('bbDewasa').value),bbi:nutrition.bbi};}
 function macroPreview(){const n=macroNutrition();return window.SIPAPI_MACRO.calculateMacro(n.tdee,macroSettings(),macroWeights(n));}
 let previousMacro=null;
+// Completed months use the same civil-date arithmetic as hitungUmurBulan_ on the server.
+function adultPreviewAgeMonths(){
+ const birth=macroEl('tglLahirDewasa').value,exam=macroEl('tglAssesment').value;
+ function isoDate(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+  const d=new Date(s+'T00:00:00Z');
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
+ }
+ if(!isoDate(birth)||!isoDate(exam)||birth>exam)return null;
+ const b=birth.split('-').map(Number),e=exam.split('-').map(Number);
+ return (e[0]-b[0])*12+e[1]-b[1]-(e[2]<b[2]?1:0);
+}
+function renderAdultAnthropometry(){
+ const bb=Number(macroEl('bbDewasa').value),tb=Number(macroEl('tbDewasa').value),jk=macroEl('jkDewasa').value;
+ const {imt,bbi}=window.SIPAPI_MACRO.adultAnthropometry({bb:bb>=.1?bb:NaN,tb:tb>=.5?tb:NaN,jk});
+ const format=(value,digits)=>value===null?'—':value.toFixed(digits).replace('.',',');
+ macroEl('adultLiveIMT').textContent=format(imt,2);
+ const ageMonths=adultPreviewAgeMonths(),age=ageMonths===null?null:Math.floor(ageMonths/12);
+ const birth=macroEl('tglLahirDewasa').value,exam=macroEl('tglAssesment').value;
+ macroEl('adultLiveAge').textContent=ageMonths===null?(!birth?'—':!exam?'Isi tanggal asesmen':'Periksa tanggal lahir dan asesmen'):
+ age+' tahun '+(ageMonths%12)+' bulan'+(age<18||age>130?' · di luar rentang usia dewasa aplikasi':'');
+ // Classify raw IMT (not the rounded display value), using the existing shared function.
+ macroEl('adultLiveBMIStatus').textContent=imt===null?'—':age===null?'Lengkapi tanggal lahir dan asesmen':
+ age<18||age>130?'Di luar rentang usia dewasa aplikasi':window.SIPAPI_MACRO.bmiIndonesia(imt);
+ macroEl('adultLiveBBI').textContent=format(bbi,1);
+ macroEl('adultLiveAnthroHint').textContent=imt===null?'Masukkan BB dan TB yang valid; pilih jenis kelamin untuk BBI.':
+ !['Laki - Laki','Perempuan'].includes(jk)?'Pilih jenis kelamin untuk menghitung BBI.':
+ bbi===null?'BBI Broca tidak tersedia untuk tinggi ini. IMT masih berupa pratinjau.':
+ 'Pratinjau otomatis, bukan target berat badan. Hasil akhir diverifikasi saat Hitung & Simpan.';
+}
 function renderMacroPreview(){
+ renderAdultAnthropometry();
  syncAdultEnergyControls();
  const config=macroSettings();
  macroEl('macroManualArea').hidden=config.energyMode!=='manual';

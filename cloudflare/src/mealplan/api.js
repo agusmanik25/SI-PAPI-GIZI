@@ -49,6 +49,21 @@ export async function handleMealplan(env,who,b,{fetcher=fetch}={}){
  if(!enabled(env))throw new Problem(503,'Meal Plan Beta belum diaktifkan.');
  const db=env.MEALPLAN_DB,a=await rights(env,who),admin=who.p.role==='admin'&&who.p.active===true;
  if(b.action==='accessInfo')return {enabled:true,permissions:a,admin,allowed:a.includes('module')};
+ if(b.action==='listAclUsers'){
+  if(!admin)deny();
+  const base='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(env.FIREBASE_PROJECT_ID)+'/databases/(default)/documents/users';
+  const users=[],seen=new Set();let pageToken='';
+  for(let page=0;page<20;page++){
+   const url=new URL(base);url.searchParams.set('pageSize','100');if(pageToken)url.searchParams.set('pageToken',pageToken);
+   const r=await fetcher(url.toString(),{headers:{Authorization:'Bearer '+who.token},signal:AbortSignal.timeout(10000)});
+   if(!r.ok)throw new Problem(403,'Daftar pengguna tidak dapat diverifikasi.');
+   const j=await r.json();if(!Array.isArray(j.documents??[]))bad('Daftar pengguna tidak valid.');
+   for(const doc of j.documents??[]){const uid=doc.name?.split('/').at(-1),f=doc.fields;if(!f||!uid||seen.has(uid)||!/^[-A-Za-z0-9_]{1,128}$/.test(uid)||!['admin','user'].includes(f.role?.stringValue))continue;
+    seen.add(uid);users.push({uid,name:String(f.name?.stringValue??'').slice(0,120),unit:String(f.unit?.stringValue??'').slice(0,120),role:f.role.stringValue,active:f.active?.booleanValue===true});}
+   pageToken=j.nextPageToken??'';if(!pageToken)return {users:users.sort((a,b)=>a.name.localeCompare(b.name,'id'))};
+  }
+  throw new Problem(413,'Daftar pengguna terlalu banyak. Hubungi administrator.');
+ }
  if(['getAcl','setAcl'].includes(b.action)){
   if(!admin)deny();const uid=id(b.uid);await targetUser(env,who,uid,fetcher);
   const current=await first(db,'SELECT permissions,revision FROM mp147_acl WHERE uid=?',uid);

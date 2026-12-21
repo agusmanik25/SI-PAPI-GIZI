@@ -3,6 +3,7 @@ import {MACRO_HEADER,normalizeMacro,createEstimate,readEstimate} from './macronu
 import {adultEnergyNutrition,BMI_KEMENKES} from './nutrition.js';
 import {PES_CATALOG} from './pes-catalog.js';
 import {rankPES} from './pes-suggestions.js';
+import {rankIntervention} from './intervention-suggestions.js';
 import {adminList,adminVersion,saveDraft,previewImport,importDrafts,simulateDraft,publishVersion,previewPublication,publishBatch,deactivateVersion,catalog,formulaCatalog,formulaDetail,calculateActive,simulationCatalog,runSimulationCase,runSimulationInput} from './anthropometry.js';
 import {AppError} from './errors.js';
 import {temperatureOverview,temperatureHeatmap} from './temperature-dashboard.js';
@@ -177,8 +178,8 @@ function getDaftarReferensiPESDewasa() {
     const ss=enabled?spreadsheet_('asuhan'):null;
     const sheet=ss?.getSheetByName('Input_Dewasa');
     const last=sheet?.getLastRow()||0;
-    const rows=last>1?sheet.getRange(2,18,last-1,1).getValues().map(row=>row[0]):[];
-    return {success:true,historyEnabled:enabled,...rankPES(catalog,rows)};
+    const rows=last>1?sheet.getRange(2,18,last-1,2).getValues():[];
+    return {success:true,historyEnabled:enabled,...rankPES(catalog,rows.map(row=>row[0])),interventionSuggestions:rankIntervention(rows.map(row=>row[1]))};
   } catch(e){return fail_(e);}
 }
 
@@ -413,7 +414,15 @@ function getAppData(query) {
 function getSuhuData(query) {
   authorize_('suhu');
   try{
-    const ss=spreadsheet_('suhu'),m=tempMaster_(ss,query?.recentOnly!==true),r=readTemps_(ss,m,query);
+    const ss=spreadsheet_('suhu'),m=tempMaster_(ss,query?.recentOnly!==true&&query?.todayOnly!==true);
+    if(query?.todayOnly===true){
+      const current=new Date(),today=runtime.formatDate(current,'yyyy-MM-dd'),now=runtime.formatDate(current,'HH:mm');
+      const r=readTemps_(ss,{...m,rooms:m.activeRooms},{from:today,to:today});
+      const latest=new Map();
+      for(const entry of r.rows)if(entry.jam&&entry.jam<=now&&entry.suhu!==null&&!latest.has(entry.ruangan))latest.set(entry.ruangan,entry);
+      return {success:true,today,now,data:m.activeRooms.map(ruangan=>latest.get(ruangan)||{ruangan,tanggal:today,jam:'',suhu:null,petugas:'',statusSuhu:r.unavailableRooms.includes(ruangan)?'Data tidak tersedia':'Belum dicatat'}),warnings:r.warnings,invalid:r.invalid,missingTime:r.missingTime,missingValue:r.missingValue,timezone:tz_()};
+    }
+    const r=readTemps_(ss,m,query);
     if(query?.dashboard===true&&query?.deviationOnly===true)throw new Error('Data dashboard harus mencakup seluruh pengukuran sesuai filter.');
     if(query?.deviationOnly===true){
       r.rows=r.rows.filter(x=>x.statusSuhu==='Di bawah batas'||x.statusSuhu==='Di atas batas');
@@ -445,11 +454,30 @@ function saveTemperatureRecord(data) {
   try{
     if(!data||typeof data!=='object'||Array.isArray(data)) throw new Error('Data tidak valid.');
     const ss=spreadsheet_('suhu'),m=tempMaster_(ss);
-    const room=text_(data.ruangan,'Ruangan',true,150),staff=recorderName_(actor),date=isoDate_(data.tanggal,'Tanggal pencatatan'),clock=timeString_(text_(data.jam,'Jam',true,8)),temp=num_(data.suhu,'Suhu',false),note=text_(data.keterangan,'Keterangan',false,1000);
+    const room=text_(data.ruangan,'Ruangan',true,150),staff=recorderName_(actor),date=isoDate_(data.tanggal,'Tanggal pencatatan'),clock=timeString_(text_(data.jam,'Jam',true,8)),temp=num_(data.suhu,'Suhu',false);let note=text_(data.keterangan,'Keterangan',false,1000);
     if(!clock) throw new Error('Jam tidak valid.');
     const now=new Date(),today=runtime.formatDate(now,'yyyy-MM-dd'),currentClock=runtime.formatDate(now,'HH:mm');
     if(date>today||(date===today&&clock>currentClock))throw new Error('Tanggal atau jam pencatatan tidak boleh berada di masa depan (WITA).');
     if(!m.activeRooms.includes(room)) throw new Error('Ruangan tidak terdaftar.');
+    // The private Durable Object serializes this fresh read, the decision and the commit.
+    // Exact minute duplicates are never written, even when the value differs.
+    if(tempMode_()==='PER_ROOM')roomSheet_(ss,room);
+    else centralSchema_(ss,true);
+    const prior=readTemps_(ss,m,{ruangan:room,from:date,to:date});
+    if(prior.unavailableRooms.length)throw new Error('Header atau tab ruangan tidak tersedia.');
+    const exact=prior.rows.find(x=>x.jam===clock);
+    if(exact)return {success:false,duplicate:true,error:'Data sudah tercatat pada ruangan, tanggal dan jam yang sama.',existing:exact};
+    const times=schedulesFor(ss,[room])[0].times;
+    // Unscheduled readings before the first slot can still be recorded.
+    const start=times.filter(t=>t<=clock).at(-1),end=times.find(t=>t>clock)||'24:00';
+    const existing=start&&prior.rows.find(x=>x.suhu!==null&&x.jam>=start&&x.jam<end);
+    if(existing){
+      if(data.repeatOf!==existing.timestamp||typeof data.repeatReason!=='string'||!data.repeatReason.trim())
+        return {success:false,repeatRequired:true,existing,error:'Data sudah tercatat pada periode jadwal ini. Konfirmasi pengukuran ulang dan isi alasan.'};
+      const reason=text_(data.repeatReason,'Keterangan pengukuran ulang',true,500);
+      note='Pengukuran ulang: '+reason+(note?' | '+note:'');
+      if(note.length>1000)throw new Error('Keterangan terlalu panjang.');
+    }
     if(tempMode_()==='PER_ROOM') {
       const sh=roomSheet_(ss,room);
       const hasNote=roomNote_(sh);

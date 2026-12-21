@@ -150,6 +150,22 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     await bodyJson(req,origin);const who=await session();if(who.p.role!=='admin')throw new Problem(403,'Hanya administrator.');
     return secure(await sessionActivity(env,{action:'list'}));
    }
+   if(path==='/api/clinical-references'){
+    const b=await bodyJson(req,origin,120000),who=await session(),p=who.p;
+    if(p.accessAsuhan!==true&&p.accessNcp!==true)throw new Problem(403,'Akses referensi tidak diberikan.');
+    if(b.action!=='read'&&(p.role!=='admin'||p.accessAsuhan!==true||p.readOnlyAsuhan===true))throw new Problem(403,'Hak administrasi referensi tidak diberikan.');
+    if(!env.INSTALASI_WRITE_LOCK)throw new Problem(503,'Referensi tidak tersedia.');
+    const obj=env.INSTALASI_WRITE_LOCK.get(env.INSTALASI_WRITE_LOCK.idFromName('sipapi-clinical-references-v147'));
+    return secure(await obj.fetch('https://internal.invalid/clinical-references',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,actor:{uid:who.uid,admin:p.role==='admin',asuhan:p.accessAsuhan===true,ncp:p.accessNcp===true,readOnly:p.readOnlyAsuhan===true}})}));
+   }
+   if(path==='/apps/clinical-references'&&['GET','HEAD'].includes(req.method)){
+    const who=await session();if(who.p.role!=='admin'||who.p.accessAsuhan!==true||who.p.readOnlyAsuhan===true)throw new Problem(403,'Hak administrasi referensi tidak diberikan.');
+    const response=await asset(env,origin,'/private/clinical-references.html',req.method);
+    if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
+    const safeUid=who.uid.replace(/[^a-zA-Z0-9_-]/g,'');
+    const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
+   }
    if(path==='/api/instalasi/pes-preferences'){
     const b=await bodyJson(req,origin,8192),who=await session();
     if(who.p.accessAsuhan!==true||!['personal','shared'].includes(b.kind))throw new Problem(403,'Akses asuhan tidak diberikan.');

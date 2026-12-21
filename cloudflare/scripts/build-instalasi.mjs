@@ -3,7 +3,7 @@ const here=new URL('../',import.meta.url);
 const readPage=name=>{
  if(name==='MacroEngine'){
   const source=['nutrition','energy-custom','macronutrients'].map(file=>readFileSync(new URL('src/instalasi/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
-  return '<script>(()=>{'+source+'\nwindow.SIPAPI_MACRO=Object.freeze({adultNutrition,adultEnergyNutrition,calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,defaultMacro,MACRO_KEYS,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>';
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_MACRO=Object.freeze({adultAnthropometry,bmiIndonesia,adultNutrition,adultEnergyNutrition,calculateEnergySource,describeEnergySource,isCustomEnergy,calculateMacro,defaultMacro,MACRO_KEYS,proteinWeightBasis,convertMacroUnit,describeProteinBasis});})();</script>';
  }
  return readFileSync(new URL('web/instalasi/'+name+'.html',here),'utf8');
 };

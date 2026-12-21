@@ -20,7 +20,7 @@ function harness(initial={},withReports=false){
  for(const [k,v] of Object.entries(initial))$(k).value=String(v);
  const lab=part(ncp,'    const LAB_REFS = {','    /* STATE OF ACTIVE DIAGNOSES */');
  const reset=part(ncp,'    function resetForm() {','    /* COPY REPORT TEXT');
- const context=vm.createContext({window:{},document:{getElementById:$,createElement:()=>node()},navigator:{clipboard:{writeText(v){copied=v;return Promise.resolve();}}},alert(){},confirm:()=>true,populateDiagCodes(){},updatePesLivePreview(){},toggleCheckboxClass(){},renderDiagnosisList(){},updateReport(){},switchTab(){}});
+ const context=vm.createContext({window:{},document:{getElementById:$,createElement:()=>node(),querySelectorAll:()=>[]},navigator:{clipboard:{writeText(v){copied=v;return Promise.resolve();}}},alert(){},confirm:()=>true,populateDiagCodes(){},updatePesLivePreview(){},toggleCheckboxClass(){},renderDiagnosisList(){},updateReport(){},switchTab(){}});
  const report=withReports?part(ncp,'    function updateReport() {','    /* RESET FORM LOGIC */')+part(ncp,'    function copyReportText() {','  </script>'):'';
  const energyEngine=ncp.match(/<!-- BEGIN CUSTOM ENERGY ENGINE -->[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];vm.runInContext(energyEngine,context);
  vm.runInContext(lab+calculation+'\nlet savedDiagnoses=[];\n'+reset+'\n'+report+'\nglobalThis.api={numeric,bmiAsia,ncpNutritionValues,ncpMacros,compareLab,adequacyRatio,ncpEnergyChanged,calculateNutrition,calculateMacros,ncpChangeMacroMode,ncpToggleCarb,macroValues,calculateAdequacy,checkLabLimits,markNcpTarget,useNcpEstimate,targetBasis,resetForm,reportedNumber,ncpLabReference,updateReport,copyReportText:typeof copyReportText==="function"?copyReportText:null};',context);

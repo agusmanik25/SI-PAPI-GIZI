@@ -43,6 +43,6 @@ test('ADIME white paper overrides global dark text and table backgrounds in scre
  assert.ok(contrast('#111827','#eef4f3')>=4.5);
  assert.ok(contrast('#a1eadc','#203b42')>=4.5);
  for(const id of ['rNama','rRm','rUsiaGender','rMedis','rLabRows','rDiagnosisContainer','rIntNama','rMeAntrop'])assert.match(html,new RegExp('id="'+id+'"'));
- for(const handler of ['resetForm()','copyReportText()','window.print()'])assert.ok(html.includes('onclick="'+handler+'"'));
+ for(const handler of ['resetForm()','copyReportText()','printNcpReport()'])assert.ok(html.includes('onclick="'+handler+'"'));
  assert.doesNotMatch(report,/display:none|visibility:hidden|pointer-events/);
 });
