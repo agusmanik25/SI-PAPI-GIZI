@@ -27,7 +27,7 @@
     "PWA_ENABLED": "true",
     "DIAGNOSIS_HISTORY_ENABLED": "false",
     "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED": "false",
-    "ANAK_REMAJA_PRODUCTION_ENABLED": "false"
+    "ANAK_REMAJA_PRODUCTION_ENABLED": "true"
   },
   "durable_objects": {
     "bindings": [

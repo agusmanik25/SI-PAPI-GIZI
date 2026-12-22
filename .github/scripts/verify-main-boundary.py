@@ -25,6 +25,10 @@ HELD_FLAGS = (
     "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED",
     "ANAK_REMAJA_PRODUCTION_ENABLED",
 )
+# Second one-way approval: enable only the child/adolescent monitoring menu
+# from the exact configuration merged in PR #13. Diagnosis flags stay held.
+ACTIVATION_BASE_SHA256 = "7debde5620c4d90e4b08dbe84db6fd56b7f3690f26b313279d04d61b4632662f"
+ACTIVATION_FLAG = "ANAK_REMAJA_PRODUCTION_ENABLED"
 FIREBASE_BLOCK = rb"(?ms)^const firebaseConfig\s*=\s*\{.*?^\};"
 PROD_PROJECT = "si-papigizi"
 PROD_WORKER = "si-papi-gizi"
@@ -64,6 +68,14 @@ def canonical_config(cfg):
 
 def verify_config_boundary(before, after):
     if before == after:
+        return
+    if hashlib.sha256(before).hexdigest() == ACTIVATION_BASE_SHA256:
+        expected = parse_config(before)
+        require(expected.get("vars", {}).get(ACTIVATION_FLAG) == "false",
+                "Basis aktivasi tidak valid.")
+        expected["vars"][ACTIVATION_FLAG] = "true"
+        require(canonical_config(parse_config(after)) == canonical_config(expected),
+                "File dilindungi berubah: " + WRANGLER + " (hanya aktivasi menu pemantauan yang disetujui).")
         return
     require(hashlib.sha256(before).hexdigest() == APPROVED_BASE_SHA256,
             "File dilindungi berubah: " + WRANGLER + " (basis pengecualian tidak cocok).")
