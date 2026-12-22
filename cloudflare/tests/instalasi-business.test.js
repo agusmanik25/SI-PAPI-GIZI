@@ -1652,3 +1652,37 @@ test('clinical production mock: confirmation, unchanged calculation, snapshot an
  const old=await call('getRiwayatTerpadu',[],clinical);assert.equal(old.data[0].workflowMode,'uat');assert.equal(old.data[0].uat,true);
  await assert.rejects(()=>call('syncRekapADIME',[true],admin),{status:404});
 });
+
+test('clinical label correction derives mode on server, persists the correct note, and leaves legacy rows intact',async()=>{
+ const production={...PED_ENV,APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi'};
+ for(const [env,mode] of [[PED_ENV,'uat'],[production,'clinical']]){
+  const {client,call}=setup(env);
+  const isClinical=mode==='clinical',opposite=isClinical?'uat':'clinical';
+  const z={...childInput(),anthroEligible:true,workflowMode:opposite};
+  z.pediatric={...z.pediatric,uat:!isClinical,workflowMode:opposite,...(isClinical?{clinicalConfirmed:true}:{})};
+  const before=client.writes.length;
+  const pre=await call('previewAsuhanPediatrik',[z],clinical);assert.equal(pre.success,true,pre.error);
+  assert.equal(client.writes.length,before);assert.equal(pre.data.workflowMode,mode);
+  const expected=isClinical?/^Dokumentasi mode klinis\./:/^Data fiktif staging\./;
+  assert.match(pre.data.pediatricEstimate.anthro.note,expected);
+  assert.ok(pre.data.pediatricEstimate.anthro.indices.length>0);
+  const saved=await call('saveAsuhanPediatrik',[z],clinical);
+  assert.equal(saved.success,true,saved.error);
+  assert.deepEqual(saved.data,pre.data);
+  const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');
+  assert.match(rows[1][14],new RegExp(expected.source.slice(1)));
+  assert.match(JSON.parse(rows[1][20]).anthro.note,expected);
+  const oldSnapshot=JSON.parse(rows[1][20]);delete oldSnapshot.workflowMode;
+  oldSnapshot.anthro.note='Data fiktif staging. Catatan UAT historis.';
+  rows[1][20]=JSON.stringify(oldSnapshot);
+  const previous=structuredClone(rows);
+  const h=await call('getRiwayatTerpadu',[],clinical);
+  assert.equal(h.success,true,h.error);assert.equal(h.data[0].workflowMode,'uat');
+  assert.equal(h.data[0].pediatricEstimate.anthro.note,oldSnapshot.anthro.note);
+  assert.deepEqual(rows,previous);
+  const invalid={...z,anthroEligible:false,requestId:crypto.randomUUID()};
+  const q=await call('previewAsuhanPediatrik',[invalid],clinical);assert.equal(q.success,true,q.error);
+  assert.equal(q.data.pediatricEstimate.anthro.indices.length,0);
+  assert.match(q.data.pediatricEstimate.anthro.note,expected);
+ }
+});

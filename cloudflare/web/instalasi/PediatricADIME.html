@@ -63,7 +63,7 @@ window.sipapiRefreshPediatricAdime=()=>{
   mac.textContent='Total makro '+fmt(energy)+' kkal · Selisih dari target '+fmt(energy-target)+' kkal.';
  }else mac.textContent='Target dan makro boleh kosong jika belum dinilai.';
  const method=el('pediatricAdimeMethod').value,sex=el('jkDewasa').value==='Laki - Laki'?'M':el('jkDewasa').value==='Perempuan'?'F':'';
- const result=window.SIPAPI_CHILD_ANTHRO.childAnthro({age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value),measure:el('pediatricMeasure').value,eligible:el('pediatricAnthroEligible').checked});
+ const result=window.SIPAPI_CHILD_ANTHRO.childAnthro({age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value),measure:el('pediatricMeasure').value,eligible:el('pediatricAnthroEligible').checked,workflowMode:window.sipapiPediatricClinical()?'clinical':'uat'});
  const area=el('pediatricAnthroResult');area.replaceChildren();
  for(const i of result.indices){const line=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong');label.textContent=i.index;value.textContent=i.z===null?'Tidak tersedia'+(i.flag?' (ekstrem)':''):i.z.toFixed(2)+' SD'+(i.category?' — '+i.category:'');value.className='d-block';line.append(label,value);area.append(line);}
  const note=document.createElement('p');note.className='small';note.textContent=result.note;area.append(note);
