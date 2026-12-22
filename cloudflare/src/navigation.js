@@ -84,7 +84,13 @@ export function renderNavigation(actor={},current=''){
  const items=visible('home')?[link('home',path('home'),'Dashboard')]:[];
  // Keep the legacy NCP self-navigation unchanged inside NCP, but hide its menu everywhere else.
  if(current==='ncp'&&exact('ncp')&&visible('ncp'))items.push(link('ncp','/apps/ncp','NCP Care Pro'));
- if(exact('app2')&&visible('app2'))items.push(link('status-gizi','/apps/status-gizi','Neonatus &amp; Balita','Pemantauan Status Gizi Neonatus dan Balita'));
+ if(exact('app2')&&visible('app2')){
+  if(current!=='ncp'&&exact('anakRemaja'))items.push(group('Pemantauan Status Gizi Bayi, Anak &amp; Remaja',[
+   link('status-gizi','/apps/status-gizi','Neonatus, Bayi &amp; Balita (usia &lt; 5 tahun)','Pemantauan Status Gizi Neonatus dan Balita'),
+   link('status-gizi-anak-remaja','/apps/status-gizi-anak-remaja','Anak &amp; Remaja (usia 5–17 tahun)','Pemantauan Status Gizi Anak dan Remaja')
+  ],['status-gizi','status-gizi-anak-remaja'].includes(current)));
+  else items.push(link('status-gizi','/apps/status-gizi','Neonatus &amp; Balita','Pemantauan Status Gizi Neonatus dan Balita'));
+ }
  if(exact('asuhan')&&visible('asuhan'))items.push(link('asuhan',path('asuhan'),actor.pediatricAdime===true?'Asuhan Gizi':'Asuhan Gizi Dewasa'));
  if(exact('asuhan')&&visible('antropometri'))items.push(link('antropometri',path('antropometri'),'Antropometri'));
  if(current!=='ncp'&&exact('asuhan')&&visible('kebutuhan'))items.push(link('kebutuhan',path('kebutuhan'),'Perhitungan Kebutuhan Gizi'));

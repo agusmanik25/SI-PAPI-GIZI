@@ -27,7 +27,7 @@ class MockSheets{
  sheetMap(list){return new Map(list.map(([name,rows],i)=>[name,{properties:{title:name,sheetId:i+1,gridProperties:{rowCount:1000,columnCount:100}},rows:rows.map(r=>[...r])}]));}
  rows(module,name){return this.store.get(ENV[module]).get(name).rows;}
  async metadata(id){this.reads.push({id,meta:true});const store=this.store.get(id);if(!store)throw Error('not mapped');return {properties:{timeZone:'Asia/Makassar'},sheets:[...store.values()].map(s=>({properties:s.properties}))};}
- async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false,interventionHistory=false}={}){this.reads.push({id,names:[...names],headerOnly,headerRow,diagnosisOnly,interventionHistory});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:diagnosisOnly?17:0,rowData:(headerOnly||headerRow?s.rows.slice(0,1):s.rows).map(r=>({values:(diagnosisOnly?r.slice(17,interventionHistory?19:18):r).map(cell)}))}]};});}
+ async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false,interventionHistory=false,interventionOnly=false}={}){this.reads.push({id,names:[...names],headerOnly,headerRow,diagnosisOnly,interventionHistory,interventionOnly});return names.map(name=>{const s=this.store.get(id).get(name);return {properties:s.properties,data:[{startRow:0,startColumn:interventionOnly?18:diagnosisOnly?17:0,rowData:(headerOnly||headerRow?s.rows.slice(0,1):s.rows).map(r=>({values:(interventionOnly?r.slice(18,19):diagnosisOnly?r.slice(17,interventionHistory?19:18):r).map(cell)}))}]};});}
  async batchUpdate(id,requests){
   if(this.fail)throw Error('mock commit failure');
   this.writes.push({id,requests:structuredClone(requests)});const book=this.store.get(id);
@@ -47,8 +47,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('44 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,44);
+test('45 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,45);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -1685,4 +1685,105 @@ test('clinical label correction derives mode on server, persists the correct not
   assert.equal(q.data.pediatricEstimate.anthro.indices.length,0);
   assert.match(q.data.pediatricEstimate.anthro.note,expected);
  }
+});
+
+test('D1 history learns only after the successful Sheets commit, separately for adult and pediatric, never preview or failed save',async()=>{
+ const observations=[];
+ let commitCount=()=>0;
+ const db={prepare(sql){
+  if(sql.startsWith('SELECT scope'))return {first:async()=>({scope:'staging'})};
+  assert.match(sql,/INSERT INTO diagnosis_history_v1/);
+  return {bind(...params){return {run:async()=>{observations.push({commit:commitCount(),params});return {success:true};}};}};
+ }};
+ const {client,call}=setup({...PED_ENV,DIAGNOSIS_HISTORY_ENABLED:'true',DIAGNOSIS_DB:db});
+ commitCount=()=>client.writes.length;
+ const diagnosis='[NI-1.2] Asupan energi tidak adekuat berkaitan dengan penurunan nafsu makan ditandai dengan DATA FIKTIF [Evaluasi: Teratasi]';
+ const a={...adult,diagnosisGizi:[diagnosis]};
+ const child={...childInput(),diagnosisGizi:[diagnosis]};
+ assert.equal((await call('previewGiziDewasa',[a],clinical)).success,true);
+ assert.equal((await call('previewAsuhanPediatrik',[child],clinical)).success,true);
+ assert.equal(observations.length,0);assert.equal(client.writes.length,0);
+ assert.equal((await call('hitungGiziDewasa',[{...a,bb:0}],clinical)).success,false);
+ client.fail=true;await assert.rejects(()=>call('hitungGiziDewasa',[a],clinical),/Penyimpanan tidak dapat dikonfirmasi/);
+ assert.equal(observations.length,0);assert.equal(client.writes.length,0);
+ client.fail=false;
+ const result=await call('hitungGiziDewasa',[a],clinical);assert.equal(result.success,true);assert.equal(result.diagnosisHistory,'updated');
+ const c=await call('saveAsuhanPediatrik',[child],clinical);assert.equal(c.success,true,c.error);assert.equal(c.diagnosisHistory,'updated');
+ assert.deepEqual(observations.map(o=>[o.commit,o.params[1]]),[[1,'dewasa'],[2,'anak']]);
+ assert.ok(observations.every(o=>!JSON.stringify(o.params).includes('DATA FIKTIF')&&!JSON.stringify(o.params).includes(adult.noRM)));
+ assert.equal((await call('saveAsuhanPediatrik',[child],clinical)).success,false);
+ assert.equal(observations.length,2);
+});
+
+test('auxiliary D1 failure cannot undo a confirmed assessment or instruct users to repeat the Sheets write',async()=>{
+ const {client,call}=setup({...PED_ENV,DIAGNOSIS_HISTORY_ENABLED:'true',DIAGNOSIS_DB:{prepare(){throw Error('D1 outage');}}});
+ const input={...adult,diagnosisGizi:['[NI-1.2] Asupan energi tidak adekuat berkaitan dengan penurunan nafsu makan ditandai dengan UJI FIKTIF [Evaluasi: Membaik]']};
+ const result=await call('hitungGiziDewasa',[input],clinical);
+ assert.equal(result.success,true,result.error);
+ assert.equal(result.diagnosisHistory,'unavailable');
+ assert.equal(client.writes.length,1);
+ assert.equal(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa').length,2);
+ assert.equal(result.data.diagnosisGizi,input.diagnosisGizi[0]);
+});
+
+
+test('staging child arithmetic can use staff-selected energy per actual kg and adjustable macro units without adult factors',async()=>{
+ const {client,call}=setup(PED_ENV);const z=childInput();
+ z.pediatric={method:'manual',uat:true,eligible:false,basis:'Fiktif untuk uji aritmetis',target:'',energyPerKg:'10',protein:'',fat:'',carb:'',fluid:'',macroConfig:{energyMode:'estimate',balance:'carb',protein:{mode:'gkg_bb',value:'0.5'},fat:{mode:'persen',value:'20'}}};
+ const before=client.writes.length,preview=await call('previewAsuhanPediatrik',[z],clinical);assert.equal(preview.success,true,preview.error);assert.equal(client.writes.length,before);
+ const e=preview.data.pediatricEstimate;assert.equal(e.target,150);assert.equal(e.bmr,null);assert.equal(e.protein,7.5);assert.equal(e.fat,30/9);assert.equal(e.carb,22.5);assert.equal(e.total,150);assert.equal(e.delta,0);assert.deepEqual(e.targetSource,{mode:'perkg',factor:10,weight:15});
+ const saved=await call('saveAsuhanPediatrik',[z],clinical);assert.equal(saved.success,true,saved.error);assert.deepEqual(saved.data.pediatricEstimate,e);
+ assert.deepEqual((await call('getRiwayatTerpadu',[],clinical)).data[0].pediatricEstimate,e);
+ assert.equal(client.writes.length,before+1);
+});
+test('staging child macro fails closed for adult BBI, unbalanced sums, conflicting sources, missing data and invalid factors',async()=>{
+ const {client,call}=setup(PED_ENV);const z=childInput(),p={method:'manual',uat:true,basis:'Uji aritmetis',target:'100',protein:'',fat:'',carb:'',macroConfig:{energyMode:'estimate',balance:'carb',protein:{mode:'persen',value:20},fat:{mode:'persen',value:20}}};
+ for(const bad of [{energyPerKg:'10'},{target:'',energyPerKg:'-1'},{target:''},{basis:''},{protein:'1'},{macroConfig:{...p.macroConfig,protein:{mode:'gkg_bbi',value:1}}},{macroConfig:{...p.macroConfig,energyMode:'manual',energy:'100'}},{macroConfig:{...p.macroConfig,protein:{mode:'persen',value:90},fat:{mode:'persen',value:90}}},{macroConfig:{...p.macroConfig,protein:{mode:'gram',value:''}}}]){
+  const result=await call('saveAsuhanPediatrik',[{...z,pediatric:{...p,...bad}}],clinical);assert.equal(result.success,false,JSON.stringify(bad));
+ }
+ assert.equal(client.writes.length,0);
+});
+
+test('RC audit: personal D1 never delivers aggregate PES from either legacy RPC; intervention and static categories remain',async()=>{
+ for(const identity of [
+  {APP_ORIGIN:'https://si-papi-gizi-staging.agusmanik25.workers.dev',FIREBASE_PROJECT_ID:'si-papi-gizi-staging'},
+  {APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi',DIAGNOSIS_HISTORY_PRODUCTION_ENABLED:'true'},
+  {APP_ORIGIN:'https://wrong.invalid',FIREBASE_PROJECT_ID:'si-papigizi'},
+ ]){
+  const {client,call}=setup({...ENV,...identity,DIAGNOSIS_HISTORY_ENABLED:'true',PES_FROM_HISTORY:'true'});
+  const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa');
+  const r=Array(20).fill('');
+  r[17]='[NI-1.2] Asupan energi tidak adekuat berkaitan dengan penurunan nafsu makan ditandai dengan data fiktif';
+  r[18]='Tujuan dan target intervensi: pemenuhan kebutuhan energi';
+  rows.push(r);
+  for(const method of ['getDaftarReferensiPESDewasa','getAdultReferences']){
+   client.reads.length=0;
+   const response=await call(method,[],clinical);
+   const ref=method==='getAdultReferences'?response.pes:response;
+   assert.equal(ref.success,true);assert.deepEqual(ref.problems,[]);assert.deepEqual(ref.byProblem,{});
+   assert.equal(ref.historyEnabled,false);
+   assert.ok(ref.etiologies.includes('Penurunan nafsu makan'));
+   assert.deepEqual(ref.interventionSuggestions.pagtGoals,['Pemenuhan kebutuhan energi dan zat gizi']);
+   assert.ok(client.reads.some(x=>x.names?.includes('Input_Dewasa')&&x.interventionOnly===true));
+   assert.equal(client.writes.length,0);
+  }
+  const d1=await call('getDiagnosisHistoryD1',['dewasa'],clinical);
+  assert.equal(d1.enabled,true);assert.equal(d1.available,false);assert.deepEqual(d1.problems,[]);
+ }
+});
+
+test('RC production child arithmetic retains clinical confirmation, mode, snapshot, and original calculations',async()=>{
+ const {client,call}=setup({...PED_ENV,APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi'});
+ const z=childInput();
+ z.pediatric={method:'manual',uat:false,eligible:false,energyPerKg:'10',target:'',protein:'',fat:'',carb:'',fluid:'',basis:'Fiktif mock; angka dari petugas',macroConfig:{energyMode:'estimate',balance:'carb',protein:{mode:'gkg_bb',value:'0.5'},fat:{mode:'persen',value:'20'}}};
+ assert.equal((await call('saveAsuhanPediatrik',[z],clinical)).success,false);assert.equal(client.writes.length,0);
+ z.pediatric.clinicalConfirmed=true;
+ const preview=await call('previewAsuhanPediatrik',[z],clinical);assert.equal(preview.success,true,preview.error);
+ assert.equal(preview.data.workflowMode,'clinical');assert.equal(preview.data.pediatricEstimate.target,150);
+ assert.equal(preview.data.pediatricEstimate.protein,7.5);assert.equal(preview.data.pediatricEstimate.fat,30/9);assert.equal(preview.data.pediatricEstimate.carb,22.5);
+ assert.match(preview.data.pediatricEstimate.anthro.note,/^Dokumentasi mode klinis\./);
+ assert.equal(client.writes.length,0);
+ const saved=await call('saveAsuhanPediatrik',[z],clinical);assert.equal(saved.success,true,saved.error);
+ assert.deepEqual(saved.data.pediatricEstimate,preview.data.pediatricEstimate);
+ const after=(await call('getRiwayatTerpadu',[],clinical)).data[0];assert.equal(after.workflowMode,'clinical');assert.equal(after.uat,false);assert.deepEqual(after.pediatricEstimate,saved.data.pediatricEstimate);
 });

@@ -67,6 +67,6 @@ test('adult UI provides independent priority, evaluation, manual input and separ
  assert.match(html,/diagnosis-evaluation/);
  assert.match(html,/pesRefSearch/);
  assert.match(html,/pesTemplateAdd/);
- assert.match(html,/loadRiwayatDewasa\(\);loadReferensiPES\(\)/);
+ assert.match(html,/loadRiwayatDewasa\(\);loadReferensiPES\(snapshot\.child\?'anak':'dewasa'\)/);
  assert.doesNotMatch(html,/commonEtiologyList|commonSignList/);
 });

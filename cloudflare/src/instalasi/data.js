@@ -1,3 +1,4 @@
+import {readDiagnosisHistory,learnDiagnosisHistory,diagnosisHistoryEnabled,diagnosisHistoryRequested} from './diagnosis-history.js';
 import {ADIME_REKAP_NAMES} from './adime-rekap.js';
 import {CHILD_SHEET,isPediatricRpc,pediatricAdimeEnabled,pediatricRpcEnabled} from '../pediatric-adime.js';
 import {AppError} from './errors.js';
@@ -11,7 +12,7 @@ export const API=Object.freeze({
  syncRekapADIME:{role:'admin',module:'asuhan',args:1,write:true},
  previewAsuhanPediatrik:{role:'asuhan',args:1},saveAsuhanPediatrik:{role:'asuhan',args:1,write:true},getRiwayatTerpadu:{role:'asuhan',args:0},cariPasienTerpaduByRM:{role:'asuhan',args:1},
  getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:1,optional:true},getConfigurationStatus:{role:'admin',args:0},
- getAdultReferences:{role:'asuhan',args:0},getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
+ getDiagnosisHistoryD1:{role:'asuhan',module:'asuhan',args:1},getAdultReferences:{role:'asuhan',args:0},getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
  cariPasienDewasaByRM:{role:'asuhan',args:1},
  previewGiziDewasa:{role:'asuhan',args:1},hitungGiziDewasa:{role:'asuhan',args:1,write:true},getRiwayatDewasa:{role:'asuhan',args:0},
  getAppData:{role:'suhu',args:1,optional:true},getSuhuData:{role:'suhu',args:1,optional:true},saveTemperatureRecord:{role:'suhu',args:1,write:true},
@@ -105,6 +106,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   if(method==='getSuhuData'&&args[0]?.todayOnly===true&&Object.keys(args[0]).some(k=>k!=='todayOnly'))throw new AppError('Parameter ringkasan harian tidak valid.');
   if(method==='getSuhuData'&&args[0]?.recentOnly===true&&(!args[0].ruangan||args[0].dashboard===true||args[0].deviationOnly===true||args[0].from||args[0].to||args[0].petugas))throw new AppError('Parameter riwayat terakhir tidak valid.');
   if(Boolean(spec.write)!==write)throw new AppError('Jalur operasi tulis tidak valid.',403);
+  if(method==='getDiagnosisHistoryD1')return readDiagnosisHistory(args[0],actor,env);
   const tz=config(env,'APP_TIMEZONE','Asia/Makassar');validateTimezone(tz);
   const clientInstance=client||new GoogleSheetsClient(env);
   const books=new Map(),failures=new Map(),events=[];
@@ -120,10 +122,10 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
     }
   };
   // Read only the sheets needed for the permitted endpoint and selected module.
-  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan,method==='getDaftarReferensiPESDewasa'?{diagnosisOnly:true,interventionHistory:true}:undefined);if(method==='getAdultReferences'&&config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'){try{await book.load(clientInstance,[adult],{diagnosisOnly:true,interventionHistory:true});}catch{/* Optional suggestions remain unavailable; master references still load. */}}if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
+  if(asuhan)await stage('asuhan',async book=>{await book.load(clientInstance,asuhan,method==='getDaftarReferensiPESDewasa'?{diagnosisOnly:true,interventionHistory:true,interventionOnly:diagnosisHistoryRequested(env)}:undefined);if(method==='getAdultReferences'&&config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'){try{await book.load(clientInstance,[adult],{diagnosisOnly:true,interventionHistory:true,interventionOnly:diagnosisHistoryRequested(env)});}catch{/* Optional suggestions remain unavailable; master references still load. */}}if(write)await book.load(clientInstance,[AUDIT_SHEET],{headerOnly:true});});
   if(suhu)await stage('suhu',book=>loadSuhu(clientInstance,env,book,method,args[0]));
   const runtime={
-    actor,timezone:tz,prop:(name,fallback)=>config(env,name,fallback),
+    actor,timezone:tz,prop:(name,fallback)=>name==='PES_PRIVATE_ONLY'?(diagnosisHistoryRequested(env)?'true':'false'):config(env,name,fallback),
     spreadsheet(module){if(failures.has(module))throw failures.get(module);const book=books.get(module);if(!book)throw new AppError('Konfigurasi snapshot database belum tersedia.',503);return book;},
     formatDate:(date,fmt)=>formatDate(date,tz,fmt),
     assertWrite(){if(!write)throw new AppError('Operasi tulis tidak diizinkan.',403);},
@@ -140,6 +142,15 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
     try{await changed[0].commit(clientInstance);}
     catch(e){if(e instanceof AppError&&e.status===503)throw e;throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);}
     for(const event of events)logger.info?.(JSON.stringify(event));
+    // Auxiliary D1 learning occurs strictly after the canonical Sheets commit.
+    // Failure is reported independently and must never invite a duplicate save.
+    if(diagnosisHistoryEnabled(env)&&['hitungGiziDewasa','saveAsuhanPediatrik'].includes(method)){
+      let state='unavailable';
+      try{state=await learnDiagnosisHistory(method,result,actor,env)||'unavailable';}
+      catch{/* No diagnosis or patient data in logs. */}
+      if(state==='unavailable')logger.warn?.('Diagnosis suggestion history could not be updated; assessment committed.');
+      return {...result,diagnosisHistory:state};
+    }
   }
   return result;
 }

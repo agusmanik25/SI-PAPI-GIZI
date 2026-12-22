@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Status Gizi Anak dan Remaja – SI-PAPI GIZI</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#18383e;background:#eef5f5;line-height:1.5;--ink:#18383e;--panel:white;--border:#d5e4e4;--accent:#08756c;--muted:#516a6d}
+html[data-sipapi-theme=dark]{color-scheme:dark;--ink:#e5f1f0;--panel:#193238;--border:#476269;--accent:#9de7d8;--muted:#c5dbdc;background:#102c30;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1300px;margin:auto;padding:12px 18px 36px}section{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px;margin:12px 0}h1{font-size:clamp(1.5rem,3vw,2rem);margin:8px 0}h2{font-size:1.2rem;margin:0 0 12px}p{margin:8px 0}small,.muted{color:var(--muted)}.note{background:#fff2cd;color:#674a05;border:1px solid #eac56e;border-radius:9px;padding:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}label{display:grid;gap:4px;font-weight:600;font-size:.9rem}input,select{border:1px solid var(--border);background:var(--panel);color:var(--ink);padding:10px;border-radius:7px;font:inherit;width:100%;min-height:42px}input[type=checkbox]{width:18px;min-height:auto;margin:3px 8px 0 0;flex:none}.check{display:flex;align-items:start;font-weight:400;margin:12px 0}button,.link{font:inherit;padding:10px 14px;border:1px solid var(--accent);background:#08756c;color:white;border-radius:7px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block}button.secondary{background:var(--panel);color:var(--ink);border-color:var(--border)}button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #15a68f;outline-offset:2px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.status{min-height:1.6em}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.metric{padding:12px;border-radius:8px;border:1px solid var(--border);font-weight:650}.metric strong{display:block;font-size:1.5rem}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted)}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}svg{display:block;max-width:100%;height:auto}svg text{fill:var(--ink);font-size:10px}#result{border-left:4px solid var(--accent);padding:8px 12px;background:var(--panel)}[hidden]{display:none!important}@media(max-width:700px){main{padding:8px}section{padding:13px}.split{grid-template-columns:minmax(0,1fr)}}@media print{body{background:white;color:black}#sipapi-main-nav,#entry,#filters,.actions,#printHide{display:none!important}main{max-width:none;padding:0}section{border:0;padding:0;margin:15px 0}.table-wrap{overflow:visible}th,td{white-space:normal;font-size:8pt}.note{border:1px solid #555;background:white;color:black}}
+</style></head><body>
+
+<script>
+(()=>{const meta=document.querySelector('meta[name="sipapi-user"]'),view=document.querySelector('meta[name="sipapi-view"]')?.content,stamp=document.querySelector('meta[name="sipapi-access"]')?.content;const uid=meta?.content;if(!uid)return;window.sipapiExpectedUid=uid;
+let pending=null,stopped=false,checking=false,cover=null;
+function leave(){stopped=true;document.body.style.visibility='hidden';location.replace('/');}
+function lockScreen(){
+ document.body.style.visibility='hidden';
+ if(!cover){cover=document.createElement('div');cover.id='sipapi-session-cover';cover.setAttribute('role','alert');cover.style.cssText='position:fixed;inset:0;z-index:2147483647;visibility:visible;background:#f1f6f6;color:#18383e;display:grid;place-content:center;text-align:center;padding:24px;gap:14px;font:16px system-ui';const msg=document.createElement('p');msg.textContent='Akses belum dapat diverifikasi. Periksa koneksi sebelum melanjutkan.';const retry=document.createElement('button');retry.type='button';retry.textContent='Periksa kembali';retry.addEventListener('click',verify);const back=document.createElement('a');back.href='/';back.textContent='Kembali ke portal';cover.append(msg,retry,back);document.body.append(cover);}
+}
+function unlock(){cover?.remove();cover=null;document.body.style.visibility='';}
+window.sipapiRenewSession=()=>{
+ if(stopped)return Promise.resolve(false);if(pending)return pending;
+ pending=new Promise(resolve=>{
+  const frame=document.createElement('iframe');frame.hidden=true;frame.title='Pembaruan sesi';frame.src='/session-renew';
+  const requestId=crypto.randomUUID();let timer,done=false;
+  function finish(ok){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();resolve(ok);}
+  function receive(e){if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.type==='sipapi-renew-ready')frame.contentWindow.postMessage({type:'sipapi-renew',uid,requestId},location.origin);else if(e.data?.type==='sipapi-renew-result'&&e.data.requestId===requestId)finish(e.data.ok===true);}
+  window.addEventListener('message',receive);timer=setTimeout(()=>finish(false),15000);document.body.append(frame);
+ }).finally(()=>pending=null);return pending;
+};
+let last=Date.now();
+async function verify(){
+ if(document.hidden||stopped||checking)return;checking=true;
+ const url='/api/session'+(view?'?view='+encodeURIComponent(view):''),opts={cache:'no-store',credentials:'same-origin',headers:{'X-SIPAPI-User':uid}};
+ try{
+  let r=await fetch(url,opts);
+  if(r.status===401){lockScreen();if(!await window.sipapiRenewSession()){leave();return;}last=Date.now();r=await fetch(url,opts);}
+  if([401,403,409].includes(r.status)){leave();return;}
+  if(!r.ok){lockScreen();return;}
+  const data=await r.json();if(data.uid!==uid){leave();return;}
+  if(stamp&&data.access!==stamp){document.body.style.visibility='hidden';location.reload();return;}
+  unlock();
+  if(Date.now()-last>=15*60*1000&&await window.sipapiRenewSession())last=Date.now();
+ }catch{lockScreen();}finally{checking=false;}
+}
+window.addEventListener('pagehide',()=>{document.body.style.visibility='hidden';});
+window.addEventListener('pageshow',e=>{if(e.persisted){document.body.style.visibility='hidden';location.reload();}});
+setInterval(verify,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockScreen();verify();}});window.addEventListener('focus',verify);
+})();
+</script>
+
+<!--SIPAPI_NAV-->
+<main>
+<div class="note" role="note" id="environmentNote"><strong>Lingkungan staging · data fiktif</strong> — jangan memasukkan data pasien. Modul ini terpisah dari Neonatus dan Balita serta ADIME Pediatrik.</div>
+<h1>Pemantauan Status Gizi Anak dan Remaja</h1>
+<p class="muted">Usia 5 hingga kurang dari 18 tahun pada tanggal ukur. Hasil menggunakan mesin antropometri ADIME pediatrik yang sama; bukan diagnosis atau preskripsi.</p>
+<section id="entry"><h2>Pengukuran baru</h2>
+<form id="form" autocomplete="off">
+<div class="grid">
+<label><span id="codeLabel">Kode fiktif pasien</span><input id="code" placeholder="UAT-001" pattern="UAT-[A-Z0-9][A-Z0-9-]{1,29}" maxlength="34" required></label>
+<label><span id="roomLabel">Ruangan fiktif</span><input id="room" placeholder="UAT-RUANG-A" pattern="UAT-[A-Z0-9][A-Z0-9-]{1,29}" maxlength="34" required></label>
+<label>Tanggal lahir<input id="birth" type="date" required></label>
+<label>Jenis kelamin<select id="sex" required><option value="">Pilih</option><option value="M">Laki-laki</option><option value="F">Perempuan</option></select></label>
+<label>Tanggal ukur (WITA)<input id="exam" type="date" required></label>
+<label>BB (kg)<input type="number" id="kg" min="0.01" step="any" required></label>
+<label>TB berdiri (cm)<input type="number" id="cm" min="0.01" step="any" required></label>
+</div>
+<label class="check"><input type="checkbox" id="eligible"><span id="eligibilityLabel">Skenario memenuhi cakupan acuan usia kronologis, posisi ukur benar, tanpa prematuritas, edema bilateral atau kondisi yang memerlukan acuan lain.</span></label>
+<label class="check"><input type="checkbox" id="fictional" required><span id="confirmLabel">Saya menggunakan data fiktif (bukan pasien).</span></label>
+<div class="actions"><button type="submit">Pratinjau tanpa simpan</button><button type="button" id="save" disabled>Simpan pengukuran fiktif</button><button type="button" id="clear" class="secondary">Form baru</button></div>
+<p id="entryStatus" role="status" class="status"></p>
+<div id="result" hidden aria-live="polite"></div>
+</form></section>
+<section id="reports"><h2>Riwayat &amp; laporan pemantauan</h2><p class="muted" id="reportDescription">Laporan hanya berisi data fiktif tab AnakRemaja_v1 pada spreadsheet Status Gizi staging. Jumlah pengukuran bukan jumlah pasien; kategori dihitung per pengukuran, bukan diagnosis.</p>
+<div id="filters" class="grid">
+<label>Periode<select id="period"><option value="">Rentang manual / semua</option><option value="day">Hari ini</option><option value="month">Bulan ini</option><option value="year">Tahun ini</option></select></label>
+<label>Dari tanggal<input id="from" type="date"></label><label>Sampai tanggal<input id="to" type="date"></label>
+<label>Kelompok usia<select id="age"><option value="">Semua</option><option value="60-119">5–9 tahun</option><option value="120-155">10–12 tahun</option><option value="156-215">13–17 tahun</option></select></label>
+<label>Jenis kelamin<select id="fsex"><option value="">Semua</option><option value="M">Laki-laki</option><option value="F">Perempuan</option></select></label>
+<label>Ruangan<select id="froom"><option value="">Semua</option></select></label><label>Petugas<select id="staff"><option value="">Semua</option></select></label><label><span id="filterCodeLabel">Kode fiktif</span><input id="fcode" placeholder="UAT-…"></label>
+</div>
+<div class="actions"><button type="button" id="load">Muat riwayat</button><button type="button" id="export" class="secondary" disabled>Ekspor Excel</button><button type="button" id="print" class="secondary" disabled>Cetak / simpan PDF</button></div>
+<p id="reportStatus" role="status" class="status">Muat riwayat untuk melihat laporan.</p><p id="filterNote"></p>
+<div class="metrics"><div class="metric">Pengukuran<strong id="count">—</strong></div><div class="metric"><span id="uniqueLabel">Kode unik</span><strong id="unique">—</strong></div><div class="metric">Belum dapat dinilai<strong id="unknown">—</strong></div></div>
+<h3>Rekap kategori IMT/U</h3><div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Jumlah pengukuran</th></tr></thead><tbody id="categories"></tbody></table></div>
+<h3>Tren pengukuran</h3><label id="printHide"><span id="trendCodeLabel">Pilih satu kode fiktif</span><select id="trend"><option value="">Pilih kode</option></select></label><p id="trendLabel"></p><div class="split"><div id="weightChart"></div><div id="heightChart"></div></div>
+<h3>Riwayat per pengukuran</h3><div class="table-wrap"><table><thead><tr><th id="codeHeader">Kode</th><th>Tanggal</th><th>JK</th><th>Usia (bln)</th><th>Ruangan</th><th>BB kg</th><th>TB cm</th><th>IMT/U SD</th><th>Kategori</th><th>TB/U SD</th><th>Petugas</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+</main>
+<script>const SIPAPI_XLSX=(()=>{const enc=new TextEncoder();function bytes(s){return enc.encode(s)}function dl(blob,name){let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+function concat(parts){let b=new Uint8Array(parts.reduce((s,p)=>s+p.length,0)),o=0;for(let p of parts){b.set(p,o);o+=p.length}return b}
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(b){let c=0xffffffff;for(let x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function pack(n,fill){let b=new Uint8Array(n),dv=new DataView(b.buffer);fill({u16:(p,v)=>dv.setUint16(p,v,true),u32:(p,v)=>dv.setUint32(p,v,true)});return b}
+function zip(files){let local=[],central=[],off=0;for(let [name,value] of Object.entries(files)){let n=bytes(name),data=typeof value==='string'?bytes(value):value,c=crc32(data);let h=pack(30,v=>{v.u32(0,0x04034b50);v.u16(4,20);v.u16(6,2048);v.u32(14,c);v.u32(18,data.length);v.u32(22,data.length);v.u16(26,n.length)});local.push(h,n,data);let ch=pack(46,v=>{v.u32(0,0x02014b50);v.u16(4,20);v.u16(6,20);v.u16(8,2048);v.u32(16,c);v.u32(20,data.length);v.u32(24,data.length);v.u16(28,n.length);v.u32(42,off)});central.push(ch,n);off+=h.length+n.length+data.length}let cd=concat(central),end=pack(22,v=>{v.u32(0,0x06054b50);v.u16(8,Object.keys(files).length);v.u16(10,Object.keys(files).length);v.u32(12,cd.length);v.u32(16,off)});return concat([...local,cd,end])}
+function xml(v){return String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]))}
+function colName(n){let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
+function xlsx(sheets){let files={},ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pr='http://schemas.openxmlformats.org/package/2006/relationships';files['[Content_Types].xml']='<' + '?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';files['_rels/.rels']='<Relationships xmlns="'+pr+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>';files['xl/workbook.xml']='<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>';files['xl/_rels/workbook.xml.rels']='<Relationships xmlns="'+pr+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>';files['xl/styles.xml']='<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF007E78"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+for(let [i,s] of sheets.entries()){let h=s.headerRow??0,n=s.rows[h].length,widths=s.rows[h].map((_,j)=>Math.min(60,Math.max(13,...s.rows.map(r=>String(r[j]??'').length+2))));files['xl/worksheets/sheet'+(i+1)+'.xml']='<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="'+(h+1)+'" topLeftCell="A'+(h+2)+'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+s.rows.map((r,k)=>'<row r="'+(k+1)+'">'+r.map((v,j)=>{if(v==null)return '';let addr=colName(j)+(k+1),style=k===h?' s="1"':'';return typeof v==='number'&&Number.isFinite(v)?'<c r="'+addr+'"'+style+'><v>'+v+'</v></c>':'<c r="'+addr+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'}).join('')+'</row>').join('')+'</sheetData><autoFilter ref="A'+(h+1)+':'+colName(n-1)+s.rows.length+'"/></worksheet>'}
+return zip(files)}
+function sheet(name,headers,rows){return {name,headerRow:5,rows:[[name],[],[],[],[],['','Jenis baris',...headers],...rows.map(r=>['','DATA',...r])]};}
+function download(name,sheets){const filename=window.SIPAPI_EXPORT_NAME?window.SIPAPI_EXPORT_NAME.choose(name,'xlsx'):name+'.xlsx';if(!filename)return;dl(new Blob([xlsx(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename);}
+return {sheet,download,xlsx};})();</script>
+<script>
+'use strict';
+(()=>{const $=id=>document.getElementById(id),uid=document.querySelector('meta[name="sipapi-user"]')?.content,readonly=document.querySelector('meta[name="sipapi-readonly-app2"]')?.content==='true';
+const clinical=location.hostname==='si-papigizi.web.id'&&document.querySelector('meta[name="sipapi-anak-mode"]')?.content==='clinical';
+const envLabel=clinical?'lingkungan produksi':'data fiktif staging', idLabel=clinical?'No. RM':'kode fiktif';
+let data=[],filtered=[],loaded=false,preview=null,op=crypto.randomUUID(),busy=false;
+function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+function init(){ if(clinical){
+ $('environmentNote').textContent='Lingkungan produksi · dokumentasi oleh petugas berwenang. Modul terpisah dari Neonatus dan Balita serta ADIME Pediatrik.';
+ $('codeLabel').textContent='No. RM';$('roomLabel').textContent='Ruangan';
+ for(const [id,max,placeholder] of [['code',100,'No. RM pasien'],['room',150,'Nama ruangan']]){const el=$(id);el.removeAttribute('pattern');el.maxLength=max;el.placeholder=placeholder;}
+ $('eligibilityLabel').textContent='Kondisi pasien memenuhi cakupan acuan usia kronologis, posisi ukur benar, tanpa prematuritas, edema bilateral atau kondisi yang memerlukan acuan lain.';
+ $('confirmLabel').textContent='Saya mengonfirmasi cakupan klinis dan kebenaran dokumentasi pengukuran.';
+ $('save').textContent='Simpan pengukuran';$('reportDescription').textContent='Laporan tab AnakRemaja_v1 pada spreadsheet Status Gizi produksi. Jumlah pengukuran bukan jumlah pasien; kategori dihitung per pengukuran, bukan diagnosis.';
+ $('filterCodeLabel').textContent='No. RM';$('fcode').placeholder='Cari No. RM';$('uniqueLabel').textContent='No. RM unik';$('trendCodeLabel').textContent='Pilih satu No. RM';$('codeHeader').textContent='No. RM';
+ reportHeaders[0]='No. RM';
+ } $('exam').value=today();$('exam').max=today();if(readonly){$('save').disabled=true;$('entryStatus').textContent='Akses baca-saja: pratinjau tersedia, penyimpanan ditolak.';} }
+function msg(id,t){$(id).textContent=String(t);}
+async function api(action,input){if(!uid)throw Error('Sesi belum tersedia.');const r=await fetch('/api/anak-remaja',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':uid},body:JSON.stringify({action,input})});if(r.status===401||r.status===403){document.body.style.visibility='hidden';location.replace('/');throw Error('Akses berubah.');}if(r.status===404){document.body.style.visibility='hidden';location.replace('/');throw Error('Fitur tidak aktif.');}let j;try{j=await r.json()}catch{throw Error('Respons belum terverifikasi.')}if(!r.ok)throw Error(j.error||'Layanan belum tersedia.');return j}
+function inputs(){return {uuid:op,code:$('code').value.trim(),room:$('room').value.trim(),birth:$('birth').value,sex:$('sex').value,exam:$('exam').value,kg:$('kg').valueAsNumber,cm:$('cm').valueAsNumber,eligible:$('eligible').checked,fictional:clinical?false:$('fictional').checked,...(clinical?{clinicalConfirmed:$('fictional').checked}:{})}}
+function text(v){return v==null||v===''?'—':typeof v==='number'&&!Number.isInteger(v)?v.toFixed(2):String(v)}
+function updateSave(){ $('save').disabled=readonly||!preview||busy; }
+function showPreview(p){preview=p;const el=$('result');el.hidden=false;el.replaceChildren();const h=document.createElement('strong');h.textContent='Pratinjau · '+p.months+' bulan';const t=document.createElement('p');t.textContent='IMT/U: '+text(p.bmiZ)+' SD — '+text(p.bmiCategory)+' · TB/U: '+text(p.heightZ)+' SD '+text(p.heightCategory);const note=document.createElement('p');note.textContent=p.note;el.append(h,t,note);updateSave();}
+$('form').addEventListener('input',()=>{preview=null;$('result').hidden=true;updateSave();});
+$('form').addEventListener('submit',async e=>{e.preventDefault();if(busy||!$('form').reportValidity())return;busy=true;preview=null;updateSave();try{const value=inputs(),j=await api('preview',value);if(JSON.stringify(value)!==JSON.stringify(inputs()))return;showPreview(j.preview);msg('entryStatus','Pratinjau selesai. Belum disimpan.');}catch(e){msg('entryStatus',e.message);}finally{busy=false;updateSave();}});
+$('save').addEventListener('click',async()=>{if(readonly||busy||!preview||!$('form').reportValidity())return;if(!confirm(clinical?'Simpan pengukuran klinis ini ke tab AnakRemaja_v1 pada spreadsheet Status Gizi PRODUKSI?':'Simpan pengukuran FIKTIF ini ke tab AnakRemaja_v1 pada spreadsheet Status Gizi STAGING?'))return;busy=true;updateSave();try{const j=await api('append',inputs());msg('entryStatus',j.duplicate?'Sudah tersimpan sebelumnya; tidak dibuat duplikat.':(clinical?'Pengukuran tersimpan.':'Pengukuran fiktif tersimpan.'));preview=null;await load();}catch(e){msg('entryStatus',e.message+' Periksa riwayat. ID operasi tetap sama; jangan membuat form baru sampai status simpan diketahui.');}finally{busy=false;updateSave();}});
+$('clear').addEventListener('click',()=>{if(busy)return;$('form').reset();$('exam').value=today();preview=null;op=crypto.randomUUID();$('result').hidden=true;msg('entryStatus','Form baru.');updateSave();});
+function cells(parent,items){const tr=document.createElement('tr');for(const v of items){const td=document.createElement('td');td.textContent=text(v);tr.append(td)}parent.append(tr)}
+function options(id,values){const el=$(id),old=el.value;while(el.options.length>1)el.remove(1);for(const v of [...new Set(values)].filter(Boolean).sort()){const o=document.createElement('option');o.value=v;o.textContent=v;el.append(o);}if([...el.options].some(x=>x.value===old))el.value=old;}
+function selectPeriod(){const d=today(),v=$('period').value;if(v==='day'){$('from').value=d;$('to').value=d;}if(v==='month'){$('from').value=d.slice(0,7)+'-01';$('to').value=d;}if(v==='year'){$('from').value=d.slice(0,4)+'-01-01';$('to').value=d;}}
+function render(){if(!loaded)return;const [lo,hi]=$('age').value.split('-').map(Number),from=$('from').value,to=$('to').value;filtered=data.filter(r=>(!from||r.exam>=from)&&(!to||r.exam<=to)&&(!$('age').value||r.months>=lo&&r.months<=hi)&&(!$('fsex').value||r.sex===$('fsex').value)&&(!$('froom').value||r.room===$('froom').value)&&(!$('staff').value||r.staff===$('staff').value)&&(!$('fcode').value||r.code.toUpperCase().includes($('fcode').value.trim().toUpperCase()))).sort((a,b)=>a.exam.localeCompare(b.exam)||a.code.localeCompare(b.code));$('rows').replaceChildren();const categories=new Map();for(const r of filtered){cells($('rows'),recordRow(r));const k=r.bmiCategory||'Belum dapat dinilai';categories.set(k,(categories.get(k)||0)+1);}
+$('count').textContent=filtered.length;$('unique').textContent=new Set(filtered.map(r=>r.code)).size;$('unknown').textContent=categories.get('Belum dapat dinilai')||0;$('categories').replaceChildren();for(const [k,n] of [...categories].sort())cells($('categories'),[k,n]);
+options('trend',filtered.map(r=>r.code));drawTrend();msg('filterNote','Periode '+(from||'awal')+' s.d. '+(to||'akhir')+' · '+filtered.length+' pengukuran · '+envLabel+'.');$('export').disabled=false;$('print').disabled=false;}
+const reportHeaders=['Kode','Tanggal ukur','JK','Usia bulan','Ruangan','BB kg','TB cm','IMT/U SD','Kategori IMT/U','TB/U SD','Petugas'];
+function recordRow(r){return [r.code,r.exam,r.sex,r.months,r.room,r.kg,r.cm,r.bmiZ,r.bmiCategory,r.heightZ,r.staff]}
+async function load(){try{$('load').disabled=true;const j=await api('list');data=Array.isArray(j.records)?j.records:[];loaded=true;options('froom',data.map(r=>r.room));options('staff',data.map(r=>r.staff));render();msg('reportStatus',j.initialized?'Riwayat berhasil dimuat dari tab AnakRemaja_v1.':'Tab belum tersedia. Dibuat otomatis ketika penyimpanan pertama berhasil.');}catch(e){data=[];filtered=[];loaded=false;$('rows').replaceChildren();$('categories').replaceChildren();$('weightChart').replaceChildren();$('heightChart').replaceChildren();for(const id of ['count','unique','unknown'])$(id).textContent='—';$('export').disabled=true;$('print').disabled=true;msg('reportStatus',e.message);}finally{$('load').disabled=false;}}
+function draw(id,rs,key,title){const host=$(id);host.replaceChildren();const h=document.createElement('p');h.textContent=title;host.append(h);const vals=rs.filter(r=>typeof r[key]==='number'&&Number.isFinite(r[key]));if(!vals.length)return;const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 340 150');svg.setAttribute('role','img');svg.setAttribute('aria-label',title+' tren pengukuran, bukan kurva referensi.');const low=Math.min(...vals.map(r=>r[key])),high=Math.max(...vals.map(r=>r[key])),pts=vals.map((r,i)=>[32+(vals.length===1?140:i*280/(vals.length-1)),110-(r[key]-low)*85/(high-low||1)]);const create=(tag,atts,t)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))e.setAttribute(k,v);if(t!=null)e.textContent=t;svg.append(e);};create('path',{d:'M32 15V110H320',stroke:'#829b9a',fill:'none'});create('polyline',{points:pts.map(a=>a.join(',')).join(' '),fill:'none',stroke:'#08756c','stroke-width':'2'});for(const [i,[x,y]] of pts.entries()){create('circle',{cx:x,cy:y,r:3,fill:'#08756c'});if(i===0||i===pts.length-1)create('text',{x:x,y:y-7,'text-anchor':'middle'},String(vals[i][key]));}create('text',{x:32,y:130},vals[0].exam);if(vals.length>1)create('text',{x:320,y:130,'text-anchor':'end'},vals.at(-1).exam);host.append(svg);}
+function drawTrend(){const code=$('trend').value,rs=filtered.filter(r=>r.code===code);msg('trendLabel',code?'Tren '+code+' · '+envLabel+'; bukan grafik standar pertumbuhan.':'Pilih '+idLabel+' untuk menampilkan tren.');draw('weightChart',rs,'kg','BB (kg)');draw('heightChart',rs,'cm','TB (cm)');}
+$('load').addEventListener('click',load);$('period').addEventListener('change',()=>{selectPeriod();render();});for(const id of ['from','to','age','fsex','froom','staff','fcode'])$(id).addEventListener('input',render);$('trend').addEventListener('change',drawTrend);
+$('export').addEventListener('click',()=>{if(!loaded)return;const counts=[...new Set(filtered.map(r=>r.bmiCategory||'Belum dapat dinilai'))].sort().map(k=>[k,filtered.filter(r=>(r.bmiCategory||'Belum dapat dinilai')===k).length]);SIPAPI_XLSX.download(clinical?'Status-Gizi-Anak-Remaja':'UAT-Anak-Remaja',[SIPAPI_XLSX.sheet(clinical?'Riwayat':'UAT Riwayat',reportHeaders,filtered.map(recordRow)),SIPAPI_XLSX.sheet(clinical?'Rekap':'UAT Rekap',['Kategori IMT/U','Jumlah pengukuran'],counts)]);});
+$('print').addEventListener('click',()=>{if(loaded)window.print();});init();
+})();
+</script></body></html>

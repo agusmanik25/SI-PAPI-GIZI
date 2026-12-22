@@ -1,6 +1,7 @@
 'use strict';
 import { createHash } from 'node:crypto';
 import { Problem } from './errors.js';
+import { pediatricAge } from './pediatric-preview.js';
 import { KEYS,HDR_PASIEN,HDR_UKUR } from './schema.js';
 import { growthContext,growthNumber,growthMeasures,growthColumns,growthToday } from './monitoring-growth.js';
 const key = (v) => String(v ?? '').replace(/[\s|]/g,'').toUpperCase();
@@ -139,7 +140,8 @@ function planWrite({p,m,pId,mId,mNextRow,mGridRows},f,log,version,stamp,actor) {
 }
 const patientList=p=>p.map(x=>x.cells).sort((a,b)=>txt(b[17]).localeCompare(txt(a[17])));
 const patientOption=r=>({rm:key(r[0]),nm:txt(r[1]),bk:key(r[18])});
-function makeSheets({transport,lock}) {
+function makeSheets({transport,lock,restrictUnderFive=false}) {
+  const underFive=(birth,exam)=>{const a=pediatricAge(birth,exam);return !!a&&a.months<60;};
   const request=transport;
   async function snapshot() {
     const meta=await request('?fields=properties(title),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))');
@@ -157,6 +159,7 @@ function makeSheets({transport,lock}) {
     if(action==='savePatient') {
       if(args.length!==3) invalid();
       checkInput(...args);validateActor(actor);
+      if(restrictUnderFive&&(!underFive(args[0].dob,args[0].dt)||args[1].some(e=>!underFive(args[0].dob,e.d))))throw new Problem(400,'Pengukuran baru usia 5 tahun ke atas menggunakan modul Anak dan Remaja. Riwayat lama tetap tersedia hanya untuk dibaca.');
       const wr=await lock.acquire();
       let safeToRelease=true;
       try {
@@ -201,9 +204,15 @@ function makeSheets({transport,lock}) {
     if(action==='summaryMonitoring'){
       const {period}=args[0],parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])),today=parts.year+'-'+parts.month+'-'+parts.day,prefix=today.slice(0,period==='day'?10:period==='month'?7:4);
       const patients=new Set(data.p.map(x=>JSON.stringify([key(x.cells[0]),key(x.cells[18])])));
-      const seen=new Set(),series=new Map();let measurements=0;
-      for(const {cells:r} of data.m){const d=date(r[2]),id=JSON.stringify([key(r[0]),key(r[6])]);if(goodDate(d)&&d.startsWith(prefix)&&d<=today&&patients.has(id)){seen.add(id);measurements++;const k=period==='year'?d.slice(0,7):d;series.set(k,(series.get(k)||0)+1);}}
-      return {success:true,patients:patients.size,patientsInPeriod:seen.size,measurements,period,prefix,series:[...series].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count}))};
+      const dobById=new Map();
+      if(restrictUnderFive)for(const {cells:r} of data.p){
+        const id=JSON.stringify([key(r[0]),key(r[18])]);let dob='';
+        try{dob=date(r[3]);}catch{/* exclude ambiguous or malformed historical age from staged counts */}
+        dobById.set(id,dobById.has(id)?'':dob);
+      }
+      const seen=new Set(),series=new Map();let measurements=0,excludedByAge=0;
+      for(const {cells:r} of data.m){const d=date(r[2]),id=JSON.stringify([key(r[0]),key(r[6])]);if(goodDate(d)&&d.startsWith(prefix)&&d<=today&&patients.has(id)){if(restrictUnderFive&&!underFive(dobById.get(id),d)){excludedByAge++;continue;}seen.add(id);measurements++;const k=period==='year'?d.slice(0,7):d;series.set(k,(series.get(k)||0)+1);}}
+      return {success:true,patients:patients.size,patientsInPeriod:seen.size,measurements,period,prefix,...(restrictUnderFive?{excludedByAge}:{}),series:[...series].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,count])=>({date,count}))};
     }
     const list=patientList(data.p);
     if(action==='listPatients') return list.slice(0,500).map(patientOption);

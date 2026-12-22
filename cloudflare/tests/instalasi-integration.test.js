@@ -230,6 +230,8 @@ test('v145 portal calculator is a peer app card and Dashboard button follows use
  const html=readFileSync(new URL('../assets/index.html',import.meta.url),'utf8');
  const grid=html.slice(html.indexOf('<div class="app-grid">'),html.indexOf('<p class="warning">',html.indexOf('<div class="app-grid">')));
  assert.equal((grid.match(/class="app-card"/g)||[]).length,7);
+ const monitor=grid.match(/<article class="app-card">(?:(?!<\/article>)[\s\S])*?id="monitoringTitle"(?:(?!<\/article>)[\s\S])*?<\/article>/)?.[0];
+ assert.ok(monitor);assert.match(monitor,/id="app2Btn"/);assert.match(monitor,/id="anakRemajaLink" class="btn" href="\/apps\/status-gizi-anak-remaja" hidden/);assert.doesNotMatch(grid,/anakRemajaCard/);
  assert.match(grid,/id="mealplanCard" class="app-card" hidden/);
  assert.match(grid,/id="anthroMenu" class="app-card" hidden/);assert.match(grid,/id="anthroAllBtn" disabled>Buka aplikasi/);
  assert.match(grid,/Pintasan perhitungan/);

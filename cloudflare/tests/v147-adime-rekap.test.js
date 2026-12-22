@@ -59,3 +59,11 @@ test('PDF/ADIME dynamic result title, snapshot and compact print scope',()=>{
  assert.match(s,/body\.printing #adultPrint\.active \.adime-keep-together\{break-inside:avoid!important}/);
  assert.match(s,/SI-PAPI-ADIME-Dewasa/);assert.match(s,/SI-PAPI-ADIME-Anak-UAT/);
 });
+test('new pediatric macro projection uses recorded snapshot and leaves legacy columns untouched',()=>{
+ const old={...row,assessmentId:'A-old',kelompok:'anak',pediatricEstimate:{method:'manual',target:100,protein:5,fat:2,carb:10,basis:'Fiktif'}};
+ const next={...old,assessmentId:'A-new',pediatricEstimate:{...old.pediatricEstimate,targetSource:{mode:'perkg',factor:5,weight:20},macro:{config:{balance:'carb',protein:{value:.25}},protein:{gram:5,kcal:20,percent:20},fat:{gram:2,kcal:18,percent:18},carb:{gram:15.5,kcal:62,percent:62},total:{kcal:100,percent:100},proteinBasis:{mode:'gkg_bb',weight:20,source:'BB aktual (asesmen)'}}}};
+ const [h,a,b]=rekapSheets([old,next])[3].rows;
+ const v=(r,k)=>r[h.indexOf(k)];
+ for(const k of ['Protein (kkal)','Protein (%)','Mode target','Mode karbohidrat','Dasar protein'])assert.equal(v(a,k),null);
+ assert.equal(v(b,'Protein (kkal)'),20);assert.equal(v(b,'Protein (%)'),20);assert.equal(v(b,'Mode target'),'perkg');assert.equal(v(b,'Mode karbohidrat'),'carb');assert.equal(v(b,'Dasar protein'),'gkg_bb');
+});

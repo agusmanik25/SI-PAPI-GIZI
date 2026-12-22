@@ -3,7 +3,7 @@ import {rekapSheets,rekapSerialDate} from './adime-rekap.js';
 import {CHILD_SHEET,CHILD_HEADER} from '../pediatric-adime.js';
 import {pediatricAge,schofield} from '../pediatric-preview.js';
 import {isCustomEnergy,normalizeEnergySource,calculateEnergySource} from './energy-custom.js';
-import {MACRO_HEADER,normalizeMacro,createEstimate,readEstimate} from './macronutrients.js';
+import {MACRO_HEADER,normalizeMacro,calculateMacro,createEstimate,readEstimate} from './macronutrients.js';
 import {adultEnergyNutrition,BMI_KEMENKES} from './nutrition.js';
 import {PES_CATALOG} from './pes-catalog.js';
 import {rankPES} from './pes-suggestions.js';
@@ -182,8 +182,9 @@ function getDaftarReferensiPESDewasa() {
     const ss=enabled?spreadsheet_('asuhan'):null;
     const sheet=ss?.getSheetByName('Input_Dewasa');
     const last=sheet?.getLastRow()||0;
-    const rows=last>1?sheet.getRange(2,18,last-1,2).getValues():[];
-    return {success:true,historyEnabled:enabled,...rankPES(catalog,rows.map(row=>row[0])),interventionSuggestions:rankIntervention(rows.map(row=>row[1]))};
+    const personal=prop_('PES_PRIVATE_ONLY','false')==='true';
+    const rows=last>1?sheet.getRange(2,personal?19:18,last-1,personal?1:2).getValues():[];
+    return {success:true,historyEnabled:enabled&&!personal,...rankPES(catalog,personal?[]:rows.map(row=>row[0])),interventionSuggestions:rankIntervention(rows.map(row=>row[personal?0:1]))};
   } catch(e){return fail_(e);}
 }
 
@@ -305,14 +306,31 @@ function childEstimate_(data,age,sex,bb,tb){
   try{bmr=schofield({...age,sex,kg:bb,cm:tb},method);}catch{throw new Error('Metode Schofield tidak sesuai ukuran atau usia. Gunakan catatan manual bila di luar cakupan.');}
  }
  const optional=(v,label,positive)=>v==null||v===''?null:num_(v,label,positive);
- const target=optional(data.target,'Data target energi',true),fluid=optional(data.fluid,'Data target cairan',true);
- const protein=optional(data.protein,'Data protein',false),fat=optional(data.fat,'Data lemak',false),carb=optional(data.carb,'Data karbohidrat',false);
+ let target=optional(data.target,'Data target energi',true);
+ const fluid=optional(data.fluid,'Data target cairan',true);
+ let protein=optional(data.protein,'Data protein',false),fat=optional(data.fat,'Data lemak',false),carb=optional(data.carb,'Data karbohidrat',false);
+ let targetSource,macro;
+ if(data.energyPerKg!==undefined){
+  if(target!==null)throw Error('Pilih satu sumber target energi anak.');
+  const factor=num_(data.energyPerKg,'Faktor energi petugas',true);
+  target=bb*factor;
+  if(!Number.isFinite(target)||target<=0||target>1000000)throw Error('Data target energi di luar rentang numerik.');
+  targetSource={mode:'perkg',factor,weight:bb};
+ }
+ if(data.macroConfig!==undefined){
+  if(target===null||[protein,fat,carb].some(x=>x!==null))throw Error('Target dan konfigurasi makro anak tidak konsisten.');
+  const config=normalizeMacro(data.macroConfig);
+  if(data.macroConfig==null||config.energyMode!=='estimate'||config.protein.mode==='gkg_bbi')throw Error('Gunakan target petugas dan BB aktual, bukan BBI dewasa.');
+  macro=calculateMacro(target,config,{bb});
+  if(!macro.balanced)throw Error('Data distribusi makronutrien belum seimbang dengan target energi.');
+  ({protein:{gram:protein},fat:{gram:fat},carb:{gram:carb}}=macro);
+ }
  const gram=[protein,fat,carb];
  if(gram.some(x=>x!==null&&x<0)||gram.some(x=>x!==null)&&gram.some(x=>x===null))throw new Error('Data makronutrien harus lengkap dan tidak negatif.');
  const total=protein===null?null:protein*4+fat*9+carb*4;
  const basis=text_(data.basis,'Sumber target petugas',false,500);
  if([target,fluid,protein].some(x=>x!==null)&&!basis)throw new Error('Data target manual memerlukan sumber atau catatan dasar dari petugas.');
- return {version:1,workflowMode,method,bmr,eligible:method!=='manual',target,fluid,protein,fat,carb,total,delta:target!==null&&total!==null?total-target:null,basis};
+ return {version:1,workflowMode,method,bmr,eligible:method!=='manual',target,fluid,protein,fat,carb,total,delta:target!==null&&total!==null?total-target:null,basis,...(targetSource?{targetSource}:{}),...(macro?{macro}: {})};
 }
 function childRecord_(input,actor){
  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Data tidak valid.');
@@ -389,6 +407,15 @@ function readChildEstimate_(raw){
   const out=Object.fromEntries(['version','method','bmr','eligible','target','fluid','protein','fat','carb','total','delta','basis'].map(k=>[k,d[k]]));
   if(d.workflowMode!==undefined&&!['clinical','uat'].includes(d.workflowMode))throw Error();
   out.workflowMode=d.workflowMode??'uat';
+  if(d.targetSource!==undefined){
+   const t=d.targetSource;if(t?.mode!=='perkg'||![t.factor,t.weight].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>0)||d.target===null)throw Error();
+   out.targetSource={mode:'perkg',factor:t.factor,weight:t.weight};
+  }
+  if(d.macro!==undefined){
+   const m=d.macro,config=normalizeMacro(m?.config);
+   if(!m?.config||config.energyMode!=='estimate'||config.protein.mode==='gkg_bbi'||m.balanced!==true||m.target!==d.target||!['protein','fat','carb'].every(k=>m[k]?.gram===d[k]&&['gram','kcal','percent'].every(u=>typeof m[k][u]==='number'&&Number.isFinite(m[k][u])&&m[k][u]>=0))||typeof m.total?.kcal!=='number'||!Number.isFinite(m.total.kcal)||typeof m.total.percent!=='number'||!Number.isFinite(m.total.percent))throw Error();
+   out.macro=m;
+  }
   if(d.anthro!==undefined){
    const a=d.anthro,valid=a?.version===1&&a.reference==='WHO-2006-2007-PMK2-2020-v1'&&a.inputs&&Array.isArray(a.indices)&&a.indices.length<=4&&typeof a.note==='string'&&a.indices.every(i=>['BB/U','PB/U','TB/U','BB/PB','BB/TB','IMT/U'].includes(i.index)&&(i.z===null||typeof i.z==='number'&&Number.isFinite(i.z))&&typeof i.category==='string'&&typeof i.flag==='boolean');
    if(!valid)throw Error();out.anthro=a;
