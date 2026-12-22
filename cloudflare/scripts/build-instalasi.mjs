@@ -1,6 +1,18 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const here=new URL('../',import.meta.url);
 const readPage=name=>{
+ if(name==='ChildAnthroEngine'){
+  const source=['monitoring-who','monitoring-growth','pediatric-who2007','pediatric-anthro'].map(file=>readFileSync(new URL('src/'+file+'.js',here),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'')).join('\n');
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_CHILD_ANTHRO=Object.freeze({childAnthro,childAnthroText});})();</script>';
+ }
+ if(name==='AdimeRekapEngine'){
+  const source=readFileSync(new URL('src/instalasi/adime-rekap.js',here),'utf8').replace(/^export /gm,'');
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_ADIME_REKAP=Object.freeze({rekapSheets,rekapSerialDate});})();</script>';
+ }
+ if(name==='PediatricEngine'){
+  const source=readFileSync(new URL('src/pediatric-preview.js',here),'utf8').replace(/^export /gm,'');
+  return '<script>(()=>{'+source+'\nwindow.SIPAPI_PEDIATRIC=Object.freeze({PEDIATRIC_METHODS,pediatricAge,schofield,pediatricMethods,pediatricNutrition});})();</script>';
+ }
  if(name==='WeightBasis'){
   const source=readFileSync(new URL('src/instalasi/weight-basis.js',here),'utf8').replace(/^export /gm,'');
   return '<script>(()=>{'+source+'\nwindow.SIPAPI_WEIGHT_BASIS=selectWeightBasis;})();</script>';
@@ -16,8 +28,9 @@ function expand(name,stack=[]){
   return readPage(name).replace(/<!--INCLUDE:([A-Za-z]+)-->/g,(_,sub)=>expand(sub,[...stack,name]));
 }
 const pages={};
-for (const [route,name,title] of [['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['katalog','Catalog','Katalog & Referensi'],['kebutuhan','NutritionNeeds','Perhitungan Kebutuhan Gizi'],['kebutuhan_admin','NutritionAdmin','Manajemen Rumus Kebutuhan Gizi'],['rumus','Anthropometry','Katalog Rumus'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
+for (const [route,name,title] of [['cms','CmsFoundation','CMS Foundation'],['home','Landing','Dashboard'],['asuhan','IndexAsuhan','Asuhan Gizi'],['suhu_form','IndexSuhu','Pencatatan Suhu'],['suhu_grafik','GrafikSuhu','Grafik Suhu'],['antropometri','Anthropometry','Antropometri'],['katalog','Catalog','Katalog & Referensi'],['kebutuhan','NutritionNeeds','Perhitungan Kebutuhan Gizi'],['kebutuhan_admin','NutritionAdmin','Manajemen Rumus Kebutuhan Gizi'],['rumus','Anthropometry','Katalog Rumus'],['antropometri_admin','AnthroAdmin','Manajemen Antropometri'],['lab_admin','LaboratoryAdmin','Manajemen Pemeriksaan Laboratorium'],['database_admin','DatabaseAdmin','Manajemen Database dan Arsip'],['admin','Admin','Administrasi'],['denied','AccessDenied','Akses terbatas']]){
   let html=expand(name);
+  if(route!=='denied')html=html.replace('</head>',readPage('EmeraldStyle')+readPage('EmeraldInput')+readPage('ExportNames')+'</head>');
   if(route!=='denied')html=html.replace('</head>','<meta name="sipapi-user" content="<!--SESSION_UID-->"></head>').replace(/<body(?:\s[^>]*)?>/i,m=>m+readPage('Session')+readPage('Appearance')+'<span hidden id="reportActor"><!--USER_NAME--></span>');
   // Source role markers are never nested.
   if((html.match(/<!--ROLE:/g)||[]).length!==(html.match(/<!--\/ROLE-->/g)||[]).length)throw Error('Unbalanced role marker');
@@ -34,7 +47,7 @@ console.log('Built '+Object.keys(pages).length+' local page templates');
 const monitoringPath=new URL('assets/private/status-gizi.html',here);
 const data=readFileSync(new URL('src/monitoring-who.js',here),'utf8').replace(/^export /gm,'');
 const growth=readFileSync(new URL('src/monitoring-growth.js',here),'utf8').replace(/^import .*;\n/m,'').replace(/^export /gm,'');
-const monitoring=readFileSync(monitoringPath,'utf8');
+const monitoring=readFileSync(monitoringPath,'utf8').replace(/<!-- BEGIN PEDIATRIC CALCULATOR -->[\s\S]*?<!-- END PEDIATRIC CALCULATOR -->/,()=> '<!-- BEGIN PEDIATRIC CALCULATOR -->'+expand('PediatricMonitoring')+'<!-- END PEDIATRIC CALCULATOR -->');
 const block=/\/\/ BEGIN GENERATED GROWTH ENGINE[\s\S]*?\/\/ END GENERATED GROWTH ENGINE/;
 if(!block.test(monitoring))throw Error('Missing growth engine marker');
 writeFileSync(monitoringPath,monitoring.replace(block,()=> '// BEGIN GENERATED GROWTH ENGINE\n'+data+growth+'// END GENERATED GROWTH ENGINE').replace(/<!-- BEGIN UAT OFFLINE -->[\s\S]*?<!-- END UAT OFFLINE -->/,()=> '<!-- BEGIN UAT OFFLINE -->'+readPage('OfflineQueue')+'<!-- END UAT OFFLINE -->'));
@@ -54,4 +67,18 @@ for(const [file,names] of [['mealplan',['ExcelRead','ExcelTemplate']],['clinical
  let fragment=names.map(readPage).join('');if(file==='status-gizi')fragment=fragment.slice(fragment.indexOf('<script>'));
  const content='<!-- BEGIN EXCEL HELPERS -->'+fragment+'<!-- END EXCEL HELPERS -->';
  writeFileSync(url,marker.test(source)?source.replace(marker,()=>content):source.replace('</body>',()=>content+'</body>'));
+}
+
+// Presentation-only theme + mobile styles. Never inject into NCP.
+for(const file of ['index.html','private/status-gizi.html','private/mealplan.html','private/mealplan-access.html','private/clinical-references.html']){
+ const url=new URL('assets/'+file,here),source=readFileSync(url,'utf8'),marker=/<style id="sipapi-emerald-mobile">[\s\S]*?<\/style>/;
+ const theme=readPage('EmeraldStyle').trim(),input=readPage('EmeraldInput').trim(),inputMarker=/<script id="sipapi-emerald-input">[\s\S]*?<\/script>/;
+ let result=marker.test(source)?source.replace(marker,()=>theme):source.replace('</head>',()=>theme+'</head>');
+ result=inputMarker.test(result)?result.replace(inputMarker,()=>input):result.replace('</head>',()=>input+'</head>');
+ if(['private/mealplan-access.html','private/clinical-references.html'].includes(file)){
+  const appearanceMarker=/<!-- BEGIN ADMIN APPEARANCE -->[\s\S]*?<!-- END ADMIN APPEARANCE -->/,appearance='<!-- BEGIN ADMIN APPEARANCE -->'+readPage('Appearance')+'<!-- END ADMIN APPEARANCE -->';
+  result=appearanceMarker.test(result)?result.replace(appearanceMarker,()=>appearance):result.replace('</head>',()=>appearance+'</head>');
+ }
+ if(file!=='index.html'&&file!=='private/mealplan-access.html'){const marker=/<script id="sipapi-export-names">[\s\S]*?<\/script>/;const helper=readPage('ExportNames').trim();result=marker.test(result)?result.replace(marker,()=>helper):result.replace('</head>',()=>helper+'</head>');}
+ writeFileSync(url,result);
 }

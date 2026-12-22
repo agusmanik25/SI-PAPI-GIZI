@@ -47,7 +47,7 @@ test('global menus are presentation preferences, optimistic revision and admin-o
 });
 test('five panels, clear preview/confirmation and no offline guard change in unrelated modules',()=>{
  const p=renderPage('asuhan',{asuhan:true,uid:'user1',name:'U'},'nonce');
- assert.equal((p.match(/data-adult-panel="[0-4]"/g)||[]).length,5);
+ assert.equal((p.match(/<section[^>]*data-adult-panel="[0-4]"/g)||[]).length,5);
  assert.equal((p.match(/data-adult-tab="[0-4]"/g)||[]).length,5);
  assert.doesNotMatch(p,/Jenis indikator S:/);assert.match(p,/PRATINJAU — belum disimpan/);
  assert.match(p,/sipapi-uat-encrypted-outbox/);assert.match(p,/PBKDF2/);

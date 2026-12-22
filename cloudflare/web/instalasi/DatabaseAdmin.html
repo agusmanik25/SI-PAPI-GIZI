@@ -1,0 +1,35 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--></head><body><!--SIPAPI_NAV--><main class="wrap">
+<h1>Manajemen Database &amp; Arsip</h1>
+<p class="notice">Staging · pemeriksaan link database hanya-baca; pengalihan database dan akses arsip belum tersedia. Rekap Asuhan Gizi terpisah dapat dibentuk di bawah ini tanpa menimpa sumber.</p>
+<section class="panel"><div class="fields">
+<div class="field"><label for="dbModule">Modul</label><select id="dbModule"><!--ROLE:app2--><option value="app2">Neonatus &amp; Balita</option><!--/ROLE--><!--ROLE:asuhan--><option value="asuhan">Asuhan Gizi Dewasa</option><!--/ROLE--><!--ROLE:suhu--><option value="suhu">Pencatatan Suhu</option><!--/ROLE--></select></div>
+<div class="field"><label for="dbAccount">Service account staging</label><input id="dbAccount" readonly autocomplete="off"><button type="button" class="btn secondary" id="dbCopy" disabled>Salin email</button></div>
+</div><p id="dbActive"></p><div class="field"><label for="dbLink">Link spreadsheet calon staging</label><input id="dbLink" type="url" maxlength="500" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…/edit"></div>
+<div class="actions"><button class="btn secondary" id="dbLoad">Muat status</button><button class="btn" id="dbCheck" disabled>Periksa akses (hanya-baca)</button></div><p role="status" id="dbStatus"></p><details id="dbSchema" hidden><summary>Skema header Neonatus &amp; Balita</summary><pre id="dbHeaders" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></section><!--ROLE:asuhan--><section class="panel" id="adimeRekapAdmin" hidden><h2>Rekap Asuhan Gizi</h2><p>Bentuk atau sinkronkan tab Rekap_ADIME dan Rekap_Laboratorium dari sumber staging. Data sumber tidak ditimpa. Hanya administrator; gunakan data fiktif.</p><button type="button" class="btn" id="syncAdimeRekap">Sinkronkan rekap staging</button><p id="syncAdimeStatus" role="status"></p></section><!--/ROLE--></main>
+<script>
+(()=>{const $=id=>document.getElementById(id);let version=0;const production=location.hostname==='si-papigizi.web.id';if(production)$('dbLink').parentElement.hidden=true;
+ async function run(action){const current=++version,kind=$('dbModule').value;const live=()=>current===version;
+ $('dbAccount').value='';$('dbActive').textContent='';$('dbStatus').textContent='Memeriksa…';$('dbCheck').disabled=true;$('dbCopy').disabled=true;$('dbSchema').hidden=true;
+ try{const response=await fetch('/api/admin/database-inspection',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':document.querySelector('meta[name="sipapi-user"]').content},body:JSON.stringify({action,module:kind,...(action==='check'&&!production?{link:$('dbLink').value}:{})})});const v=await response.json();if(!response.ok)throw Error(v.error||'Pemeriksaan gagal.');if(!live())return;
+ $('dbAccount').value=v.serviceAccount;$('dbCopy').disabled=false;$('dbActive').textContent=v.configured?'Database aktif: …'+v.activeSuffix:'Database aktif belum dikonfigurasi.';$('dbCheck').disabled=false;
+ $('dbStatus').textContent=action==='check'?'Metadata dapat dibaca. '+v.sheetCount+' sheet; header belum diverifikasi. Tidak ada pengalihan database.':'Status database dimuat.';
+ if(v.schema){$('dbSchema').hidden=false;$('dbHeaders').textContent=Object.entries(v.schema).map(([k,h])=>k+':\n'+h.join(' | ')).join('\n\n');}
+ }catch(e){if(live())$('dbStatus').textContent=e.message;}}
+ $('dbModule').addEventListener('change',()=>{$('dbLink').value='';run('status');});
+ $('dbLoad').addEventListener('click',()=>run('status'));$('dbCheck').addEventListener('click',()=>run('check'));
+ $('dbCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('dbAccount').value);$('dbStatus').textContent='Email disalin.';}catch{$('dbAccount').select();$('dbStatus').textContent='Salin email yang dipilih secara manual.';}});
+ const sync=$('syncAdimeRekap');
+ if(sync&&location.hostname==='si-papi-gizi-staging.agusmanik25.workers.dev'&&document.querySelector('meta[name="sipapi-pediatric-adime"]')?.content==='true'&&document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content!=='true'){
+  $('adimeRekapAdmin').hidden=false;
+  sync.addEventListener('click',async()=>{
+   if(!confirm('Buat/sinkronkan rekap terpisah dari data staging fiktif? Sumber tidak akan ditimpa.'))return;
+   sync.disabled=true;$('syncAdimeStatus').textContent='Memeriksa sumber dan rekap…';
+   try{
+    const r=await fetch('/api/instalasi/rpc/syncRekapADIME',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':document.querySelector('meta[name="sipapi-user"]').content},body:JSON.stringify({args:[true]})});
+    const x=await r.json();if(!r.ok||!x.result?.success)throw Error(x.error||x.result?.error||'Sinkronisasi gagal.');
+    $('syncAdimeStatus').textContent=x.result.noop?'Rekap sudah sesuai, tidak ada perubahan.':('Rekap: '+x.result.created+' tab baru; '+x.result.added+' baris ditambahkan.');
+   }catch(e){$('syncAdimeStatus').textContent=e.message+' Periksa data sumber dan rekap sebelum mencoba kembali.';}finally{sync.disabled=false;}
+  });
+ }
+ run('status');})();
+</script></body></html>

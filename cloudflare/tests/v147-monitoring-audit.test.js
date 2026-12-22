@@ -137,7 +137,7 @@ function browserHarness(values={}){
  const images=[];
  class MockImage{
   constructor(){this.complete=false;images.push(this);}
-  set src(value){this._src=value;const data=Buffer.from(value.split(',')[1],'base64');let i=2;
+  set src(value){this._src=value;const data=value.startsWith('/api/growth-chart/')?readFileSync(new URL('../assets/private/growth-charts/'+value.split('/').pop(),import.meta.url)):Buffer.from(value.split(',')[1],'base64');let i=2;
    if(data.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))){this.naturalWidth=data.readUInt32BE(16);this.naturalHeight=data.readUInt32BE(20);i=data.length;}
    while(i<data.length){if(data[i]!==255)break;const type=data[i+1],len=data.readUInt16BE(i+2);
     if([0xc0,0xc1,0xc2].includes(type)){this.naturalHeight=data.readUInt16BE(i+5);this.naturalWidth=data.readUInt16BE(i+7);break;}i+=2+len;}
@@ -149,7 +149,7 @@ function browserHarness(values={}){
  const engine=html.split('// BEGIN GENERATED GROWTH ENGINE\n')[1].split('// END GENERATED GROWTH ENGINE')[0];
  const body=html.slice(html.indexOf('const wd=n=>'),html.indexOf('const IMG={M:new Image()'));
  const graph=html.slice(html.indexOf('function growthPoints()'),html.lastIndexOf("for(const id of ['sex'"));
- vm.runInContext(engine+'\n'+html.split('\n').find(line=>line.startsWith('const esc='))+'\n'+body+'\n'+graph,ctx);
+ vm.runInContext(engine+'\n'+html.split('\n').find(line=>line.startsWith('const esc='))+'\n'+body+'\n'+html.split('\n').find(line=>line.startsWith('const IMGM='))+'\nconst fentonSources={M:IMGM,F:IMGF};\n'+graph,ctx);
  ctx.plot=()=>{};return {ctx,get,canvasCalls,images,MockImage};
 }
 test('Audit 4: all inline scripts compile, browser growth engine matches Worker and shows no neonatal dosing or invented SGA',()=>{
@@ -178,9 +178,9 @@ test('Audit 4: actual graph uses same score, sorted birth/current/log, duplicate
 
 test('Fenton 2025: both lossless chart assets match official downloaded PDF render hashes, no old mixed edition',()=>{
  for(const [sex,hash] of [['M','b98da16e557e2181316c72178f3a7b2b15de2a7f41ccd17fd246fac74becdced'],['F','25f451304d8149037ac76b72ae1619f5d23541f103c6e527f7b714f27e5eb1f1']]){
-  const a=html.match(new RegExp('IMG'+sex+'="data:image/webp;base64,([^"]+)"'));
+  const a=html.match(new RegExp('IMG'+sex+'="/api/growth-chart/([^"]+)"'));
   assert.ok(a);
-  const bytes=Buffer.from(a[1],'base64');
+  const bytes=readFileSync(new URL('../assets/private/growth-charts/'+a[1],import.meta.url));
   assert.equal(createHash('sha256').update(bytes).digest('hex'),hash);
  }
  assert.match(html,/Grafik Fenton 2025 · pertumbuhan bayi prematur/);
@@ -267,7 +267,7 @@ test('WHO overlay: 18 calibrated source images preserve the original charts, and
  assert.equal(Object.keys(fixtures).length,18);
  assert.equal(Object.keys(g).length,18);
  for(const [key,ref] of Object.entries(fixtures)){
-  const [group,name]=key.split('-'),bytes=Buffer.from(data[group][name].split(',')[1],'base64');
+  const [group,name]=key.split('-'),bytes=readFileSync(new URL('../assets/private/growth-charts/'+data[group][name].split('/').at(-1),import.meta.url));
   assert.equal(createHash('sha256').update(bytes).digest('hex'),ref.sha256,key);
   assert.deepEqual(Array.from(g[key].size),ref.size);
  }

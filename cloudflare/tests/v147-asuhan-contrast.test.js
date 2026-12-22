@@ -26,7 +26,7 @@ test('adult PES dark colors and full-width editing preserve existing and dynamic
 test('adult assessment results and history dark surfaces retain data and print controls',()=>{
  const html=renderPage('asuhan',{asuhan:true,uid:'u',name:'U'},'nonce-test');
  assert.match(html,/id="sipapi-asuhan-healthcare-contrast"/);
- for(const id of ['dewasaIMT','dewasaBBI','dewasaBMR','dewasaTDEE','dewasaProtein','dewasaLemak','dewasaKarbo','adultSummary','adultPrint','printAdult','btnDewasa','draftSave','nutrisionisDewasa'])assert.ok(html.includes('id="'+id+'"'),id);
+ for(const id of ['adultUnifiedPreview','adultUnifiedHistory','printADIMEPreview','adultSummary','adultPrint','printAdult','btnDewasa','draftSave','nutrisionisDewasa'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.match(css,/:is\(\.gizi-box,\.gizi-box \.bg-white,\.history-summary\)\{background:#203b42!important/);
  assert.match(css,/#resultDewasa \.text-warning\{color:#ffdda0!important/);
  assert.ok(contrast('#ffdda0','#203b42')>=4.5);

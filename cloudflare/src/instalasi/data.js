@@ -1,3 +1,5 @@
+import {ADIME_REKAP_NAMES} from './adime-rekap.js';
+import {CHILD_SHEET,isPediatricRpc,pediatricAdimeEnabled,pediatricRpcEnabled} from '../pediatric-adime.js';
 import {AppError} from './errors.js';
 import {SnapshotBook} from './sheets.js';
 import {GoogleSheetsClient} from './google.js';
@@ -6,6 +8,8 @@ import {ANTHRO_SHEET} from './anthropometry.js';
 import {MASTER_CONFIG,TEMP_CONFIG,SCHEDULE_CONFIG,AUDIT_SHEET,appendAudit} from './management.js';
 
 export const API=Object.freeze({
+ syncRekapADIME:{role:'admin',module:'asuhan',args:1,write:true},
+ previewAsuhanPediatrik:{role:'asuhan',args:1},saveAsuhanPediatrik:{role:'asuhan',args:1,write:true},getRiwayatTerpadu:{role:'asuhan',args:0},cariPasienTerpaduByRM:{role:'asuhan',args:1},
  getSessionInfo:{role:'any',args:0},getDashboardData:{role:'any',args:1,optional:true},getConfigurationStatus:{role:'admin',args:0},
  getAdultReferences:{role:'asuhan',args:0},getDaftarRuangan:{role:'asuhan',args:0},getDaftarNutrisionis:{role:'asuhan',args:0},getDaftarNCPT:{role:'asuhan',args:0},getDaftarReferensiPESDewasa:{role:'asuhan',args:0},
  cariPasienDewasaByRM:{role:'asuhan',args:1},
@@ -43,6 +47,10 @@ function asuhanNames(method,arg,env){
    case 'getDaftarRuangan':return ['Ruangan',MASTER_CONFIG];
    case 'getDaftarNutrisionis':return ['Nama_Nutrisionis',MASTER_CONFIG];
 
+   case 'syncRekapADIME':return [adult,CHILD_SHEET,...ADIME_REKAP_NAMES];
+   case 'getRiwayatTerpadu':case 'cariPasienTerpaduByRM':return [adult,CHILD_SHEET];
+   case 'previewAsuhanPediatrik':return ['Ruangan',MASTER_CONFIG];
+   case 'saveAsuhanPediatrik':return ['Ruangan',adult,CHILD_SHEET,MASTER_CONFIG];
    case 'getRiwayatDewasa':case 'cariPasienDewasaByRM':return [adult];
    case 'getDaftarReferensiPESDewasa':return config(env,'PES_FROM_HISTORY','true').toLowerCase()==='true'?[adult]:null;
 
@@ -91,6 +99,7 @@ async function loadSuhu(client,env,book,method,arg){
   await book.load(client,names,referencesOnly?{headerRow:true}:undefined);
 }
 export async function executeRpc(method,args,actor,env,{client,write=false,logger=console}={}){
+  if(isPediatricRpc(method)&&!pediatricRpcEnabled(env,method))throw new AppError('Fungsi tidak ditemukan.',404);
   const spec=authorizeMethod(method,args,actor);
   if(method==='getAppData'&&args.length&&(!args[0]||typeof args[0]!=='object'||Array.isArray(args[0])||Object.keys(args[0]).length!==1||args[0].referenceOnly!==true))throw new AppError('Parameter tidak valid.');
   if(method==='getSuhuData'&&args[0]?.todayOnly===true&&Object.keys(args[0]).some(k=>k!=='todayOnly'))throw new AppError('Parameter ringkasan harian tidak valid.');
@@ -124,6 +133,7 @@ export async function executeRpc(method,args,actor,env,{client,write=false,logge
   const result=core[method](...args);
   if(write&&result?.success===true){
     const changed=[...books.values()].filter(b=>b.pending.length>0);
+    if(method==='syncRekapADIME'&&result.noop===true&&changed.length===0&&events.length===0)return result;
     if(changed.length!==1)throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Periksa riwayat sebelum mencoba kembali.',502);
     if(events.length!==1)throw new AppError('Penyimpanan tidak dapat dikonfirmasi. Aksi audit belum tersedia.',503);
     appendAudit(changed[0],actor,events[0].action);

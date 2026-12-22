@@ -14,7 +14,7 @@ function harness({labs=[],symptoms=[],vitals=[],bioNote='',physicalNote=''}={}){
  const fields={biokimiaDewasa:{value:bioNote},fisikKlinisDewasa:{value:physicalNote},
   symMual:{type:'checkbox',checked:false,value:'on'},labHbValue:{type:'number',value:''}};
  const document={querySelectorAll:s=>s==='[data-lab-label]'?rows:s==='[data-symptom]'?symptoms:s==='[data-vital]'?vitals:[],getElementById:id=>fields[id]};
- const c=vm.createContext({document});
+ const c=vm.createContext({document,refreshLabCompletion:()=>{}});
  vm.runInContext(script+';globalThis.api={compareLab,clinicalSummaries,refreshLabStatuses,draftFieldValue,restoreDraftField,clinicalDietSummary};',c);
  return {...c.api,rows,fields};
 }
@@ -94,7 +94,7 @@ test('adult clinical UI exposes six optional results, eight symptoms and four vi
  assert.match(html,/restoreDraftField\(id,existing\.draft\.fields\[id\]\);\}refreshLabStatuses\(\);showExtraLabs\(\);renderMacroPreview\(\)/);
  assert.match(html,/i\.biokimia\?\?'',i\.fisikKlinis\?\?''/);
  assert.match(html,/'Biokimia',r\.biokimia/);
- assert.match(html,/downloadXlsx\('SI-PAPI-Asuhan-Dewasa',\[\[\.\.\.historyHeaders,\.\.\.estimateHeaders\],\.\.\.filteredAdult\.map\(i=>\[\.\.\.historyRow\(i\),\.\.\.estimateValues\(i\.estimasi\)\]\)\]\)/);
+ assert.match(html,/downloadXlsx\('SI-PAPI-Riwayat-ADIME',\[\[\.\.\.historyHeaders,\.\.\.estimateHeaders\],\.\.\.filteredAdult\.map\(i=>\[\.\.\.historyRow\(i\),\.\.\.estimateValues\(i\.estimasi\)\]\)\],\{filePeriod\}/);
 });
 
 test('adult form shows verified recorder as readonly, never submits or restores it from draft, and keeps it after reset',()=>{

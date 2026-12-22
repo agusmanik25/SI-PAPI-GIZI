@@ -1,0 +1,75 @@
+<!--INCLUDE:PediatricEngine-->
+<style>
+#pediatricAdimePreview[hidden],#adultEnergyOriginal[hidden],#pediatricAssessmentFields[hidden],.adult-anthro-preview[hidden]{display:none!important}
+.pediatric-mode .adult-lab-grid>label:not(:first-child),.pediatric-mode .lab-check,.pediatric-mode #labApplyRef,.pediatric-mode label:has(#labApplyRef){display:none}
+.pediatric-mode .adult-lab-grid>label:first-child{grid-column:1/-1}
+</style>
+<section id="pediatricAdimePreview" class="adult-clinical-panel mb-3" hidden>
+ <div class="adult-clinical-content">
+  <h3 class="h6 fw-semibold">Perhitungan energi anak — staging</h3>
+  <p class="small">Data fiktif saja. BMR bukan target terapi. Target manual adalah catatan petugas, bukan rekomendasi aplikasi.</p>
+  <label for="pediatricAdimeMethod">Metode perhitungan energi</label>
+  <select id="pediatricAdimeMethod" class="form-select"><option value="">Pilih metode</option><option value="manual">Manual / belum dinilai</option><option value="schofield-w">Schofield (BB)</option><option value="schofield-wh">Schofield (BB + TB)</option></select>
+  <div class="pagt-grid mt-2"><div><small>BMR (kkal/hari)</small><strong class="d-block" id="pediatricAdimeBmr">—</strong></div><div><label for="pediatricAdimeTarget">Target energi (kkal/hari)</label><input type="number" class="form-control" id="pediatricAdimeTarget" min="0" step="any" placeholder="Opsional, manual"></div></div>
+  <div class="pagt-grid mt-2"><div><label for="pediatricAdimeProtein">Protein (g/hari)</label><input id="pediatricAdimeProtein" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeFat">Lemak (g/hari)</label><input id="pediatricAdimeFat" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeCarb">Karbohidrat (g/hari)</label><input id="pediatricAdimeCarb" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeFluid">Cairan (mL/hari)</label><input id="pediatricAdimeFluid" class="form-control" type="number" min="0" step="any"></div></div>
+  <p class="small" id="pediatricAdimeMacro" role="status">Target dan makro boleh kosong jika belum dinilai.</p>
+  <label for="pediatricAdimeBasis">Dasar target manual (wajib jika target diisi)</label><textarea id="pediatricAdimeBasis" class="form-control" maxlength="500" rows="2"></textarea>
+  <label class="small"><input type="checkbox" id="pediatricAdimeEligible"> Untuk Schofield: skenario anak di luar masa neonatal, tanpa prematuritas/kondisi yang memerlukan acuan khusus.</label>
+  <p class="small" id="pediatricAdimeMessage" role="status"></p>
+  <label><input type="checkbox" id="pediatricUAT"> Saya menggunakan data fiktif untuk pengujian staging.</label>
+  <details><summary>Rujukan Schofield (1985)</summary><p class="small">BB dalam kg, PB/TB dalam cm. BMR dibedakan usia 0–&lt;3, 3–&lt;10, 10–&lt;18, minimum 28 hari. Tanpa faktor aktivitas/stres dewasa.</p></details>
+ </div>
+</section>
+<script>
+window.sipapiPediatricClinical=()=>location.hostname==='si-papigizi.web.id'&&document.querySelector('meta[name="sipapi-pediatric-mode"]')?.content==='clinical';
+window.sipapiPediatricEnabled=()=> (location.hostname==='si-papi-gizi-staging.agusmanik25.workers.dev'||window.sipapiPediatricClinical())&&document.querySelector('meta[name="sipapi-pediatric-adime"]')?.content==='true';
+window.sipapiChildMode=()=>{if(!window.sipapiPediatricEnabled())return false;const get=id=>document.getElementById(id).value;const age=window.SIPAPI_PEDIATRIC.pediatricAge(get('tglLahirDewasa'),get('tglAssesment'));return age!==null&&age.months<216;};
+window.sipapiChildPayload=()=>{
+ const el=id=>document.getElementById(id),v=id=>{if(el(id).validity?.badInput)throw Error('Periksa format angka pediatrik.');return el(id).value;};
+ if(!window.sipapiPediatricEnabled())throw Error('ADIME anak tidak aktif.');
+ const clinical=window.sipapiPediatricClinical();
+ if(!el('pediatricUAT').checked)throw Error(clinical?'Konfirmasi cakupan klinis wajib.':'Konfirmasi penggunaan data fiktif staging.');
+ return {anthroEligible:el('pediatricAnthroEligible').checked,measure:v('pediatricMeasure'),statusGizi:v('pediatricStatus'),statusSource:v('pediatricStatusSource'),pediatric:{method:v('pediatricAdimeMethod'),eligible:el('pediatricAdimeEligible').checked,uat:!clinical,...(clinical?{clinicalConfirmed:true}:{}),target:v('pediatricAdimeTarget'),protein:v('pediatricAdimeProtein'),fat:v('pediatricAdimeFat'),carb:v('pediatricAdimeCarb'),fluid:v('pediatricAdimeFluid'),basis:v('pediatricAdimeBasis')}};
+};
+window.sipapiRefreshPediatricAdime=()=>{
+ const el=id=>document.getElementById(id),panel=el('pediatricAdimePreview'),adult=el('adultEnergyOriginal');
+ if(!panel||!adult||!window.sipapiPediatricEnabled())return false;
+ const age=window.SIPAPI_PEDIATRIC.pediatricAge(el('tglLahirDewasa').value,el('tglAssesment').value);
+ const child=window.sipapiChildMode(),was=el('formDewasa').classList.contains('pediatric-mode');panel.hidden=!child;adult.hidden=child;
+ el('formDewasa').classList.toggle('pediatric-mode',child);
+ document.querySelector('.adult-anthro-preview').hidden=child;el('pediatricAssessmentFields').hidden=!child;
+ el('pediatricLabNotice').hidden=!child;
+ for(const id of ['metodeBMR','aktivitasDewasa','faktorStres'])if(child)el(id).required=false;else if(was)el(id).required=true;
+ if(child){for(const x of adult.querySelectorAll('input,select,textarea,button'))x.disabled=true;
+  el('adultLiveAge').textContent=Math.floor(age.months/12)+' tahun '+(age.months%12)+' bulan · Anak';
+  el('labApplyRef').checked=false;el('labApplyRef').disabled=true;
+  for(const l of document.querySelectorAll('[data-extra-confirm]')){l.checked=false;l.disabled=true;if(!was)l.dispatchEvent(new Event('change'));}
+  el('draftSave').disabled=true;
+ }else if(was){
+  const busy=typeof savingDewasa!=='undefined'&&savingDewasa||typeof draftBusy!=='undefined'&&draftBusy;
+  for(const x of adult.querySelectorAll('input,select,textarea,button'))x.disabled=!!busy;
+  el('labApplyRef').disabled=!!busy;
+  for(const l of document.querySelectorAll('[data-extra-confirm]'))l.disabled=!!busy;
+ }
+ if(was!==child&&typeof refreshLabStatuses==='function')refreshLabStatuses();
+ const ids=['pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb','pediatricAdimeFluid','pediatricAdimeBasis','pediatricMeasure','pediatricStatus','pediatricStatusSource','pediatricAdimeMethod'];
+ const reset=()=>{for(const id of ids)el(id).value='';el('pediatricAdimeEligible').checked=false;el('pediatricUAT').checked=false;el('pediatricAnthroEligible').checked=false;};
+ if(!child){if(was)reset();window.sipapiPediatricAdimeContext='';return false;}
+ const key=[el('tglLahirDewasa').value,el('tglAssesment').value,el('noRMDewasa').value,el('namaDewasa').value].join('|');
+ if(window.sipapiPediatricAdimeContext!==key){reset();window.sipapiPediatricAdimeContext=key;}
+ const fields=['pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb'].map(id=>el(id).value),numbers=fields.map(Number),mac=el('pediatricAdimeMacro');
+ if(fields.every(x=>x!=='')&&numbers.every(Number.isFinite)&&numbers[0]>0&&numbers.slice(1).every(n=>n>=0)){
+  const [target,p,f,c]=numbers,energy=4*p+9*f+4*c,fmt=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
+  mac.textContent='Total makro '+fmt(energy)+' kkal · Selisih dari target '+fmt(energy-target)+' kkal.';
+ }else mac.textContent='Target dan makro boleh kosong jika belum dinilai.';
+ const method=el('pediatricAdimeMethod').value,sex=el('jkDewasa').value==='Laki - Laki'?'M':el('jkDewasa').value==='Perempuan'?'F':'';
+ const result=window.SIPAPI_CHILD_ANTHRO.childAnthro({age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value),measure:el('pediatricMeasure').value,eligible:el('pediatricAnthroEligible').checked});
+ const area=el('pediatricAnthroResult');area.replaceChildren();
+ for(const i of result.indices){const line=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong');label.textContent=i.index;value.textContent=i.z===null?'Tidak tersedia'+(i.flag?' (ekstrem)':''):i.z.toFixed(2)+' SD'+(i.category?' — '+i.category:'');value.className='d-block';line.append(label,value);area.append(line);}
+ const note=document.createElement('p');note.className='small';note.textContent=result.note;area.append(note);
+ const msg=el('pediatricAdimeMessage');el('pediatricAdimeBmr').textContent='—';
+ try{if(!method)throw Error('Pilih salah satu metode.');if(method==='manual'){msg.textContent='Target dicatat manual; tidak ada BMR otomatis.';}else{if(!el('pediatricAdimeEligible').checked)throw Error('Konfirmasi skenario usia dan kelahiran sesuai cakupan.');const v=window.SIPAPI_PEDIATRIC.schofield({...age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value)},method);el('pediatricAdimeBmr').textContent=v.toLocaleString('id-ID',{maximumFractionDigits:1});msg.textContent='Estimasi BMR dihitung kembali oleh server saat pratinjau dan simpan.';}}catch(e){msg.textContent=e.message;}
+ return true;
+};
+document.addEventListener('DOMContentLoaded',()=>{const refresh=window.sipapiRefreshPediatricAdime;for(const id of ['pediatricAdimeMethod','pediatricAdimeEligible','pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb','pediatricAdimeFluid','pediatricAnthroEligible','pediatricMeasure'])document.getElementById(id).addEventListener('input',refresh);refresh();});
+</script>

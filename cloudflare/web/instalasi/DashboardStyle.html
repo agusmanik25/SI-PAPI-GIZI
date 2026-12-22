@@ -83,4 +83,29 @@ html[data-sipapi-theme="dark"] .dashboard-modern .schedule-status[data-level="up
  .dashboard-modern .schedule-status{background:white!important;color:#111!important;border-color:#ccc!important}
  .dashboard-modern .schedule-table.schedule-standard .schedule-time{display:none}
 }
+@media screen{
+.dashboard-modern{padding-top:12px}
+.dashboard-modern .banner{background:transparent!important;border:0;box-shadow:none;padding:0 0 8px;margin:0 0 8px;border-radius:0}
+.dashboard-modern .banner h1{color:var(--ink)!important;font-size:clamp(20px,3vw,25px);margin:0}
+.dashboard-modern .hero-action{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.dashboard-modern .banner .btn{padding:7px 12px;min-height:44px;color:var(--ink);background:var(--white);border:1px solid var(--line);font-size:13px}
+.dashboard-modern .dashboard-controls{margin:0 0 10px;gap:8px}
+.dashboard-modern .topline{margin:0 0 8px;gap:8px}
+.dashboard-modern .topline h2{font-size:1.05rem}
+.dashboard-modern .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.dashboard-modern .tile{padding:10px;min-height:0}
+.dashboard-modern .tile h3{font-size:.92rem;margin:0 0 3px}
+.dashboard-modern .tile .metric{font-size:1.6rem;margin:3px 0}
+.dashboard-modern .tile .hint,.dashboard-modern .tile a{font-size:.78rem}
+.dashboard-modern .panel{padding:12px;margin-bottom:8px}
+.dashboard-modern .section-space{margin-top:10px}
+.dashboard-modern .panel .grid{margin-bottom:8px}
+.dashboard-modern .compact-details>summary{cursor:pointer;font-weight:650;min-height:44px;padding:10px 0;line-height:1.4}
+.dashboard-modern .compact-details[open]>summary{margin-bottom:6px}
+.dashboard-modern .schedule-note{margin:6px 0 0}
+.dashboard-modern #scheduleSummary{margin:0;font-weight:650}
+}
+@media screen and (max-width:480px){.dashboard-modern .hero-action .btn{flex:1 1 calc(50% - 6px)}.dashboard-modern .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-modern .dashboard-controls .field{width:auto;flex:1 1 130px}}
+
+#scheduleCompact{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.compact-schedule-chip{padding:5px 9px;border:1px solid var(--line);border-radius:8px;font-size:.85rem}
 </style>

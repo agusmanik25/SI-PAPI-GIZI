@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {privateClinicalReferences} from '../src/instalasi/clinical-references.js';
+import {labCatalog,normalizeLabDraft} from '../src/instalasi/lab-catalog.js';
+import {canViewInstalasi} from '../src/instalasi/routes.js';
+import {renderPage} from '../src/instalasi/ui.js';
+import {renderNavigation} from '../src/navigation.js';
+const actor={uid:'admin-fixture',admin:true,asuhan:true};
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+function store(){const map=new Map(),s={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>map.delete(k)};s.transaction=async fn=>fn(s);return {s,map};}
+async function ref(s,b,a=actor){const r=await privateClinicalReferences(s,new Request('https://internal.invalid/clinical-references',{method:'POST',body:JSON.stringify({...b,actor:a})}));return {status:r.status,data:await r.json()};}
+test('separate reference drafts preserve old combined draft, publish only selected scope and keep historical versions',async()=>{
+ const {s,map}=store(),base=(await ref(s,{action:'read'})).data;
+ const labs=structuredClone(base.labs);labs.Hb={...labs.Hb,min:'1',max:'2',source:'Synthetic test only'};
+ const terms=[{code:'NI-1.2',name:'Synthetic term',active:true,source:'Synthetic source',etiologies:[]}];
+ const combined=(await ref(s,{action:'saveDraft',expected:'',expectedActive:'',data:{labs,terms}})).data.draft;
+ assert.equal((await ref(s,{action:'publish',scope:'unexpected',expected:combined.revision,expectedActive:''})).status,400);
+ const newLabs=structuredClone(labs);newLabs.Hb.source='New synthetic source';
+ const saved=await ref(s,{action:'saveDraft',scope:'labs',expected:combined.revision,expectedActive:'',data:{labs:newLabs}});
+ assert.equal(saved.status,200);assert.deepEqual(saved.data.draft.terms,terms);
+ const lpub=await ref(s,{action:'publish',scope:'labs',expected:saved.data.draft.revision,expectedActive:'',confirm:'SETUJUI REFERENSI',review:'Synthetic only'});
+ assert.equal(lpub.status,200);assert.deepEqual(lpub.data.active.labs,newLabs);assert.deepEqual(lpub.data.active.terms,[]);
+ assert.deepEqual(lpub.data.draft.terms,terms);assert.deepEqual(lpub.data.draft.labs,newLabs);
+ const {active,draft}=lpub.data;
+ assert.equal((await ref(s,{action:'publish',scope:'labs',expected:draft.revision,expectedActive:active.revision,confirm:'SETUJUI REFERENSI',review:'Synthetic'})).status,400);
+ assert.equal((await ref(s,{action:'saveDraft',scope:'terms',expected:draft.revision,expectedActive:active.revision,data:{labs:newLabs,terms}})).status,400);
+ const tpub=await ref(s,{action:'publish',scope:'terms',expected:draft.revision,expectedActive:active.revision,confirm:'SETUJUI REFERENSI',review:'Synthetic'});
+ assert.equal(tpub.status,200);assert.deepEqual(tpub.data.active.terms,terms);assert.deepEqual(tpub.data.active.labs,newLabs);assert.equal(tpub.data.draft,null);
+ assert.deepEqual(map.get('clinical:version:'+active.revision),active);
+ assert.equal((await ref(s,{action:'saveDraft',scope:'labs',expected:'',expectedActive:'',data:{labs:newLabs}})).status,409);
+ assert.equal((await ref(s,{action:'saveDraft',scope:'labs',data:{labs:newLabs}},{...actor,readOnly:true})).status,403);
+});
+test('additional lab edit and deactivate maintain identifier and full historical draft definitions, enforce roles and confirmation',async()=>{
+ const {s}=store(),definition={name:'Synthetic',unit:'u',min:'1',max:'2',source:'Synthetic'};
+ const call=b=>labCatalog(s,{actor,kind:'shared',confirm:'SETUJUI DEFINISI',...b});
+ const added=await call({action:'add',expected:'',definition});const id=added.items[0].id;
+ const old=JSON.stringify([{definition,value:'1',confirmed:true}]);
+ await assert.rejects(call({action:'edit',id,expected:added.revision,definition:{...definition,max:'0'}}),{status:400});
+ await assert.rejects(call({action:'setActive',id,expected:added.revision,active:false,actor:{...actor,readOnly:true}}),{status:403});
+ await assert.rejects(call({action:'setActive',id,expected:added.revision,active:false,confirm:''}),{status:400});
+ const edited=await call({action:'edit',id,expected:added.revision,definition:{...definition,name:'New synthetic'}});
+ assert.equal(edited.items[0].id,id);
+ const inactive=await call({action:'setActive',id,expected:edited.revision,active:false});
+ assert.equal(inactive.items.length,1);assert.equal(inactive.items[0].active,false);assert.equal(inactive.items[0].id,id);
+ assert.deepEqual(JSON.parse(normalizeLabDraft(old)),JSON.parse(old));
+ await assert.rejects(call({action:'setActive',id,expected:edited.revision,active:true}),{status:409});
+ const restored=await call({action:'setActive',id,expected:inactive.revision,active:true});assert.equal(restored.items[0].active,true);
+});
+test('dedicated laboratory page has independent administration route, controls and no eNCPT editor; NCP immutable',()=>{
+ assert.equal(canViewInstalasi('lab_admin',actor),true);
+ for(const a of [{asuhan:true,suhu:false,admin:false},{asuhan:false,suhu:true,admin:true},{asuhan:false,suhu:false,ncp:true,admin:true}])assert.equal(canViewInstalasi('lab_admin',a),false);
+ const page=renderPage('lab_admin',{...actor,name:'Fixture'},'nonce-test');
+ for(const id of ['fixedLabs','fixedSave','fixedPublish','labMasterAddLabel','labMasterExport','labMasterImport','labMasterRows'])assert.ok(page.includes('id="'+id+'"'),id);
+ assert.match(page,/\+ Tambah pemeriksaan/);assert.match(page,/Nonaktifkan/);assert.doesNotMatch(page,/id="terms"|id="catalog"/);
+ const admin=renderPage('admin',actor,'nonce-test');assert.doesNotMatch(admin,/id="labMasterPanel"/);
+ const ncpt=read('assets/private/clinical-references.html');assert.doesNotMatch(ncpt,/id="labs"/);assert.match(ncpt,/scope:'terms'/);
+ for(const m of ncpt.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Script(m[1]);
+ assert.match(page,/scope:'labs'/);
+ const ncp=read('assets/private/ncp.html');assert.equal(createHash('sha256').update(ncp).digest('hex'),'09054b3d195e97604f57776e9a7bec8dc223fc136fde133d442d8104d8d92af1');
+ assert.doesNotMatch(renderNavigation({...actor,ncp:true},'ncp'),/page=lab_admin|href="\/apps\/clinical-references"/);
+});

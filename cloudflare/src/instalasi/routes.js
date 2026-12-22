@@ -1,3 +1,5 @@
+import {isPediatricRpc,pediatricAdimeEnabled,pediatricRpcEnabled,pediatricMode} from '../pediatric-adime.js';
+import {canInspectDatabase} from '../database-inspection.js';
 import {privateLabCatalog} from './lab-catalog.js';
 import {privateNutritionFormulas} from './nutrition-formulas.js';
 import {offlineEnabled,onceOffline} from '../uat-offline.js';
@@ -28,6 +30,7 @@ export function instalasiEnv(env){
  // Separate credentials/IDs; never fall back to the existing status-gizi database.
  const id=env.SIPAPI_SHEET_ID;
  return {
+   PEDIATRIC_ADIME_ENABLED:pediatricAdimeEnabled(env)?'true':'false',PEDIATRIC_ADIME_MODE:pediatricMode(env),APP_ORIGIN:env.APP_ORIGIN,FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID,
    GOOGLE_SERVICE_ACCOUNT_JSON:env.INSTALASI_GOOGLE_CREDENTIALS,
    ASUHAN_SPREADSHEET_ID:env.INSTALASI_ASUHAN_SHEET_ID,
    TEMP_SPREADSHEET_ID:env.INSTALASI_SUHU_SHEET_ID,
@@ -39,6 +42,7 @@ export function instalasiEnv(env){
  };
 }
 export function canViewInstalasi(page,actor){
+ if(page==='database_admin')return canInspectDatabase(actor);
  return Object.hasOwn(routes,page)&&(page==='home'||page==='katalog'&&actor.catalog!==false||page==='rumus'&&actor.catalog!==false&&actor.asuhan===true||(!['katalog','rumus'].includes(page)&&(actor.asuhan||actor.suhu)&&(routes[page]==='adminAsuhan'?actor.admin&&actor.asuhan:actor[routes[page]]===true)));
 }
 export function instalasiPage(request,actor){
@@ -51,6 +55,7 @@ export function instalasiPage(request,actor){
 }
 export async function instalasiRpc(method,args,who,env,{resolveActor,execute=executeRpc,operation}){
  const actor=instalasiActor(who);
+ if(isPediatricRpc(method)&&!pediatricRpcEnabled(env,method))throw new Problem(404,'Fungsi tidak ditemukan.');
  const spec=authorizeMethod(method,args,actor);
  if(spec.write){
   // Attribution comes from the existing private username registry, never request data.
@@ -88,6 +93,7 @@ export class InstalasiWriteLock {
    if(new URL(req.url).pathname==='/instalasi-draft')return await privateExtended(this.ctx.storage,req,'draft');
    if(req.method!=='POST'||new URL(req.url).pathname!=='/instalasi-write')throw new AppError('Akses ditolak.',403);
    const {method,args,actor:raw,operation}=await req.json(),actor=validWriteActor(raw);
+   if(isPediatricRpc(method)&&!pediatricRpcEnabled(this.env,method))throw new AppError('Fungsi tidak ditemukan.',404);
    const spec=authorizeMethod(method,args,actor);
    if(!spec.write)throw new AppError('Akses ditolak.',403);
    if(operation&&(!offlineEnabled(this.env)||!['hitungGiziDewasa','saveTemperatureRecord'].includes(method)))throw new AppError('Antrean tidak diizinkan.',403);

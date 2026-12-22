@@ -2,23 +2,23 @@
 <!--SIPAPI_NAV-->
 
 <main class="wrap dashboard-modern">
-  <section class="banner"><h1>Dashboard Instalasi Gizi</h1><p>Pelayanan asuhan, pemantauan status gizi, dan pencatatan suhu.</p><div class="hero-action"><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=asuhan">Buka asuhan gizi dewasa</a><!--/ROLE--><!--ROLE:app2--><a class="btn" href="/apps/status-gizi">Buka pemantauan neonatus dan balita</a><!--/ROLE--><!--ROLE:suhu--><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a><!--/ROLE--></div></section>
+  <section class="banner"><h1>Dashboard Instalasi Gizi</h1><div class="hero-action"><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=asuhan">Asuhan Gizi Dewasa</a><!--/ROLE--><!--ROLE:app2--><a class="btn" href="/apps/status-gizi">Neonatus &amp; Balita</a><!--/ROLE--><!--ROLE:suhu--><a class="btn" href="/apps/instalasi?page=suhu_form">Catat suhu</a><!--/ROLE--><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=kebutuhan">Kebutuhan Gizi</a><!--/ROLE--><!--ROLE:asuhan--><a class="btn" href="/apps/instalasi?page=antropometri">Kalkulator Antropometri</a><!--/ROLE--></div></section>
   <div class="dashboard-controls"><div class="user">Akun: <strong><!--USER_NAME--></strong></div><div class="field"><label for="monitorPeriod">Periode ringkasan (WITA)</label><select id="monitorPeriod"><option value="day">Hari ini</option><option value="month" selected>Bulan ini</option><option value="year">Tahun ini</option></select></div></div>
   <!--ROLE:instalasi--><div class="topline"><h2 style="margin:0">Rekapitulasi per modul</h2><button class="btn secondary" id="reload" type="button">Muat ulang</button></div><!--/ROLE-->
   <div class="grid" id="summaryTiles"><!--ROLE:asuhan--><div class="tile"><h3>Asuhan Gizi Dewasa</h3><span class="hint">Asesmen dewasa dalam periode</span><div class="metric" id="totalDewasa">—</div><a href="/apps/instalasi?page=asuhan">Riwayat dan laporan</a></div><!--/ROLE--><!--ROLE:suhu--><div class="tile"><h3>Pencatatan Suhu</h3><span class="hint">Jumlah pengukuran dalam periode</span><div class="metric" id="totalSuhu">—</div><a href="/apps/instalasi?page=suhu_grafik">Rekap dan grafik suhu</a></div><!--/ROLE--></div>
   <!--ROLE:instalasi--><div id="status" role="status" class="notice">Memuat ringkasan…</div><!--/ROLE-->
-  <!--ROLE:app2--><section class="panel section-space"><div class="topline"><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><button id="monitoringSummary" class="btn secondary" type="button">Muat ulang</button></div><div class="grid"><div class="tile"><span class="hint">Pasien terdaftar (seluruh data)</span><div class="metric" id="monAll">—</div></div><div class="tile"><span class="hint">Pasien dipantau dalam periode</span><div class="metric" id="monPatients">—</div></div><div class="tile"><span class="hint">Pengukuran dalam periode</span><div class="metric" id="monMeasurements">—</div></div></div><p id="monStatus" role="status"></p><h3>Tren jumlah pengukuran</h3><div class="tablewrap"><table><thead><tr><th>Periode</th><th>Jumlah</th><th>Grafik</th></tr></thead><tbody id="monTrend"></tbody></table></div></section><!--/ROLE-->
+  <!--ROLE:app2--><section class="panel section-space"><div class="topline"><h2>Pemantauan Status Gizi Neonatus dan Balita</h2><button id="monitoringSummary" class="btn secondary" type="button">Muat ulang</button></div><div class="grid"><div class="tile"><span class="hint">Pasien terdaftar (seluruh data)</span><div class="metric" id="monAll">—</div></div><div class="tile"><span class="hint">Pasien dipantau dalam periode</span><div class="metric" id="monPatients">—</div></div><div class="tile"><span class="hint">Pengukuran dalam periode</span><div class="metric" id="monMeasurements">—</div></div></div><p id="monStatus" role="status"></p><details class="compact-details"><summary>Tren jumlah pengukuran</summary><div class="tablewrap"><table><thead><tr><th>Periode</th><th>Jumlah</th><th>Grafik</th></tr></thead><tbody id="monTrend"></tbody></table></div></details></section><!--/ROLE-->
   <!--ROLE:suhu--><section class="panel section-space schedule-panel" aria-labelledby="scheduleTitle">
     <div class="topline"><h2 id="scheduleTitle" style="margin:0">Pengingat pencatatan suhu hari ini</h2><span id="scheduleDate" class="schedule-date">WITA</span></div>
-    <p id="scheduleSummary" role="status">Memuat jadwal WITA…</p>
-    <div class="tablewrap schedule-wrap"><table id="scheduleTable" class="schedule-table" role="table" aria-labelledby="scheduleTitle">
+    <p id="scheduleSummary" role="status">Memuat jadwal WITA…</p><div id="scheduleCompact" aria-label="Ringkasan jadwal per jam"></div>
+    <details class="compact-details"><summary>Detail jadwal per ruangan / alat</summary><div class="tablewrap schedule-wrap"><table id="scheduleTable" class="schedule-table" role="table" aria-labelledby="scheduleTitle">
       <thead role="rowgroup" id="scheduleHead"><tr role="row"><th scope="col" role="columnheader">Ruangan / alat</th><th scope="col" role="columnheader">Jadwal (WITA)</th></tr></thead>
       <tbody id="dailySchedules" role="rowgroup"><tr role="row"><td role="cell" colspan="2" class="schedule-empty">Memuat jadwal…</td></tr></tbody>
     </table></div>
-    <p class="hint schedule-note">Jadwal mengikuti pengaturan administrator (baku 06:00, 14:00, 22:00 WITA). Pengingat berlaku untuk hari ini, terlepas dari periode ringkasan, dan diperbarui saat dashboard dibuka atau setiap 5 menit saat dashboard terlihat.</p>
+    <p class="hint schedule-note">Jadwal mengikuti pengaturan administrator (baku 06:00, 14:00, 22:00 WITA). Pengingat berlaku untuk hari ini, terlepas dari periode ringkasan, dan diperbarui saat dashboard dibuka atau setiap 5 menit saat dashboard terlihat.</p></details>
   </section><!--/ROLE-->
-  <!--ROLE:suhu--><section class="panel"><div class="topline"><h2 style="margin:0">10 pencatatan suhu terbaru</h2><a href="/apps/instalasi?page=suhu_grafik">Lihat grafik & riwayat ›</a></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Ruangan / alat</th><th>Suhu</th><th>Petugas</th></tr></thead><tbody id="recent"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div></section><!--/ROLE-->
-<!--ROLE:instalasiAdmin--><section class="panel section-space"><div class="topline"><div><h2 style="margin:0">Pemantauan koneksi database</h2><p class="hint" style="margin:4px 0">Diagnostik baca-saja; tidak memodifikasi database.</p></div><button class="btn secondary" id="check" type="button">Periksa konfigurasi</button></div><div id="configStatus" role="status" class="notice"></div><div class="tablewrap"><table><thead><tr><th>Komponen</th><th>Status</th><th>Detail</th></tr></thead><tbody id="configRows"></tbody></table></div></section><!--/ROLE--></main>
+  <!--ROLE:suhu--><details class="panel compact-details"><summary>10 pencatatan suhu terbaru</summary><div class="topline"><a href="/apps/instalasi?page=suhu_grafik">Lihat grafik & riwayat ›</a></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Ruangan / alat</th><th>Suhu</th><th>Petugas</th></tr></thead><tbody id="recent"><tr><td colspan="4">Memuat data…</td></tr></tbody></table></div></details><!--/ROLE-->
+<!--ROLE:instalasiAdmin--><details class="panel section-space compact-details"><summary>Pemantauan koneksi database</summary><div class="topline"><div><p class="hint" style="margin:4px 0">Diagnostik baca-saja; tidak memodifikasi database.</p></div><button class="btn secondary" id="check" type="button">Periksa konfigurasi</button></div><div id="configStatus" role="status" class="notice"></div><div class="tablewrap"><table><thead><tr><th>Komponen</th><th>Status</th><th>Detail</th></tr></thead><tbody id="configRows"></tbody></table></div></details><!--/ROLE--></main>
 <!--INCLUDE:Client--><!--INCLUDE:Reports-->
 <script>
 // Present the existing daily WITA schedule grouped by exact room. No status is recalculated here.
@@ -51,7 +51,7 @@ function scheduleDateText(today){
   return new Intl.DateTimeFormat('id-ID',{timeZone:'UTC',dateStyle:'long'}).format(d)+' · WITA';
 }
 function showDailyScheduleState(message,today){
-  $('scheduleDate').textContent=scheduleDateText(today);$('scheduleSummary').textContent=message;
+  $('scheduleDate').textContent=scheduleDateText(today);$('scheduleSummary').textContent=message;if($('scheduleCompact'))$('scheduleCompact').replaceChildren();
   $('scheduleTable').classList.remove('schedule-standard');
   scheduleHeader(['Jadwal (WITA)']);
   const tr=document.createElement('tr');tr.setAttribute('role','row');
@@ -64,6 +64,10 @@ function renderDailySchedules(data,today,outside){
   $('scheduleDate').textContent=scheduleDateText(today);
   const outsideText=Number.isFinite(outside)?' · '+outside+' pengukuran di luar batas dalam periode ringkasan.':' · jumlah di luar batas belum dapat dipastikan.';
   $('scheduleSummary').textContent=model.needsAttention+' jadwal perlu perhatian · '+model.rows.length+' ruangan / alat'+outsideText;
+  if($('scheduleCompact')){
+    const byTime=new Map();for(const row of model.rows)for(const slot of row.slots){if(!slot)continue;if(!byTime.has(slot.time))byTime.set(slot.time,{total:0,done:0,missed:0});const stats=byTime.get(slot.time);stats.total++;if(slot.status==='Sudah dicatat')stats.done++;if(slot.status==='Terlewat')stats.missed++;}
+    $('scheduleCompact').replaceChildren(...[...byTime].sort(([a],[b])=>a.localeCompare(b)).map(([time,stats])=>{const el=document.createElement('span');el.className='compact-schedule-chip';el.textContent=time+' · '+stats.done+'/'+stats.total+' dicatat'+(stats.missed?' · '+stats.missed+' terlewat':'');return el;}));
+  }
   $('scheduleTable').classList.toggle('schedule-standard',model.sameTimes);
   scheduleHeader(model.headings);
   const levels=new Map([['Sudah dicatat','done'],['Belum dicatat','pending'],['Terlewat','missed'],['Belum waktunya','upcoming'],['Data tidak tersedia','pending']]);

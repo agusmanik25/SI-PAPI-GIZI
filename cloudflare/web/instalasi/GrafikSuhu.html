@@ -194,12 +194,12 @@ $('prev').onclick=()=>{page--;renderTable();};$('next').onclick=()=>{page++;rend
 for(const id of ['room','staff','from','to'])$(id).addEventListener('change',()=>{if(id==='from'||id==='to')setPreset('custom');invalidate();status($('status'),'Filter berubah. Terapkan filter untuk memuat laporan.','warn');});
 $('chartRoom').addEventListener('change',()=>{closeDetail();setupComparison();renderChart();});$('plotView').addEventListener('change',()=>{closeDetail();renderChart();});
 $('historyView').addEventListener('change',changeHistory);$('showDetail').onclick=()=>openDetail($('chartRoom').value,$('detailDate').value);$('closeDetail').onclick=closeDetail;
-function exportReport(name,headers,rows,note){try{downloadXlsx(name,[['SI-PAPI GIZI',note],headers,...rows]);}catch{status($('status'),'Ekspor gagal. Persempit filter dan coba kembali.','error');}}
+function exportReport(name,headers,rows,note){try{downloadXlsx(name,[['SI-PAPI GIZI',note],headers,...rows],{filePeriod:window.SIPAPI_EXPORT_NAME?.period($('from').value,$('to').value)});}catch{status($('status'),'Ekspor gagal. Persempit filter dan coba kembali.','error');}}
 function historyDesc(){return desc+($('historyView').value==='outside'?' | Hanya penyimpangan berdasarkan batas saat ini':'')+(historyTruncated?' | Riwayat dibatasi 3.000 catatan':'')+($('historyNotice').textContent?' | '+$('historyNotice').textContent:'');}
 $('exportRaw').onclick=()=>{if(ready&&historyReady)exportReport('SI-PAPI-Riwayat-Suhu',rawHeads,history.map(rawRow),historyDesc());};
-$('printRaw').onclick=()=>{if(ready&&historyReady&&!printing&&!report30Busy)printReport('tempPrint','SI-PAPI GIZI — Riwayat pengukuran suhu',historyDesc(),rawHeads,history.map(rawRow));};
+$('printRaw').onclick=()=>{if(ready&&historyReady&&!printing&&!report30Busy){$('tempPrint').dataset.exportName='SI-PAPI-Riwayat-Suhu';$('tempPrint').dataset.exportPeriod=window.SIPAPI_EXPORT_NAME?.period($('from').value,$('to').value)||'';printReport('tempPrint','SI-PAPI GIZI — Riwayat pengukuran suhu',historyDesc(),rawHeads,history.map(rawRow));}};
 $('exportSummary').onclick=()=>{if(ready&&summary())exportReport('SI-PAPI-Rekap-Suhu-'+$('period').value,sumHeads,summary().rows.map(sumRow),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini');};
-$('printSummary').onclick=()=>{if(ready&&summary()&&!printing&&!report30Busy)printReport('tempPrint','SI-PAPI GIZI — Rekap suhu '+($('period').value==='day'?'harian':'bulanan'),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini',sumHeads,summary().rows.map(sumRow));};
+$('printSummary').onclick=()=>{if(ready&&summary()&&!printing&&!report30Busy){$('tempPrint').dataset.exportName='SI-PAPI-Rekap-Suhu-'+$('period').value;$('tempPrint').dataset.exportPeriod=window.SIPAPI_EXPORT_NAME?.period($('from').value,$('to').value)||'';printReport('tempPrint','SI-PAPI GIZI — Rekap suhu '+($('period').value==='day'?'harian':'bulanan'),desc+(summary().truncated?' | Rekap dibatasi 3.000 kelompok':'')+' | Batas suhu saat ini',sumHeads,summary().rows.map(sumRow));}};
 $('printGraph').onclick=async()=>{
  if(!ready||!plotModel||plotModel.empty||printing||report30Busy)return;printing=true;$('printGraph').disabled=true;syncReport30();
  const paper=$('tempPrint');
@@ -213,6 +213,7 @@ $('printGraph').onclick=async()=>{
    const row=tb.insertRow();[a.room,a.available?a.valid:'Tidak tersedia',numText(a.min),numText(a.max),numText(a.mean),a.available&&a.limit?a.outside:'—'].forEach(v=>row.append(el('td',v)));}
   paper.replaceChildren(title,descNode,img,legends,notes,table);
   if(typeof img.decode==='function')await img.decode();
+  paper.dataset.exportName='SI-PAPI-Grafik-Suhu';paper.dataset.exportPeriod=window.SIPAPI_EXPORT_NAME?.period($('from').value,$('to').value)||'';
   showPrintPreview(paper);
  }catch(e){status($('status'),'Grafik tidak dapat dicetak. Gunakan cetak rekap atau coba kembali.','error');}
  finally{if(!document.body.classList.contains('report-preview')){document.body.classList.remove('printing');paper.classList.remove('active');paper.replaceChildren();}printing=false;$('printGraph').disabled=!ready||!plotModel||plotModel.empty;syncReport30();}
@@ -234,7 +235,7 @@ async function export30(kind){
   const r=must(await run('getSuhuData',{ruangan:room,petugas:'',from,to,dashboard:true}));
   const report=temperatureReport30({response:r,room,from,to});
   if(kind==='excel'){
-   downloadXlsx('SI-PAPI-Suhu-30-Hari-'+to,temp30ExcelRows(report),{temperatureGrid:true});
+   if(downloadXlsx('SI-PAPI-Suhu-30-Hari',temp30ExcelRows(report),{temperatureGrid:true,filePeriod:window.SIPAPI_EXPORT_NAME?.period(from,to)})===false){status($('report30Status'),'Ekspor dibatalkan.');return;}
   }else{
    printing=true;
    const title=el('h2','RSMS · INSTALASI GIZI — LAPORAN SUHU 30 HARI','temp30-title');
@@ -250,6 +251,7 @@ async function export30(kind){
    const tb=table.createTBody();for(const row of temp30Grid(report)){const tr=tb.insertRow();for(const v of row)tr.append(el('td',v));}
    paper.replaceChildren(title,...metadata,img,legend,...notices,stamp,el('h2','Tabel pengisian lengkap'),table);
    if(typeof img.decode==='function')await img.decode();
+   paper.dataset.exportName='SI-PAPI-Suhu-30-Hari';paper.dataset.exportPeriod=window.SIPAPI_EXPORT_NAME?.period(from,to)||'';
    showPrintPreview(paper,{full30:true});
   }
   status($('report30Status'),kind==='excel'?'Tabel diekspor.':'Pratinjau laporan siap.'+(r.dashboard.partial?' Periksa peringatan data parsial pada laporan.':''),'ok');

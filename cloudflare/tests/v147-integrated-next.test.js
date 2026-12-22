@@ -89,25 +89,30 @@ test('Excel converter skips CONTOH, uses explicit DATA, maps formula versions an
 
 test('lab administration is only shown in admin Asuhan, while adult form keeps selecting existing definitions and results',()=>{
  const adult=renderPage('asuhan',{asuhan:true,uid:'u',name:'Demo'},'nonce-test');
- assert.match(adult,/<select id="customLabSearch"[^>]*disabled/);
- assert.match(adult,/id="customLabChoose"/);assert.match(adult,/id="customLabRows"/);
+ assert.match(adult,/<input id="customLabQuery" type="search"/);
+ assert.match(adult,/id="adultAddLab"/);assert.match(adult,/id="customLabManual"/);assert.match(adult,/id="customLabRows"/);
  assert.doesNotMatch(adult,/id="customLabExport"|id="customLabImport"|id="newLabName"|Definisi pemeriksaan baru|Hapus definisi/);
- assert.match(adult,/body:JSON.stringify\(\{kind,action:'list'\}\)/);
+ assert.match(adult,/payload=\{action:'list'\}/);assert.match(adult,/body:JSON.stringify\(\{kind,\.\.\.payload\}\)/);
  assert.match(adult,/restoreCustomLabs\(v\).*r\.value,false/);assert.match(adult,/customLabSummaries\(\)/);
  assert.equal(canViewInstalasi('admin',{asuhan:true,admin:false}),false);
- const admin=renderPage('admin',{asuhan:true,admin:true,uid:'u'},'nonce-test');
+ assert.equal(canViewInstalasi('lab_admin',{asuhan:true,admin:false}),false);
+ assert.equal(canViewInstalasi('lab_admin',{asuhan:true,admin:true}),true);
+ assert.equal(canViewInstalasi('lab_admin',{asuhan:false,suhu:true,admin:true}),false);
+ assert.doesNotMatch(renderPage('admin',{asuhan:true,admin:true,uid:'u'},'nonce-test'),/id="labMasterPanel"/);
+ const admin=renderPage('lab_admin',{asuhan:true,admin:true,uid:'u'},'nonce-test');
  for(const id of ['labMasterPanel','labMasterForm','labMasterImport','labMasterExport','labMasterRows'])assert.ok(admin.includes('id="'+id+'"'),id);
  assert.doesNotMatch(renderPage('admin',{suhu:true,admin:true,uid:'u'},'nonce-test'),/id="labMasterPanel"/);
  assert.match(admin,/meta\[name="sipapi-readonly-asuhan"\]/);assert.match(admin,/if\(labReadOnly\(\)\|\|labBusy\|\|!labLoaded\|\|!confirm\(message\)\)return false/);
  assert.match(admin,/expected:labLists\[kind\]\.revision/);
 });
-test('adult custom lab picker loads favorites within private/shared choices and never edits master definitions',()=>{
+test('adult custom lab autocomplete loads active personal/shared favorites in order and filters typed names',()=>{
  const src=read('web/instalasi/IndexAsuhan.html');
  const code=src.slice(src.indexOf('  function drawCustomLabMatches(){'),src.indexOf('  function addCustomLab('));
  class Node{constructor(tag){this.tag=tag;this.children=[];this.value='';}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}}
- class Option{constructor(text,value){Object.assign(this,{text,value});}}
- const el=new Node('select'),calls=[];
- const context=vm.createContext({cl:id=>{assert.equal(id,'customLabSearch');return el;},customLabCatalogs:{personal:{items:[{id:'p1',name:'Zeta',unit:'u',favorite:false},{id:'p2',name:'Alfa',unit:'u',favorite:true}]},shared:{items:[{id:'s1',name:'Alpha',unit:'u'}]}},Option,document:{createElement:t=>new Node(t)},refreshCustomLabButtons:()=>calls.push('refresh')});
+ const el=new Node('div'),query={value:''},calls=[];
+ const context=vm.createContext({cl:id=>id==='customLabMatches'?el:query,customLabLoaded:true,customLabCatalogs:{personal:{items:[{id:'p1',name:'Zeta',unit:'u',favorite:false},{id:'p2',name:'Alfa',unit:'u',favorite:true},{id:'p3',name:'Nonaktif',unit:'u',active:false}]},shared:{items:[{id:'s1',name:'Alpha',unit:'u'}]}},clButton:(label,fn)=>({label,fn}),document:{createElement:t=>new Node(t),querySelectorAll:()=>[]},refreshCustomLabButtons:()=>calls.push('refresh')});
  vm.runInContext(code,context);context.drawCustomLabMatches();
- assert.equal(el.children.length,3);assert.equal(el.children[1].label,'Daftar pribadi');assert.equal(el.children[1].children[0].value,'personal:p2');assert.equal(el.children[2].children[0].value,'shared:s1');assert.deepEqual(calls,['refresh']);
+ assert.deepEqual(el.children.map(x=>x.label),['★ Alfa (u) · Pribadi','Zeta (u) · Pribadi','Alpha (u) · Bersama']);assert.deepEqual(calls,['refresh']);
+ query.value='alpha';context.drawCustomLabMatches();assert.deepEqual(el.children.map(x=>x.label),['Alpha (u) · Bersama']);
+ context.customLabLoaded=false;context.drawCustomLabMatches();assert.equal(el.children[0].tag,'p');
 });

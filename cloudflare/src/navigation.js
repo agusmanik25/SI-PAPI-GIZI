@@ -1,3 +1,4 @@
+import {canInspectDatabase} from './database-inspection.js';
 // Navigation is presentation only. Permissions originate from a verified server profile;
 // the existing Worker routes and RPCs independently enforce authorization.
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -84,7 +85,7 @@ export function renderNavigation(actor={},current=''){
  // Keep the legacy NCP self-navigation unchanged inside NCP, but hide its menu everywhere else.
  if(current==='ncp'&&exact('ncp')&&visible('ncp'))items.push(link('ncp','/apps/ncp','NCP Care Pro'));
  if(exact('app2')&&visible('app2'))items.push(link('status-gizi','/apps/status-gizi','Neonatus &amp; Balita','Pemantauan Status Gizi Neonatus dan Balita'));
- if(exact('asuhan')&&visible('asuhan'))items.push(link('asuhan',path('asuhan'),'Asuhan Gizi Dewasa'));
+ if(exact('asuhan')&&visible('asuhan'))items.push(link('asuhan',path('asuhan'),actor.pediatricAdime===true?'Asuhan Gizi':'Asuhan Gizi Dewasa'));
  if(exact('asuhan')&&visible('antropometri'))items.push(link('antropometri',path('antropometri'),'Antropometri'));
  if(current!=='ncp'&&exact('asuhan')&&visible('kebutuhan'))items.push(link('kebutuhan',path('kebutuhan'),'Perhitungan Kebutuhan Gizi'));
  if(current!=='ncp'&&exact('mealplan')&&visible('mealplan'))items.push(link('mealplan','/apps/mealplan','Meal Plan'));
@@ -92,11 +93,15 @@ export function renderNavigation(actor={},current=''){
  if(exact('suhu')&&visible('suhu'))items.push(group('Suhu',[link('suhu_form',path('suhu_form'),'Pencatatan Suhu'),link('suhu_grafik',path('suhu_grafik'),'Grafik Suhu')],['suhu_form','suhu_grafik'].includes(current)));
  if(exact('admin')){
   const adminItems=[];
+  if(current!=='ncp'&&exact('cmsFoundation'))adminItems.push(link('cms','/cms','CMS Administrator'));
   if(exact('asuhan')||exact('suhu'))adminItems.push(link('admin',path('admin'),exact('suhu')?'Master &amp; batas suhu':'Master Asuhan'));
   if(exact('asuhan'))adminItems.push(link('antropometri_admin',path('antropometri_admin'),'Manajemen Antropometri'));
   if(current!=='ncp'&&exact('asuhan')&&!actor.readOnlyAsuhan)adminItems.push(link('kebutuhan_admin',path('kebutuhan_admin'),'Manajemen Rumus Kebutuhan Gizi'));
+  if(current!=='ncp'&&exact('asuhan'))adminItems.push(link('lab_admin',path('lab_admin'),'Manajemen Pemeriksaan Laboratorium'));
+  if(current!=='ncp'&&exact('asuhan')&&!actor.readOnlyAsuhan)adminItems.push(link('clinical_refs','/apps/clinical-references','Manajemen eNCPT'));
+  if(current!=='ncp'&&canInspectDatabase(actor))adminItems.push(link('database_admin',path('database_admin'),'Manajemen Database &amp; Arsip'));
   adminItems.push(link('users','/#manajemen-pengguna','Manajemen Pengguna'));
-  items.push(group('Administrasi',adminItems,['admin','antropometri_admin','kebutuhan_admin'].includes(current)));
+  items.push(group('Administrasi',adminItems,['admin','antropometri_admin','kebutuhan_admin','lab_admin','clinical_refs','database_admin'].includes(current)));
  }
  const account=group('<span class="sipapi-account-name">'+escapeHtml(actor.name||'Akun')+'</span>',[link('logout','/#keluar',current==='ncp'?'Keluar…':'Logout')],false,'sipapi-account');
  return '<header id="sipapi-main-nav"><div class="sipapi-nav-inner"><a class="sipapi-brand" href="/" aria-label="Kembali ke halaman utama SI-PAPI GIZI"><span class="sipapi-mark" aria-hidden="true">+</span><span>Instalasi Gizi RSMS<small>SI-PAPI GIZI</small></span></a><div id="sipapi-nav-tools" class="sipapi-tools">'+account+'<button type="button" id="sipapi-menu-toggle" class="sipapi-menu-toggle" aria-controls="sipapi-module-links" aria-expanded="false"><span class="sipapi-toggle-icon" aria-hidden="true">☰</span>Menu</button></div><nav id="sipapi-module-links" class="sipapi-links" aria-label="Navigasi utama">'+items.join('')+'</nav></div></header>'+navScript;

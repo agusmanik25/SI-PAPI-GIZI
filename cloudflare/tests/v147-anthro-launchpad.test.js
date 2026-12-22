@@ -36,8 +36,8 @@ test('calculator launchpad groups registered methods with accessible buttons and
  assert.equal(h.$('calculatorCards').children.length,0);
  const groups=h.$('calculatorGroups').children;
  assert.deepEqual(groups.map(card=>card.dataset.kind),['imt','bb','tb','gizi','other','all']);
- assert.equal(groups[1].children[0].textContent,'Estimasi BB');
- assert.equal(groups[2].children[0].textContent,'Estimasi TB');
+ assert.equal(groups[1].children[1].textContent,'Estimasi BB');
+ assert.equal(groups[2].children[1].textContent,'Estimasi TB');assert.equal(groups[1].children[0].attrs['aria-hidden'],'true');
  groups.at(-1).events.click();
  assert.equal(h.$('calculatorFilters').hidden,false);
  const cards=h.$('calculatorCards').children;

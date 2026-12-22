@@ -179,7 +179,7 @@ html[data-sipapi-theme="dark"] .local-chart-tip{background:#203b42;color:#e5f1f0
 }
 </style>
 <script>
-(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
+(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'☀':'☾';b.title=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(dark));}}apply();
 document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.append(b);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
 })();
 </script>
@@ -208,7 +208,108 @@ html[data-sipapi-theme="dark"] :is(.users-table td,.users-table th){border-color
 .stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,92px),1fr));gap:8px}
 }
 </style>
-</head>
+<style id="sipapi-emerald-mobile">
+/* Screen-only; never include this fragment in NCP. ADIME's antropometry
+   has a strict baseline boundary: no root/body/card variable changes there. */
+@media screen{
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)){--emerald-bg:#F2F7F4;--emerald-card:#FFFFFF;--emerald-border:#D2E1D8;--emerald-field:#F8FBF9;--emerald-text:#203B31;--emerald-muted:#50695C;--emerald-primary:#006B47;--emerald-link:#006B47;--emerald-soft:#E5F0E9;--bg:var(--emerald-bg);--card:var(--emerald-card);--white:var(--emerald-card);--surface:var(--emerald-card);--panel:var(--emerald-card);--ink:var(--emerald-text);--text:var(--emerald-text);--tx:var(--emerald-text);--line:var(--emerald-border);--border:var(--emerald-border);--bd:var(--emerald-border);--muted:var(--emerald-muted);--soft:var(--emerald-muted);--mu:var(--emerald-muted);--teal:var(--emerald-primary);--teal-dark:var(--emerald-primary);--green:var(--emerald-primary);--dark:var(--emerald-primary);--brand:var(--emerald-primary);--brand2:#005438;--accent:var(--emerald-primary);--ac:var(--emerald-primary);--aqua:var(--emerald-soft);--chip:var(--emerald-soft)}
+html:root:is([data-sipapi-theme="dark"],[data-theme="dark"]):not(:has(#formDewasa)):not(:has(body.report-preview)){--emerald-bg:#142520;--emerald-card:#20342C;--emerald-border:#557567;--emerald-field:#253E33;--emerald-text:#EDF4EF;--emerald-muted:#ADC8B9;--emerald-primary:#006B47;--emerald-link:#9ACDB0;--emerald-soft:#2C493A;--brand:var(--emerald-link);--brand2:var(--emerald-link);--accent:var(--emerald-link);--ac:var(--emerald-link);color-scheme:dark}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body{background:var(--emerald-bg)!important;color:var(--emerald-text)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.panel,.card,.tile,.app-card,.admin-box,.dialog,.login-card,.login-panel,.sidebar,.topbar,.section-tabs,.tablewrap,.table-responsive,.c,main>section,#needsPanel section,#recallPanel section){background:var(--emerald-card)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input:not([type=checkbox]):not([type=radio]),select,textarea,option){background:var(--emerald-field)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input,textarea)::placeholder{color:var(--emerald-muted)!important;opacity:1}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input[type=checkbox],input[type=radio]){accent-color:#006B47}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.metric,.formula-expression,.eyebrow,.text-primary,.clinical-extras summary){color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.primary,.btn-primary,.btn.primary,.app-card .open-btn,.app-card .btn,.brandmark,#sipapiTheme){background:#006B47!important;color:#fff!important;border-color:#006B47!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button[aria-pressed="true"]:not(.danger),.tab-btn.selected,.tab-btn.active,.nav-item.active,.calculator-card[aria-pressed="true"]){background:var(--emerald-soft)!important;color:var(--emerald-text)!important;border-color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.btn.secondary,.btn-outline-secondary,.btn-outline-primary,.table-btn){background:var(--emerald-field)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.app-card,.app-card:nth-child(n)){border-top-color:#006B47}
+html:root body:has(#loginPage) :is(.btn:not(.logout):not(.secondary),.mark){background:#006B47!important;color:#fff!important;border-color:#006B47!important}
+html:root body:has(#loginPage) .btn:not(.logout):not(.secondary):hover:not(:disabled){background:#005438!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .app-card:nth-child(n) .icon{background:var(--emerald-soft)!important;color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .hero{background:linear-gradient(145deg,#006B47,#174333)!important;color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .hero :is(h1,h2,p){color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.sidebar,.topbar) .brandmark{background:#006B47!important;color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.w canvas,.chartbox canvas,.chart-container canvas){background:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav){background:#006B47!important;color:#fff!important}
+html:root:is([data-sipapi-theme="dark"],[data-theme="dark"]):not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav){background:#1B3A2E!important;color:#EDF4EF!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav) :is(h1,a){color:white!important}
+html:root body:has(#sidebar) > a[href="/"]{background:#006B47!important;color:white!important}
+ /* Navigation override is local to pages that include this fragment; NCP keeps original server style. */
+html:root #sipapi-main-nav{--nav-bg:#006B47;--nav-ink:#fff;--nav-muted:#D9EDE3;--nav-border:#4F8E73;--nav-accent:#D9EDE3;--nav-active:#245D45;box-shadow:none}
+html:root[data-sipapi-theme="dark"] #sipapi-main-nav{--nav-bg:#1B3A2E;--nav-ink:#EDF4EF;--nav-muted:#ADC8B9;--nav-border:#557567;--nav-accent:#9ACDB0;--nav-active:#2C493A}
+html:root #sipapi-main-nav .sipapi-mark{background:#005438;color:white!important;box-shadow:none}
+html:root #sipapi-main-nav #sipapiTheme{background:#006B47!important;border-color:#83B69A!important;color:white!important}
+html:root #sipapi-main-nav :is(a,button,summary):focus-visible{outline:3px solid #D9BE96!important;outline-offset:2px}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--emerald-link)!important;outline-offset:2px}
+/* ADIME: target only non-anthropometry UI. Do not style body, root, outer
+   container, all form controls, or #adultLiveIMT/#adultLiveBBI etc. */
+#adultLaboratoryCards{--lab-bg:#FFFFFF;--lab-soft:#E5F0E9;--lab-field:#F8FBF9;--lab-ink:#203B31;--lab-line:#D2E1D8;--lab-accent:#006B47;border-color:var(--lab-line);color:var(--lab-ink);min-width:0}
+html[data-sipapi-theme="dark"] #adultLaboratoryCards{--lab-bg:#20342C;--lab-soft:#2C493A;--lab-field:#253E33;--lab-ink:#EDF4EF;--lab-line:#557567;--lab-accent:#9ACDB0}
+#adultLaboratoryCards .lab-completion{font-size:.79rem;font-weight:500;margin-left:.5rem;color:var(--lab-accent);display:inline-block}
+#adultLaboratoryCards .adult-lab-row{min-width:0;background:var(--lab-bg);border:1px solid var(--lab-line);border-radius:14px;margin:12px 0;padding:14px;box-shadow:0 2px 7px #182a2010}
+#adultLaboratoryCards .adult-lab-row legend{float:none;width:auto;max-width:100%;font-size:1rem;font-weight:700;padding:0 5px;color:var(--lab-ink);overflow-wrap:anywhere}
+#adultLaboratoryCards .adult-lab-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+#adultLaboratoryCards .adult-lab-grid label{min-width:0}
+#adultLaboratoryCards .adult-lab-grid label:first-child{background:var(--lab-soft);border-radius:8px;padding:7px}
+#adultLaboratoryCards .lab-definition-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#adultLaboratoryCards .lab-definition-grid label:first-child{background:transparent;padding:0}
+#adultLaboratoryCards input:not([type=checkbox]):not([type=hidden]){background:var(--lab-field)!important;color:var(--lab-ink)!important;border-color:var(--lab-line)!important;min-width:0;width:100%}
+#adultLaboratoryCards .lab-check{display:flex;align-items:flex-start;gap:8px;margin:8px 0}
+#adultLaboratoryCards .lab-check[hidden]{display:none!important}
+#adultLaboratoryCards .lab-picker{margin:10px 0;padding:12px;border:1px solid var(--lab-line);border-radius:12px;background:var(--lab-bg);color:var(--lab-ink)}
+#adultLaboratoryCards #customLabMatches{display:grid;gap:5px;max-height:300px;overflow:auto;margin:8px 0;overscroll-behavior:contain}
+#adultLaboratoryCards #customLabMatches button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#adultLaboratoryCards :is(#adultAddLab,#manualLabAdd){background:#006B47!important;border-color:#006B47!important;color:white!important}
+#adultLaboratoryCards #adultAddLab{width:100%;min-height:44px}
+#adultLaboratoryCards .adult-lab-status{display:inline-flex;margin:8px 8px 0 0}
+#adultLaboratoryCards .lab-picker label{display:block;margin-bottom:8px}
+#adultLaboratoryCards .lab-picker .lab-check{display:flex}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]){--section-ink:#203B31;--section-bg:#F8FBF9;--section-border:#D2E1D8;--section-link:#006B47}
+html[data-sipapi-theme="dark"] #formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]){--section-ink:#EDF4EF;--section-bg:#253E33;--section-border:#557567;--section-link:#9ACDB0}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){background:var(--section-bg)!important;color:var(--section-ink)!important;border-color:var(--section-border)!important}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) .btn-outline-primary{color:var(--section-link)!important;border-color:var(--section-link)!important}
+#adultTabs button[aria-selected=true]{background:#006B47;color:white;border-color:#006B47}
+/* Standalone Antropometri calculator cards only. */
+#calculatorGroups .calculator-card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 10px;align-items:center;padding:14px;min-height:90px;border-radius:13px;border:1px solid var(--emerald-border);background:var(--emerald-card);color:var(--emerald-text);box-shadow:0 2px 8px #182a2010}
+#calculatorGroups .calculator-mark{grid-row:1/3;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:var(--emerald-soft)!important;color:var(--emerald-link)!important;font-size:1.2rem;font-weight:750}
+#calculatorGroups .calculator-name,#calculatorGroups .calculator-description{grid-column:2;min-width:0;overflow-wrap:anywhere}
+#calculatorGroups .calculator-card[aria-pressed=true]{border-color:var(--emerald-link);box-shadow:0 0 0 2px var(--emerald-link)}
+#calculatorCards .calculator-card{border-color:var(--emerald-border);background:var(--emerald-card);color:var(--emerald-text);border-left-color:var(--emerald-link)}
+#basicImt .metric,#dynamicResults td:nth-child(2){font-weight:750;font-size:1.3rem;color:var(--emerald-link)!important}
+#basicImt .metric{font-size:2rem}
+#comparisonDetails{margin-top:12px;border:1px solid var(--emerald-border);border-radius:12px;padding:10px}
+.chart-zoom-control{min-height:44px;margin:4px 0;background:#006B47!important;color:#fff!important;border-color:#006B47!important;border-radius:8px}
+.chart-zoom-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.chart-zoom-wrap[data-chart-expanded="true"] canvas{width:900px!important;max-width:none!important;height:auto!important}
+/* Responsive changes only; never target ADIME anthropometric controls. */
+@media (max-width:760px){
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.wrap,.layout,.fields,.grid,.panel,.card,.content,.filter-row,.tablewrap,.table-responsive,.table-wrap){min-width:0;max-width:100%}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.tablewrap,.table-responsive,.table-wrap){overflow-x:auto}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,summary){min-height:44px;max-width:100%;font-size:16px}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.actions,.tabs,.dialog-actions,.row,.topbar){flex-wrap:wrap;min-width:0}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.fields,.formgrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+ html:root body:has(#sidebar) > a[href="/"]{position:static!important;display:block;text-align:center;border-radius:0!important;min-height:44px}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) #foodSuggestions button{display:block;width:100%;text-align:left;white-space:normal}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) #foodSuggestions{max-height:320px;overflow-y:auto}
+ html:root #sipapi-main-nav #sipapi-menu-toggle{min-height:44px}
+ #adultTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));gap:5px}
+ #adultTabs button{min-height:44px;padding:7px;font-size:.82rem;white-space:normal}
+ #adultLaboratoryCards :is(button,input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;font-size:16px}
+ #adultLaboratoryCards .adult-lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #adultLaboratoryCards .adult-lab-grid label:first-child{grid-column:1/-1}
+ #adultLaboratoryCards .lab-definition-grid label:first-child{grid-column:auto}
+ #adultLaboratoryCards .adult-lab-row{padding:10px}
+ #formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) :is(input:not([type=checkbox]),select,textarea,button){min-height:44px;font-size:16px}
+ #calculatorGroups .calculator-card{grid-template-columns:1fr;grid-template-rows:auto auto auto;align-items:start;min-height:120px;gap:5px;padding:10px}
+ #calculatorGroups .calculator-mark,#calculatorGroups .calculator-name,#calculatorGroups .calculator-description{grid-column:1;grid-row:auto}
+}
+}
+@media print{.chart-zoom-control{display:none!important}.chart-zoom-wrap[data-chart-expanded="true"] canvas{width:100%!important;max-width:100%!important;height:auto!important}}
+html:root #sipapiTheme{font-size:1.2rem!important;min-width:44px;min-height:44px;width:auto!important;line-height:1!important;padding:8px!important;text-align:center!important}
+</style><script id="sipapi-emerald-input">
+(()=>{function apply(root){const inputs=root.matches?.('input[type="number"]')?[root]:[...root.querySelectorAll?.('input[type="number"]')||[]];for(const el of inputs){if(el.hasAttribute('inputmode')||el.id==='bbDewasa'||el.id==='tbDewasa')continue;if(el.closest('#formDewasa')&&!el.closest('#adultLaboratoryCards,[data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]'))continue;/* Native numeric keyboard; do not restrict negative, decimal, exponent, or validation semantics. */if(el.min!==''&&Number(el.min)>=0)el.inputMode=el.step==='any'||el.step.includes('.')?'decimal':'numeric';}}document.addEventListener('DOMContentLoaded',()=>{apply(document.body);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)apply(n);}).observe(document.body,{childList:true,subtree:true});});})();
+</script></head>
 <body>
 <div class="shell">
 <header class="top"><a class="brand" href="/" style="text-decoration:none;color:inherit" aria-label="Halaman utama SI-PAPI GIZI"><span class="mark" aria-hidden="true">+</span><div>SI-PAPI GIZI<span class="sub">Sistem Informasi Pelayanan Asuhan dan Produksi Instalasi Gizi</span></div></a><small>Portal pengguna</small></header>
@@ -222,6 +323,14 @@ html[data-sipapi-theme="dark"] :is(.users-table td,.users-table th){border-color
 <div class="footnote">Belum memiliki akun? Hubungi administrator.</div>
 </section>
 </main>
+<main id="serverSessionPage" class="main" hidden>
+<section class="login" aria-labelledby="serverSessionTitle">
+<h2 id="serverSessionTitle">Sesi browser</h2>
+<p id="serverSessionMessage" role="status" aria-live="polite">Memeriksa sesi server…</p>
+<button id="continueBrowserSession" class="btn full" type="button" hidden>Lanjutkan ke Dashboard</button>
+<button id="logoutBrowserSession" class="btn full logout" style="margin-top:10px" type="button" hidden>Logout</button>
+<button id="retryBrowserSession" class="btn full" style="margin-top:10px" type="button" hidden>Periksa kembali</button>
+</section></main>
 <main id="dashboard" class="dashboard" hidden>
 <div class="greeting"><div><span id="role" class="role"></span><h1>Selamat datang, <span id="userName"></span></h1><p id="userUnit"></p></div><button type="button" class="btn logout" id="logout">Logout</button></div>
 <div id="sectionTabs" class="section-tabs" hidden><button id="tabApps" class="tab-btn selected" type="button" aria-pressed="true">Aplikasi</button><button id="tabUsers" class="tab-btn" type="button" aria-pressed="false" hidden>Manajemen Pengguna</button><button id="tabDashboard" class="tab-btn" type="button" hidden disabled>Dashboard</button></div>
@@ -249,7 +358,7 @@ html[data-sipapi-theme="dark"] :is(.users-table td,.users-table th){border-color
 <section id="adminSection" hidden>
 <div class="manage-head"><div><h2>Manajemen Pengguna</h2><p>Kelola profil, status akun, dan akses aplikasi.</p></div><button type="button" class="btn" id="addUser" disabled>+ Tambah pengguna</button></div>
 <div class="stats"><div class="stat"><strong id="statAll">–</strong><span>Total pengguna</span></div><div class="stat"><strong id="statActive">–</strong><span>Aktif</span></div><div class="stat"><strong id="statInactive">–</strong><span>Nonaktif</span></div></div>
-<div id="manageInstalasi" hidden class="manage-head"><div><h3>Pengaturan Instalasi Gizi</h3><p>Master ruangan, standar suhu, referensi klinis, dan riwayat aktivitas.</p></div><a class="btn" href="/apps/instalasi?page=admin">Kelola master dan batas suhu</a><a class="btn" id="manageAnthro" hidden href="/apps/instalasi?page=antropometri_admin">Kelola antropometri</a><a class="btn" id="manageClinicalReferences" hidden href="/apps/clinical-references">Referensi lab &amp; eNCPT</a></div>
+<div id="manageInstalasi" hidden class="manage-head"><div><h3>Pengaturan Instalasi Gizi</h3><p>Master ruangan, standar suhu, referensi klinis, dan riwayat aktivitas.</p></div><a class="btn" href="/apps/instalasi?page=admin">Kelola master dan batas suhu</a><a class="btn" id="manageAnthro" hidden href="/apps/instalasi?page=antropometri_admin">Kelola antropometri</a><a class="btn" id="manageClinicalReferences" hidden href="/apps/clinical-references">Manajemen eNCPT</a><a class="btn" id="manageLaboratory" hidden href="/apps/instalasi?page=lab_admin">Manajemen Pemeriksaan Laboratorium</a></div>
 <div id="mealplanAdmin" class="manage-head" hidden><div><h3>Hak akses Meal Plan</h3><p>Izin individual untuk setiap pengguna.</p></div><a class="btn" href="/apps/mealplan-access">Atur izin Meal Plan</a></div>
 <div class="admin-box"><h3>Manajemen Tampilan Menu</h3><p>Visibilitas menu saja; hak akses API tetap berlaku.</p><div id="uiMenuFields" class="field-grid"></div><button type="button" class="table-btn" id="uiMenuLoad">Muat pengaturan</button> <button type="button" class="btn" id="uiMenuSave" disabled>Simpan tampilan</button><p id="uiMenuStatus" role="status"></p></div><div id="adminBanner" class="admin-banner" hidden></div>
 <div class="admin-box"><div class="filters"><input id="userSearch" type="search" placeholder="Cari nama, username, email, atau unit..." aria-label="Cari pengguna"><select id="userFilter" aria-label="Filter status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select><button type="button" class="table-btn" id="refreshUsers">Muat ulang</button></div>
@@ -307,21 +416,26 @@ async function usernameApi(path,body,uid=auth?.currentUser?.uid||''){
 const rememberPreference=()=>{try{return localStorage.getItem('sipapi.remember')==='true'&&sessionStorage.getItem('sipapi.sessionOnly')!=='true';}catch{return false;}};
 async function ensureSession(user,force=false,intent='renew'){
   if(!user||auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
-  if(!force)try {const current=await backend('/api/session','GET',{},user.uid);if(current.uid===user.uid)return;throw Object.assign(new Error('Akun berubah.'),{status:409});}catch(e){if(e.status!==401)throw e;}
+  if(!force)try {const current=await backend('/api/session','GET',{},user.uid);if(current.uid===user.uid){portalSession=current;return;}throw Object.assign(new Error('Akun berubah.'),{status:409});}catch(e){if(e.status!==401)throw e;}
   const idToken=await user.getIdToken(true);
   if(auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah. Masuk kembali.');
   const result=await backend('/api/session','POST',{idToken,remember:rememberPreference(),expectedUid:user.uid,intent},user.uid);
   if(result.uid!==user.uid||auth.currentUser?.uid!==user.uid)throw new Error('Akun berubah.');
+  portalSession=result;
 }
 async function revokeSession(user){
  if(!user)return backend('/api/logout','POST',{},'');
  let idToken;try{idToken=await user.getIdToken();}catch{}
- return backend('/api/logout','POST',{expectedUid:user.uid,...(idToken?{idToken}:{})},user.uid);
+ const stamp=portalSession?.uid===user.uid?portalSession:null;
+ const result=await backend('/api/logout','POST',{expectedUid:user.uid,...(Number.isInteger(stamp?.authTime)?{expectedAuthTime:stamp.authTime}:{}),...(idToken?{idToken}:{})},user.uid);
+ if(result.revoked===true&&stamp)publishLogout(stamp);
+ return result;
 }
 
 const get = id => document.getElementById(id);
 const form = get('loginForm'), fields = ['email','password','togglePassword','reset','submit','rememberDevice','googleLogin'].map(get);
 const notice = get('setupNotice');
+let portalSession=null;
 let auth, db, profile = null, currentListener = null, generation = 0, logoutInProgress = false, pendingUsernameUid = null, explicitLogin = false;
 const message = (text, ok=false) => { get('message').textContent=text; get('message').classList.toggle('ok',ok); };
 function googleLoginMessage(code){
@@ -339,8 +453,56 @@ function googleLoginMessage(code){
  };
  return Object.hasOwn(messages,code)?messages[code]+' ('+code+')':'Masuk Google gagal. Coba kembali atau hubungi administrator.';
 }
-function page(name) { for(const id of ['loading','loginPage','dashboard']) get(id).hidden = id !== name; }
+function page(name) { for(const id of ['loading','loginPage','serverSessionPage','dashboard']) get(id).hidden = id !== name; }
 function setFormBusy(busy) { fields.forEach(el=>el.disabled=busy); }
+// Firebase session persistence can be per-tab, but the HttpOnly cookie is browser-wide.
+// A missing Firebase client is not proof of server logout.
+const logoutSignalKey='sipapi.logout.event.v1';
+const eventMatches=(a,b)=>a&&b&&a.uid===b.uid&&a.authTime===b.authTime&&Number.isInteger(a.authTime);
+function reloadPortalSession(fragment){history.replaceState(null,'',location.pathname+location.search+'#'+fragment);location.reload();}
+function publishLogout(stamp){if(!Number.isInteger(stamp?.authTime))return;try{localStorage.setItem(logoutSignalKey,JSON.stringify({uid:stamp.uid,authTime:stamp.authTime,at:Date.now()}));}catch{}}
+window.addEventListener('storage',e=>{
+ if(e.key!==logoutSignalKey)return;
+ try{if(eventMatches(portalSession,JSON.parse(e.newValue))){page('loading');reloadPortalSession('sesi-berakhir');}}catch{}
+});
+let browserSession=null,browserLogoutBusy=false;
+async function showCookieSession(stamp,allowLogin=true){
+ browserSession=null;portalSession=null;
+ page('serverSessionPage');setFormBusy(true);
+ const msg=get('serverSessionMessage'),cont=get('continueBrowserSession'),out=get('logoutBrowserSession'),retry=get('retryBrowserSession');
+ cont.hidden=out.hidden=retry.hidden=true;
+ msg.textContent='Memeriksa sesi server…';
+ try{
+  const current=await backend('/api/session','GET',{},'');
+  if(stamp!==generation||(allowLogin&&auth?.currentUser))return;
+  if(typeof current.uid!=='string'||!Number.isInteger(current.authTime))throw Error('Sesi belum terverifikasi.');
+  browserSession=portalSession=current;
+  msg.textContent='Sesi akun masih aktif di browser ini. Lanjutkan bekerja di tab ini, atau Logout untuk mengakhiri sesi pada semua tab yang memakai sesi ini.';
+  cont.hidden=out.hidden=false;
+ }catch(e){
+  if(stamp!==generation||(allowLogin&&auth?.currentUser))return;
+  if(e.status===401||e.status===403){
+   page('loginPage');setFormBusy(!allowLogin);
+   if(location.hash==='#sesi-berakhir'){history.replaceState(null,'',location.pathname+location.search);message('Sesi telah berakhir. Silakan masuk kembali.',true);}
+  }else{msg.textContent='Sesi server belum dapat diverifikasi. Periksa koneksi sebelum masuk atau keluar.';retry.hidden=false;}
+ }
+}
+get('continueBrowserSession').onclick=()=>location.assign('/apps/instalasi?page=home');
+get('retryBrowserSession').onclick=()=>location.reload();
+get('logoutBrowserSession').onclick=async()=>{
+ if(browserLogoutBusy||!browserSession)return;
+ const stamp=browserSession;browserLogoutBusy=true;
+ const button=get('logoutBrowserSession');button.disabled=true;
+ try{
+  const result=await backend('/api/logout','POST',{expectedUid:stamp.uid,expectedAuthTime:stamp.authTime},stamp.uid);
+  if(result.revoked!==true)throw Error('unconfirmed');
+  publishLogout(stamp);reloadPortalSession('sesi-berakhir');
+ }catch(e){
+  if(e.status===409){reloadPortalSession('sesi-berubah');return;}
+  get('serverSessionMessage').textContent='Logout belum terkonfirmasi. Coba kembali saat koneksi normal; jangan tinggalkan perangkat bersama.';
+ }finally{browserLogoutBusy=false;button.disabled=false;}
+};
+
 const ANTHRO_LINKS=[
  ['anthroAllBtn','accessAsuhan','/apps/instalasi?page=antropometri'],
  ['anthroImtBtn','accessAsuhan','/apps/instalasi?page=antropometri&category=imt'],
@@ -370,7 +532,7 @@ async function catalogFor(u){try{const r=await backend('/api/ui-settings','POST'
 
 async function refreshMealplanAccess(user){get('mealplanCard').hidden=true;get('mealplanAdmin').hidden=true;try{const r=await backend('/api/mealplan/access','GET',{},user.uid);if(auth.currentUser?.uid!==user.uid||!profile)return;get('mealplanCard').hidden=!(r.enabled&&r.allowed&&menuConfig.menus?.mealplan!==false);get('mealplanAdmin').hidden=!(r.enabled&&r.admin);}catch{/* Optional module fails closed without affecting portal. */}}
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
-function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true);get('manageClinicalReferences').hidden=!(p.role==='admin'&&p.accessAsuhan===true&&p.readOnlyAsuhan!==true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?(p.readOnlyApp2?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); refreshMealplanAccess(user); refreshMenuSettings(user); }
+function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true);get('manageClinicalReferences').hidden=!(p.role==='admin'&&p.accessAsuhan===true&&p.readOnlyAsuhan!==true);get('manageLaboratory').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?(p.readOnlyApp2?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); refreshMealplanAccess(user); refreshMenuSettings(user); }
 get('togglePassword').onclick=()=>{const p=get('password'),show=p.type==='password'; p.type=show?'text':'password'; get('togglePassword').textContent=show?'Tutup':'Lihat'; get('togglePassword').setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');};
 const configReady = ['apiKey','authDomain','projectId','appId'].every(k=>typeof firebaseConfig[k]==='string'&&firebaseConfig[k].trim()&&!firebaseConfig[k].startsWith('GANTI_'));
 if(configReady){
@@ -516,7 +678,7 @@ if(configReady){
       const stamp=++generation;get('password').value='';
       if(currentListener){currentListener();currentListener=null;}
       resetDashboard();
-      if(!user){if(stamp!==generation)return;page('loginPage');setFormBusy(false);return;}
+      if(!user){if(stamp!==generation)return;await showCookieSession(stamp);return;}
       if(pendingUsernameUid&&user.uid!==pendingUsernameUid){await deny('Username atau password tidak valid.');return;}
       const intent=explicitLogin?'login':'renew';explicitLogin=false;message('');page('loading');
       try{
@@ -524,15 +686,15 @@ if(configReady){
         const snap=await F.getDocFromServer(reference);
         if(stamp!==generation)return;
         if(!snap.exists()||!profileValid(snap.data())){await deny('Akun belum memiliki profil aktif. Hubungi administrator.');return;}
-        await ensureSession(user,true,intent);if(stamp!==generation)return;showDashboard(user,snap.data());openNavigationDestination();
+        await ensureSession(user,true,intent);if(stamp!==generation)return;showDashboard(user,snap.data());const hadDestination=!!location.hash;openNavigationDestination();if(intent==='login'&&!hadDestination&&dashboardAllowed(profile)){location.assign('/apps/instalasi?page=home');return;}
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
-          if(next.metadata.fromCache){profile=null;showNewApps(null,true);window.portalAdminReset?.();get('app2Btn').disabled=true;get('manageInstalasi').hidden=true;get('manageAnthro').hidden=true;get('manageClinicalReferences').hidden=true;get('app2Status').textContent='Menunggu verifikasi server…';return;}
+          if(next.metadata.fromCache){profile=null;showNewApps(null,true);window.portalAdminReset?.();get('app2Btn').disabled=true;get('manageInstalasi').hidden=true;get('manageAnthro').hidden=true;get('manageClinicalReferences').hidden=true;get('manageLaboratory').hidden=true;get('app2Status').textContent='Menunggu verifikasi server…';return;}
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());openNavigationDestination(false);
         },e=>{if(stamp!==generation)return;if(e.code==='permission-denied')deny('Akses profil tidak lagi tersedia. Masuk kembali.');else{resetDashboard();page('loginPage');setFormBusy(false);message('Profil belum dapat diverifikasi. Muat ulang saat koneksi normal.');}});
-      }catch(e){if(stamp!==generation)return;if(e.status===401||e.status===403||e.status===409||e.code==='permission-denied')await deny('Sesi habis atau akses akun tidak lagi tersedia. Masuk kembali.');else{page('loginPage');setFormBusy(false);message('Verifikasi server belum tersedia. Muat ulang setelah koneksi normal.');}}
+      }catch(e){if(stamp!==generation)return;if(e.status===401||e.status===403||e.status===409||e.code==='permission-denied')await deny('Sesi habis atau akses akun tidak lagi tersedia. Masuk kembali.');else{page('serverSessionPage');get('serverSessionMessage').textContent='Verifikasi server belum tersedia. Muat ulang setelah koneksi normal.';get('retryBrowserSession').hidden=false;get('continueBrowserSession').hidden=true;get('logoutBrowserSession').hidden=true;}}
     });
     form.addEventListener('submit',async e=>{
       e.preventDefault();message('');setFormBusy(true);
@@ -591,7 +753,7 @@ if(configReady){
       };
     }
 
-  } catch(error) {page('loginPage');notice.hidden=false;notice.textContent='Firebase tidak dapat dimuat atau dikonfigurasi. Periksa internet dan firebaseConfig.';setFormBusy(true);}
+  } catch(error) {page('serverSessionPage');notice.hidden=false;notice.textContent='Firebase tidak dapat dimuat atau dikonfigurasi. Periksa internet dan firebaseConfig.';await showCookieSession(++generation,false);}
 }
 </script>
 </body>

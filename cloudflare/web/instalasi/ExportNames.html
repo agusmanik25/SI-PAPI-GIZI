@@ -1,0 +1,35 @@
+<script id="sipapi-export-names">
+(()=>{'use strict';
+ const datePattern=/^\d{4}-\d{2}(?:-\d{2})?$/;
+ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ function period(a,b){if(datePattern.test(a||'')&&datePattern.test(b||''))return a===b?a:a+'_sd_'+b;return datePattern.test(a||'')?a:datePattern.test(b||'')?b:today();}
+ function make(base,ext,range=''){base=String(base||'SI-PAPI-Laporan').replace(/\.(pdf|xlsx)$/i,'');return base+(range?'_'+range:/\d{4}-\d{2}(?:-\d{2})?$/.test(base)?'':'_'+today())+'.'+ext;}
+ function normalize(value,ext){
+  const s=String(value??'').trim().replace(/\.(pdf|xlsx)$/i,'').trim();
+  if(!s||s.length>120||/[<>:"/\\|?*\u0000-\u001f\u007f]/.test(s)||/^\.|[. ]$/.test(s)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)||/\.(pdf|xlsx)$/i.test(s))return null;
+  return s+'.'+ext;
+ }
+ function choose(base,ext,range=''){
+  if(!['pdf','xlsx'].includes(ext))return null;
+  const def=make(base,ext,range);
+  if(typeof window.prompt!=='function')return def;
+  const value=window.prompt('Nama file '+ext.toUpperCase()+' (hindari nama pasien atau No. RM). Ubah jika diperlukan; Batal untuk membatalkan ekspor.',def.slice(0,-ext.length-1));
+  if(value===null)return null;
+  const result=normalize(value,ext);
+  if(!result){window.alert?.('Nama file tidak valid. Gunakan nama sederhana tanpa pemisah folder atau karakter terlarang.');return null;}
+  return result;
+ }
+ let pendingRestore=null;
+ function print(base,range=''){
+  pendingRestore?.();
+  const name=choose(base,'pdf',range);if(!name)return false;
+  const original=document.title;
+  document.title=name.slice(0,-4);
+  const restore=()=>{if(document.title===name.slice(0,-4))document.title=original;window.removeEventListener?.('afterprint',restore);if(pendingRestore===restore)pendingRestore=null;};pendingRestore=restore;
+  window.addEventListener?.('afterprint',restore,{once:true});
+  try{window.print();}catch(e){restore();throw e;}
+  return true;
+ }
+ window.SIPAPI_EXPORT_NAME=Object.freeze({choose,normalize,make,period,print,restore:()=>pendingRestore?.()});
+})();
+</script>
