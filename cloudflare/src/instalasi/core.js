@@ -338,7 +338,7 @@ function childRecord_(input,actor){
  d.diagnosisGizi=diagnosis.join(' | ');
  d.nutrisionis=recorderName_(actor,'Nutrisionis');d.usia=Math.floor(age.months/12);d.usiaBulan=age.months;d.usiaHari=age.days;
  d.pediatricEstimate=childEstimate_(input.pediatric||{},age,d.jenisKelamin==='Laki - Laki'?'M':'F',d.bb,d.tb);
- d.pediatricEstimate.anthro=childAnthro({age,sex:d.jenisKelamin==='Laki - Laki'?'M':'F',kg:d.bb,cm:d.tb,measure:d.measure,eligible:input.anthroEligible===true});
+ d.pediatricEstimate.anthro=childAnthro({age,sex:d.jenisKelamin==='Laki - Laki'?'M':'F',kg:d.bb,cm:d.tb,measure:d.measure,eligible:input.anthroEligible===true,workflowMode:d.pediatricEstimate.workflowMode});
  // Persist manual documentation separately so the report/export retains its original semantics.
  // N/O are a readable projection of this pair and the server-computed snapshot, never a second calculation.
  d.pediatricEstimate.documentation={manualStatus:d.statusGizi,manualSource:d.statusSource};
