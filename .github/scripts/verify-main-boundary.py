@@ -29,6 +29,9 @@ HELD_FLAGS = (
 # from the exact configuration merged in PR #13. Diagnosis flags stay held.
 ACTIVATION_BASE_SHA256 = "7debde5620c4d90e4b08dbe84db6fd56b7f3690f26b313279d04d61b4632662f"
 ACTIVATION_FLAG = "ANAK_REMAJA_PRODUCTION_ENABLED"
+# Third one-way approval: enable personal diagnosis history (both flags together).
+HISTORY_BASE_SHA256 = "f35251cec345a510edeee23925c20f15b188fced39ecdcda046e1f74b2bd42c7"
+HISTORY_FLAGS = ("DIAGNOSIS_HISTORY_ENABLED", "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED")
 FIREBASE_BLOCK = rb"(?ms)^const firebaseConfig\s*=\s*\{.*?^\};"
 PROD_PROJECT = "si-papigizi"
 PROD_WORKER = "si-papi-gizi"
@@ -68,6 +71,14 @@ def canonical_config(cfg):
 
 def verify_config_boundary(before, after):
     if before == after:
+        return
+    if hashlib.sha256(before).hexdigest() == HISTORY_BASE_SHA256:
+        expected = parse_config(before)
+        for flag in HISTORY_FLAGS:
+            require(expected.get("vars", {}).get(flag) == "false", "Basis aktivasi tidak valid.")
+            expected["vars"][flag] = "true"
+        require(canonical_config(parse_config(after)) == canonical_config(expected),
+                "File dilindungi berubah: " + WRANGLER + " (hanya aktivasi riwayat diagnosis yang disetujui).")
         return
     if hashlib.sha256(before).hexdigest() == ACTIVATION_BASE_SHA256:
         expected = parse_config(before)

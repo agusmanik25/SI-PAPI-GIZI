@@ -97,6 +97,24 @@ class GuardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.verify_config_boundary(before, raw(active))
 
+    def test_history_activation_only(self):
+        before = raw(self.allowed)
+        active = copy.deepcopy(self.allowed)
+        for flag in guard.HISTORY_FLAGS:
+            active["vars"][flag] = "true"
+        with patch.object(guard, "HISTORY_BASE_SHA256",
+                          hashlib.sha256(before).hexdigest()):
+            guard.verify_config_boundary(before, raw(active))
+            for key, value in ((guard.HISTORY_FLAGS[0], "false"),
+                               (guard.HISTORY_FLAGS[1], True),
+                               ("APP_ORIGIN", "https://staging.example")):
+                bad = copy.deepcopy(active)
+                bad["vars"][key] = value
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    guard.verify_config_boundary(before, raw(bad))
+        with self.assertRaises(ValueError):
+            guard.verify_config_boundary(before, raw(active))
+
     def test_wrong_baseline(self):
         with self.assertRaises(ValueError):
             guard.verify_config_boundary(self.before + b" ", raw(self.allowed))
