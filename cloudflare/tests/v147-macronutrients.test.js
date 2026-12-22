@@ -65,7 +65,7 @@ test('macro actual browser engine and event handlers: conversions, changing ener
 });
 test('macro: UI submits settings only; stored details are text, print and export use saved snapshot',()=>{
  const h=readFileSync(new URL('../web/instalasi/IndexAsuhan.html',import.meta.url),'utf8');
- assert.match(h,/const formData = \{\s*macro,/);assert.match(h,/\.\.\.estimateFields\(r\.estimasi\)/);assert.match(h,/\.\.\.estimateValues\(i\.estimasi\)/);assert.match(h,/dd\.textContent=String\(value\?\?'—'\)/);
+ assert.match(h,/const formData = \{\s*macro,/);assert.match(h,/new Map\(estimateFields\(r\.estimasi\)\)/);assert.match(h,/\.\.\.estimateValues\(i\.estimasi\)/);assert.match(h,/n\.textContent=v==null\|\|v===''[?]'—':String\(v\)/);
  assert.match(h,/if\(!preview\.balanced\)throw Error/);
 });
 

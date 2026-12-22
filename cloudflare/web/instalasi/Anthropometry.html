@@ -112,7 +112,7 @@ html[data-sipapi-theme="dark"] #anthroModes .btn[aria-pressed="true"]{background
 <h2 id="calculatorMenuTitle" tabindex="-1">Pilih kalkulator</h2>
 <div id="calculatorGroups" class="calculator-grid" role="group" aria-label="Kategori kalkulator"></div>
 <div id="calculatorFilters" class="panel section-space" hidden><h3 id="calculatorGroupTitle" tabindex="-1"></h3><div class="fields"><div class="field"><label for="methodSexHome">Jenis kelamin</label><select id="methodSexHome"><option value="">Semua</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option><option value="unspecified">Tidak dinyatakan</option></select></div><div class="field"><label for="methodSearchHome">Cari rumus</label><input id="methodSearchHome" type="search" autocomplete="off"></div></div></div>
-<p id="homeMethodStatus" role="status" class="hint"></p><div id="calculatorCards" class="calculator-grid"></div>
+<p id="homeMethodStatus" role="status" class="hint"></p><div id="compactPicker" class="field" hidden><label for="compactMethod">Rumus / metode</label><select id="compactMethod"><option value="">Pilih rumus</option></select></div><div id="calculatorCards" class="calculator-grid" hidden></div>
 </section>
 <div id="calculatorWorkbar" class="calculator-workbar" hidden>
 <div><h2 id="calculatorTitle" tabindex="-1"></h2><p>Gunakan pengukuran baru saat berganti pasien. Perubahan kategori, jenis kelamin, atau usia juga membersihkan isian dan perbandingan.</p></div>
@@ -254,12 +254,12 @@ const calculatorMeta=new Map([
 ]);
 function chooseCalculatorGroup(group){
  homeGroup=group;$('methodSexHome').value='';$('methodSearchHome').value='';
- renderCalculatorCards();$('calculatorGroupTitle').focus();
+ renderCalculatorCards();$('compactMethod')?.focus?.();
 }
 function renderCalculatorCards(){
  const grid=$('calculatorCards'),groups=$('calculatorGroups');grid.replaceChildren();groups.replaceChildren();
  const allMethods=[...methods,...registryCards.filter(m=>!methods.some(a=>a.id===m.id))];
- const card=(host,title,sub,kind,action)=>{const b=document.createElement('button');b.type='button';b.className='calculator-card';b.dataset.kind=kind;for(const [c,t] of [['calculator-name',title],['calculator-description',sub]]){const e=document.createElement('span');e.className=c;e.textContent=t;b.append(e)}b.addEventListener('click',action);host.append(b);return b;};
+ const card=(host,title,sub,kind,action)=>{const b=document.createElement('button');b.type='button';b.className='calculator-card';b.dataset.kind=kind;if(host===groups){const mark=document.createElement('span');mark.className='calculator-mark';mark.setAttribute('aria-hidden','true');mark.textContent=({imt:'▦',bb:'⚖',tb:'↕',gizi:'♥',all:'▤'})[kind]||'ƒ';b.append(mark);}for(const [c,t] of [['calculator-name',title],['calculator-description',sub]]){const e=document.createElement('span');e.className=c;e.textContent=t;b.append(e)}b.addEventListener('click',action);host.append(b);return b;};
  const groupKeys=[...new Set([...categories.slice(0,4),...allMethods.map(m=>m.category),''])];
  for(const g of groupKeys){const meta=calculatorMeta.get(g)||{kind:'other',name:g};const count=allMethods.filter(m=>!g||m.category===g).length;const sub=count+' metode'+(g===categories[0]||g===''?' · IMT dasar':'');const b=card(groups,meta.name,sub,meta.kind,()=>chooseCalculatorGroup(g));b.setAttribute('aria-pressed',String(homeGroup===g));}
  $('calculatorFilters').hidden=homeGroup===null;
@@ -490,5 +490,39 @@ function demographicFilterChanged(){
 }
 for(const id of ['categoryFilter','sexFilter','ageFilter'])$(id).addEventListener('change',demographicFilterChanged);
 $('formulaBackCalculator').addEventListener('click',returnToCalculatorMenu);$('simulationBackCalculator').addEventListener('click',returnToCalculatorMenu);$('clinicalTab').addEventListener('click',()=>setMode('clinical'));$('simulationTab').addEventListener('click',()=>setMode('simulation'));$('formulaTab').addEventListener('click',()=>setMode('formula'));
-if(new URLSearchParams(location.search).get('page')==='rumus'){setMode('formula');$('anthroModes').hidden=true;document.querySelector('main .intro h1').textContent='Katalog Rumus dan Referensi';document.querySelector('main .intro p').textContent='Rumus dan referensi. Status validasi tetap mengikuti versi metode.';}else{$('formulaTab').hidden=true;renderCalculatorCards();syncCalculatorView();loadMethods();}
+if(new URLSearchParams(location.search).get('page')==='rumus'){setMode('formula');$('anthroModes').hidden=true;document.querySelector('main .intro h1').textContent='Katalog Rumus dan Referensi';document.querySelector('main .intro p').textContent='Rumus dan referensi. Status validasi tetap mengikuti versi metode.';}else{document.querySelector('main.wrap').id='anthroWorkspace';$('formulaTab').hidden=true;if(homeGroup===null)homeGroup=categories[0];renderCalculatorCards();syncCalculatorView();loadMethods();}
+</script>
+<style>
+@media screen{
+#anthroWorkspace .intro p{display:none}#anthroWorkspace #calculatorMenu{padding:0}
+#anthroWorkspace #calculatorMenuTitle{font-size:1rem;margin:0 0 8px}
+#anthroWorkspace #calculatorGroups{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#anthroWorkspace #calculatorGroups .calculator-card{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start!important;text-align:left!important;width:100%!important;min-width:0;min-height:56px;padding:8px;gap:8px;box-shadow:none;border:1px solid var(--line);border-radius:12px}
+#anthroWorkspace #calculatorGroups .calculator-card[aria-pressed=true]{background:var(--teal-dark);color:white}
+#anthroWorkspace #calculatorGroups .calculator-card[aria-pressed=true] .calculator-name{color:white}
+#anthroWorkspace #calculatorGroups .calculator-description{display:none}
+#anthroWorkspace #calculatorGroups .calculator-mark{display:grid!important;flex:0 0 32px;width:32px;min-width:32px;height:32px;border-radius:8px;padding:0;font-size:1.1rem}
+#anthroWorkspace #calculatorGroups .calculator-card[aria-pressed=true]{border-color:#8bc5ad;box-shadow:inset 0 0 0 1px #8bc5ad}
+@media(max-width:850px){#anthroWorkspace #calculatorGroups{grid-template-columns:repeat(2,minmax(0,1fr))}#anthroWorkspace #calculatorGroups [data-kind="all"]{grid-column:1/-1}}
+#anthroWorkspace #calculatorFilters{padding:10px 12px;margin:8px 0}
+#anthroWorkspace #calculatorGroupTitle{display:none}#anthroWorkspace #calculatorFilters .field{margin:0}
+#anthroWorkspace #calculatorCards[hidden]{display:none!important}
+#anthroWorkspace #compactPicker{margin:4px 0 10px}#anthroWorkspace #compactMethod{min-height:44px}
+#anthroWorkspace #calculatorWorkbar{padding:8px 12px}#anthroWorkspace #calculatorWorkbar p{display:none}
+#anthroWorkspace #calculatorWorkbar .btn{padding:8px 12px}
+#anthroWorkspace #clinicalMode .layout,#anthroWorkspace #simulationMode .layout{gap:8px}
+#anthroWorkspace :is(#dynamicPanel,#simDetails,#basicImt) .panel{padding:12px}
+#anthroWorkspace #comparisonDetails{margin-top:8px}
+#anthroWorkspace #categoryControls{padding:10px;margin:8px 0}
+#anthroWorkspace #dynamicResults td:nth-child(2),#anthroWorkspace #simResults td:nth-child(2){font-weight:750;font-size:1.15rem;color:var(--teal-dark)}
+#anthroWorkspace #printResult{display:none!important}
+}
+</style>
+<script>
+(()=>{const select=document.getElementById('compactMethod'),list=document.getElementById('calculatorCards'),picker=document.getElementById('compactPicker'),group=document.getElementById('calculatorFilters');
+ if(!select||!list||!picker||!group)return;
+ const draw=()=>{const buttons=[...list.querySelectorAll('button')];select.replaceChildren(new Option('Pilih rumus',''));buttons.forEach((b,i)=>{const n=b.querySelector('.calculator-name'),d=b.querySelector('.calculator-description');select.append(new Option((n?.textContent||'')+' · '+(d?.textContent||''),String(i)));});picker.hidden=group.hidden;};
+ select.addEventListener('change',()=>{if(select.value==='')return;const b=list.querySelectorAll('button')[Number(select.value)];if(b)b.click();});
+ new MutationObserver(draw).observe(list,{childList:true});new MutationObserver(draw).observe(group,{attributes:true,attributeFilter:['hidden']});draw();
+})();
 </script></body></html>

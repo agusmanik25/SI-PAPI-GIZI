@@ -155,3 +155,50 @@ test('audit6 no cross-origin session requests and no legacy cookie bypass after 
  assert.equal(readOut.status,403);
  assert.ok(!ops.some(([,path])=>path==='/rpc'));
 });
+
+test('session fix: a second tab without Firebase proof uses the cookie and revokes the event for all tabs',async()=>{
+ const {a,call,login,cookie,env,ops}=harness(),raw=cookie(await login(a));
+ const current=await (await call('/api/session',{cookie:raw})).json();
+ assert.deepEqual([current.uid,current.authTime],[a.uid,a.claims.auth_time]);
+ const first=await call('/apps/instalasi?page=home',{cookie:raw});
+ assert.equal(first.status,200);assert.match(await first.text(),/sipapi\.logout\.event\.v1/);
+ const r=await call('/api/logout',{method:'POST',cookie:raw,body:{expectedUid:current.uid,expectedAuthTime:current.authTime}});
+ assert.equal(r.status,200);assert.equal((await r.json()).revoked,true);assert.match(r.headers.get('Set-Cookie'),/Max-Age=0/);
+ for(const page of ['/apps/ncp','/apps/status-gizi','/apps/instalasi?page=asuhan'])assert.equal((await call(page,{cookie:raw})).status,303);
+ for(const path of ['/api/session','/api/mealplan/access'])assert.equal((await call(path,{cookie:raw})).status,401);
+ assert.equal((await call('/api/instalasi/rpc/getAsuhanHistory',{method:'POST',cookie:raw,body:{args:[]}})).status,401);
+ assert.equal((await login(a,true,undefined,'renew')).status,401);
+ assert.equal((await login(a,true,undefined,'login')).status,401);
+ assert.ok(ops.some(([,path])=>path==='/session-policy'));
+});
+test('session fix: a stale tab cannot revoke a later login with the same UID',async()=>{
+ const {a,c,b,call,login,cookie}=harness();
+ const ca=cookie(await login(c));const newer=cookie(await login(a,true,ca));
+ assert.ok(newer);
+ assert.equal((await call('/api/logout',{method:'POST',cookie:newer,body:{expectedUid:c.uid,expectedAuthTime:c.claims.auth_time}})).status,409);
+ assert.equal((await call('/api/session',{cookie:newer})).status,200);
+ assert.equal((await call('/api/logout',{method:'POST',cookie:newer,body:{expectedUid:b.uid,expectedAuthTime:b.claims.auth_time}})).status,409);
+ assert.equal((await call('/api/session',{cookie:newer})).status,200);
+});
+test('session fix: renewal cannot establish a previously unopened authentication event',async()=>{
+ const {a,call,login,cookie}=harness();
+ assert.equal((await login(a,true,undefined,'renew')).status,401);
+ const r=await login(a,false);assert.equal(r.status,200);
+ assert.equal((await login(a,true,cookie(r),'renew')).status,200);
+});
+test('session fix: logout is POST only and origin-bound; an invalid event cannot revoke a valid session',async()=>{
+ const {a,call,login,cookie}=harness(),raw=cookie(await login(a));
+ assert.equal((await call('/api/logout',{cookie:raw})).status,405);
+ assert.equal((await call('/api/logout',{method:'POST',cookie:raw,body:{expectedUid:a.uid,expectedAuthTime:a.claims.auth_time},headers:{Origin:'https://other.test'}})).status,403);
+ assert.equal((await call('/api/logout',{method:'POST',cookie:raw,body:{expectedUid:a.uid,expectedAuthTime:'bad'}})).status,400);
+ assert.equal((await call('/api/session',{cookie:raw})).status,200);
+});
+test('session fix: protected HTML uses existing CSP nonce and public portal never receives an embedded stamp',async()=>{
+ const {a,call,login,cookie}=harness(),raw=cookie(await login(a));
+ const r=await call('/apps/instalasi?page=home',{cookie:raw}),html=await r.text();
+ const nonce=r.headers.get('Content-Security-Policy').match(/script-src 'nonce-([^']+)'/)[1];
+ assert.ok(html.includes('<script nonce="'+nonce+'">(function protectedSessionClient'));
+ assert.ok(html.includes(JSON.stringify({uid:a.uid,authTime:a.claims.auth_time})));
+ assert.equal(r.headers.get('Cache-Control'),'private, no-store, max-age=0');
+ const publicHtml=await (await call('/')).text();assert.doesNotMatch(publicHtml,/function protectedSessionClient/);
+});

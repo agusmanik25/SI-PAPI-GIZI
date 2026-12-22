@@ -9,15 +9,16 @@ const origin='https://test.example';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const nav=html=>html.match(/<header id="sipapi-main-nav">[\s\S]*?<\/header>/)?.[0];
 const full={name:'<uji>& "abc"',role:'admin',active:true,accessNcp:true,accessApp2:true,accessAsuhan:true,accessSuhu:true};
-const keys={kebutuhan:'kebutuhan',kebutuhan_admin:'kebutuhan_admin',katalog:'katalog',rumus:'rumus',home:'home',asuhan:'asuhan',antropometri:'antropometri',suhu_form:'suhu_form',suhu_grafik:'suhu_grafik',admin:'admin',antropometri_admin:'antropometri_admin'};
+const keys={database_admin:'database_admin',lab_admin:'lab_admin',kebutuhan:'kebutuhan',kebutuhan_admin:'kebutuhan_admin',katalog:'katalog',rumus:'rumus',home:'home',asuhan:'asuhan',antropometri:'antropometri',suhu_form:'suhu_form',suhu_grafik:'suhu_grafik',admin:'admin',antropometri_admin:'antropometri_admin'};
 const urls=['/apps/instalasi?page=home','/apps/ncp','/apps/status-gizi','/apps/instalasi?page=asuhan','/apps/instalasi?page=antropometri','/apps/instalasi?page=suhu_form','/apps/instalasi?page=suhu_grafik','/apps/instalasi?page=admin','/apps/instalasi?page=antropometri_admin','/#manajemen-pengguna','/#keluar'];
 test('v147 revised nav uses one shared header, exact active page, escaped identity and logo as only portal shortcut',()=>{
  for(const page of Object.keys(routes)){
-  const html=renderPage(page,navigationActor(full),'nonce-test');
+  const html=renderPage(page,{...navigationActor(full),databaseInspection:true},'nonce-test');
   const h=nav(html);assert.ok(h,page);
   for(const url of urls){if(url==='/apps/ncp')assert.ok(!h.includes('href="'+url+'"'),page+' hides NCP menu');else assert.ok(h.includes('href="'+url+'"'),page+' '+url);}
   assert.equal((h.match(/aria-current="page"/g)||[]).length,1,page);
   assert.match(h,new RegExp('href="/apps/instalasi\\?page='+keys[page]+'"[^>]*aria-current="page"'));
+  assert.match(h,/page=lab_admin"/);assert.match(h,/href="\/apps\/clinical-references"/);
   assert.match(h,/class="sipapi-brand" href="\/" aria-label="Kembali ke halaman utama SI-PAPI GIZI"/);
   assert.doesNotMatch(h,/>Portal SI-PAPI<\/a>|<!--SIPAPI_NAV-->|<uji>/);
   assert.match(h,/&lt;uji&gt;&amp; &quot;abc&quot;/);
@@ -71,7 +72,7 @@ test('v147 navigation deep links require verified profile and do not automatical
  ctx.auth.currentUser={uid:'u'};ctx.profile={active:true,role:'user'};ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tidak diberikan/);assert.equal(loads(),0);assert.equal(ctx.location.hash,'');
  ctx.profile.role='admin';ctx.location.hash='#manajemen-pengguna';ctx.openNavigationDestination();assert.equal(ctx.activeTab,'users');assert.equal(loads(),1);assert.equal(ctx.location.hash,'#manajemen-pengguna');
  ctx.location.hash='#keluar';ctx.openNavigationDestination();assert.match(nodes.dashboardMessage.textContent,/tekan tombol Logout/);assert.equal(loads(),1);assert.equal(ctx.location.hash,'');
- assert.match(s,/await ensureSession\(user,true,intent\);if\(stamp!==generation\)return;showDashboard\(user,snap.data\(\)\);openNavigationDestination\(\)/);
+ assert.match(s,/await ensureSession\(user,true,intent\);if\(stamp!==generation\)return;showDashboard\(user,snap.data\(\)\);const hadDestination=!!location.hash;openNavigationDestination\(\)/);
 });
 test('user management restores requested tab after cached Firestore snapshot resets permissions, never loads on unverified profile',()=>{
  const {s,ctx,nodes,loads,hashchange}=portalNavigationHarness();

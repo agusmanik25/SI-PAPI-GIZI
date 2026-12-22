@@ -1,0 +1,100 @@
+<style id="sipapi-emerald-mobile">
+/* Screen-only; never include this fragment in NCP. ADIME's antropometry
+   has a strict baseline boundary: no root/body/card variable changes there. */
+@media screen{
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)){--emerald-bg:#F2F7F4;--emerald-card:#FFFFFF;--emerald-border:#D2E1D8;--emerald-field:#F8FBF9;--emerald-text:#203B31;--emerald-muted:#50695C;--emerald-primary:#006B47;--emerald-link:#006B47;--emerald-soft:#E5F0E9;--bg:var(--emerald-bg);--card:var(--emerald-card);--white:var(--emerald-card);--surface:var(--emerald-card);--panel:var(--emerald-card);--ink:var(--emerald-text);--text:var(--emerald-text);--tx:var(--emerald-text);--line:var(--emerald-border);--border:var(--emerald-border);--bd:var(--emerald-border);--muted:var(--emerald-muted);--soft:var(--emerald-muted);--mu:var(--emerald-muted);--teal:var(--emerald-primary);--teal-dark:var(--emerald-primary);--green:var(--emerald-primary);--dark:var(--emerald-primary);--brand:var(--emerald-primary);--brand2:#005438;--accent:var(--emerald-primary);--ac:var(--emerald-primary);--aqua:var(--emerald-soft);--chip:var(--emerald-soft)}
+html:root:is([data-sipapi-theme="dark"],[data-theme="dark"]):not(:has(#formDewasa)):not(:has(body.report-preview)){--emerald-bg:#142520;--emerald-card:#20342C;--emerald-border:#557567;--emerald-field:#253E33;--emerald-text:#EDF4EF;--emerald-muted:#ADC8B9;--emerald-primary:#006B47;--emerald-link:#9ACDB0;--emerald-soft:#2C493A;--brand:var(--emerald-link);--brand2:var(--emerald-link);--accent:var(--emerald-link);--ac:var(--emerald-link);color-scheme:dark}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body{background:var(--emerald-bg)!important;color:var(--emerald-text)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.panel,.card,.tile,.app-card,.admin-box,.dialog,.login-card,.login-panel,.sidebar,.topbar,.section-tabs,.tablewrap,.table-responsive,.c,main>section,#needsPanel section,#recallPanel section){background:var(--emerald-card)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input:not([type=checkbox]):not([type=radio]),select,textarea,option){background:var(--emerald-field)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input,textarea)::placeholder{color:var(--emerald-muted)!important;opacity:1}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(input[type=checkbox],input[type=radio]){accent-color:#006B47}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.metric,.formula-expression,.eyebrow,.text-primary,.clinical-extras summary){color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.primary,.btn-primary,.btn.primary,.app-card .open-btn,.app-card .btn,.brandmark,#sipapiTheme){background:#006B47!important;color:#fff!important;border-color:#006B47!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button[aria-pressed="true"]:not(.danger),.tab-btn.selected,.tab-btn.active,.nav-item.active,.calculator-card[aria-pressed="true"]){background:var(--emerald-soft)!important;color:var(--emerald-text)!important;border-color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.btn.secondary,.btn-outline-secondary,.btn-outline-primary,.table-btn){background:var(--emerald-field)!important;color:var(--emerald-text)!important;border-color:var(--emerald-border)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.app-card,.app-card:nth-child(n)){border-top-color:#006B47}
+html:root body:has(#loginPage) :is(.btn:not(.logout):not(.secondary),.mark){background:#006B47!important;color:#fff!important;border-color:#006B47!important}
+html:root body:has(#loginPage) .btn:not(.logout):not(.secondary):hover:not(:disabled){background:#005438!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .app-card:nth-child(n) .icon{background:var(--emerald-soft)!important;color:var(--emerald-link)!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .hero{background:linear-gradient(145deg,#006B47,#174333)!important;color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) .hero :is(h1,h2,p){color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.sidebar,.topbar) .brandmark{background:#006B47!important;color:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.w canvas,.chartbox canvas,.chart-container canvas){background:#fff!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav){background:#006B47!important;color:#fff!important}
+html:root:is([data-sipapi-theme="dark"],[data-theme="dark"]):not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav){background:#1B3A2E!important;color:#EDF4EF!important}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) body > header:not(#sipapi-main-nav) :is(h1,a){color:white!important}
+html:root body:has(#sidebar) > a[href="/"]{background:#006B47!important;color:white!important}
+ /* Navigation override is local to pages that include this fragment; NCP keeps original server style. */
+html:root #sipapi-main-nav{--nav-bg:#006B47;--nav-ink:#fff;--nav-muted:#D9EDE3;--nav-border:#4F8E73;--nav-accent:#D9EDE3;--nav-active:#245D45;box-shadow:none}
+html:root[data-sipapi-theme="dark"] #sipapi-main-nav{--nav-bg:#1B3A2E;--nav-ink:#EDF4EF;--nav-muted:#ADC8B9;--nav-border:#557567;--nav-accent:#9ACDB0;--nav-active:#2C493A}
+html:root #sipapi-main-nav .sipapi-mark{background:#005438;color:white!important;box-shadow:none}
+html:root #sipapi-main-nav #sipapiTheme{background:#006B47!important;border-color:#83B69A!important;color:white!important}
+html:root #sipapi-main-nav :is(a,button,summary):focus-visible{outline:3px solid #D9BE96!important;outline-offset:2px}
+html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--emerald-link)!important;outline-offset:2px}
+/* ADIME: target only non-anthropometry UI. Do not style body, root, outer
+   container, all form controls, or #adultLiveIMT/#adultLiveBBI etc. */
+#adultLaboratoryCards{--lab-bg:#FFFFFF;--lab-soft:#E5F0E9;--lab-field:#F8FBF9;--lab-ink:#203B31;--lab-line:#D2E1D8;--lab-accent:#006B47;border-color:var(--lab-line);color:var(--lab-ink);min-width:0}
+html[data-sipapi-theme="dark"] #adultLaboratoryCards{--lab-bg:#20342C;--lab-soft:#2C493A;--lab-field:#253E33;--lab-ink:#EDF4EF;--lab-line:#557567;--lab-accent:#9ACDB0}
+#adultLaboratoryCards .lab-completion{font-size:.79rem;font-weight:500;margin-left:.5rem;color:var(--lab-accent);display:inline-block}
+#adultLaboratoryCards .adult-lab-row{min-width:0;background:var(--lab-bg);border:1px solid var(--lab-line);border-radius:14px;margin:12px 0;padding:14px;box-shadow:0 2px 7px #182a2010}
+#adultLaboratoryCards .adult-lab-row legend{float:none;width:auto;max-width:100%;font-size:1rem;font-weight:700;padding:0 5px;color:var(--lab-ink);overflow-wrap:anywhere}
+#adultLaboratoryCards .adult-lab-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+#adultLaboratoryCards .adult-lab-grid label{min-width:0}
+#adultLaboratoryCards .adult-lab-grid label:first-child{background:var(--lab-soft);border-radius:8px;padding:7px}
+#adultLaboratoryCards .lab-definition-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#adultLaboratoryCards .lab-definition-grid label:first-child{background:transparent;padding:0}
+#adultLaboratoryCards input:not([type=checkbox]):not([type=hidden]){background:var(--lab-field)!important;color:var(--lab-ink)!important;border-color:var(--lab-line)!important;min-width:0;width:100%}
+#adultLaboratoryCards .lab-check{display:flex;align-items:flex-start;gap:8px;margin:8px 0}
+#adultLaboratoryCards .lab-check[hidden]{display:none!important}
+#adultLaboratoryCards .lab-picker{margin:10px 0;padding:12px;border:1px solid var(--lab-line);border-radius:12px;background:var(--lab-bg);color:var(--lab-ink)}
+#adultLaboratoryCards #customLabMatches{display:grid;gap:5px;max-height:300px;overflow:auto;margin:8px 0;overscroll-behavior:contain}
+#adultLaboratoryCards #customLabMatches button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#adultLaboratoryCards :is(#adultAddLab,#manualLabAdd){background:#006B47!important;border-color:#006B47!important;color:white!important}
+#adultLaboratoryCards #adultAddLab{width:100%;min-height:44px}
+#adultLaboratoryCards .adult-lab-status{display:inline-flex;margin:8px 8px 0 0}
+#adultLaboratoryCards .lab-picker label{display:block;margin-bottom:8px}
+#adultLaboratoryCards .lab-picker .lab-check{display:flex}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]){--section-ink:#203B31;--section-bg:#F8FBF9;--section-border:#D2E1D8;--section-link:#006B47}
+html[data-sipapi-theme="dark"] #formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]){--section-ink:#EDF4EF;--section-bg:#253E33;--section-border:#557567;--section-link:#9ACDB0}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){background:var(--section-bg)!important;color:var(--section-ink)!important;border-color:var(--section-border)!important}
+#formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) .btn-outline-primary{color:var(--section-link)!important;border-color:var(--section-link)!important}
+#adultTabs button[aria-selected=true]{background:#006B47;color:white;border-color:#006B47}
+/* Standalone Antropometri calculator cards only. */
+#calculatorGroups .calculator-card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 10px;align-items:center;padding:14px;min-height:90px;border-radius:13px;border:1px solid var(--emerald-border);background:var(--emerald-card);color:var(--emerald-text);box-shadow:0 2px 8px #182a2010}
+#calculatorGroups .calculator-mark{grid-row:1/3;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:var(--emerald-soft)!important;color:var(--emerald-link)!important;font-size:1.2rem;font-weight:750}
+#calculatorGroups .calculator-name,#calculatorGroups .calculator-description{grid-column:2;min-width:0;overflow-wrap:anywhere}
+#calculatorGroups .calculator-card[aria-pressed=true]{border-color:var(--emerald-link);box-shadow:0 0 0 2px var(--emerald-link)}
+#calculatorCards .calculator-card{border-color:var(--emerald-border);background:var(--emerald-card);color:var(--emerald-text);border-left-color:var(--emerald-link)}
+#basicImt .metric,#dynamicResults td:nth-child(2){font-weight:750;font-size:1.3rem;color:var(--emerald-link)!important}
+#basicImt .metric{font-size:2rem}
+#comparisonDetails{margin-top:12px;border:1px solid var(--emerald-border);border-radius:12px;padding:10px}
+.chart-zoom-control{min-height:44px;margin:4px 0;background:#006B47!important;color:#fff!important;border-color:#006B47!important;border-radius:8px}
+.chart-zoom-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.chart-zoom-wrap[data-chart-expanded="true"] canvas{width:900px!important;max-width:none!important;height:auto!important}
+/* Responsive changes only; never target ADIME anthropometric controls. */
+@media (max-width:760px){
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.wrap,.layout,.fields,.grid,.panel,.card,.content,.filter-row,.tablewrap,.table-responsive,.table-wrap){min-width:0;max-width:100%}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.tablewrap,.table-responsive,.table-wrap){overflow-x:auto}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(button,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,summary){min-height:44px;max-width:100%;font-size:16px}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.actions,.tabs,.dialog-actions,.row,.topbar){flex-wrap:wrap;min-width:0}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) :is(.fields,.formgrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+ html:root body:has(#sidebar) > a[href="/"]{position:static!important;display:block;text-align:center;border-radius:0!important;min-height:44px}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) #foodSuggestions button{display:block;width:100%;text-align:left;white-space:normal}
+ html:root:not(:has(#formDewasa)):not(:has(body.report-preview)) #foodSuggestions{max-height:320px;overflow-y:auto}
+ html:root #sipapi-main-nav #sipapi-menu-toggle{min-height:44px}
+ #adultTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));gap:5px}
+ #adultTabs button{min-height:44px;padding:7px;font-size:.82rem;white-space:normal}
+ #adultLaboratoryCards :is(button,input:not([type=checkbox]):not([type=hidden]),select,textarea){min-height:44px;font-size:16px}
+ #adultLaboratoryCards .adult-lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #adultLaboratoryCards .adult-lab-grid label:first-child{grid-column:1/-1}
+ #adultLaboratoryCards .lab-definition-grid label:first-child{grid-column:auto}
+ #adultLaboratoryCards .adult-lab-row{padding:10px}
+ #formDewasa :is([data-adult-panel="1"],[data-adult-panel="2"],[data-adult-panel="3"]) :is(input:not([type=checkbox]),select,textarea,button){min-height:44px;font-size:16px}
+ #calculatorGroups .calculator-card{grid-template-columns:1fr;grid-template-rows:auto auto auto;align-items:start;min-height:120px;gap:5px;padding:10px}
+ #calculatorGroups .calculator-mark,#calculatorGroups .calculator-name,#calculatorGroups .calculator-description{grid-column:1;grid-row:auto}
+}
+}
+@media print{.chart-zoom-control{display:none!important}.chart-zoom-wrap[data-chart-expanded="true"] canvas{width:100%!important;max-width:100%!important;height:auto!important}}
+html:root #sipapiTheme{font-size:1.2rem!important;min-width:44px;min-height:44px;width:auto!important;line-height:1!important;padding:8px!important;text-align:center!important}
+</style>

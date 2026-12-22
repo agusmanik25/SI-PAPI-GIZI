@@ -114,7 +114,7 @@ test('Audit 3: reports identify reference standard, method, estimate/manual targ
  assert.match(adult,/PERKENI lama — menunggu validasi koreksi/);assert.match(adult,/value="perkeni" disabled/);
  assert.match(adult,/Kategori IMT \(Kemenkes RI 2014\)/);
  assert.match(adult,/Pembagian makronutrien mengikuti pengaturan simulasi yang disimpan, bukan target terapi individual/);
- assert.match(adult,/\.\.\.estimateFields\(r\.estimasi\)/);
+ assert.match(adult,/new Map\(estimateFields\(r\.estimasi\)\)/);
  assert.match(adult,/Estimasi energi\/makro\/cairan tersimpan bersama asesmen; bukan preskripsi/);
 });
 

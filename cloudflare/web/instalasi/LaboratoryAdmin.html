@@ -1,0 +1,128 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!--INCLUDE:Theme--><style>#labMasterRows td:last-child{display:flex;gap:6px;flex-wrap:wrap}#fixedLabs input{min-width:110px}#labMasterAddLabel{width:fit-content}#labMasterAdd{margin:12px 0}#labMasterAdd[open] form{margin-top:12px}</style></head><body><!--SIPAPI_NAV--><main class="wrap"><div class="intro"><h1>Manajemen Pemeriksaan Laboratorium</h1><p>Kelola pemeriksaan bawaan dan tambahan tanpa memasukkan hasil atau identitas pasien.</p></div><section class="panel section-space" id="labMasterPanel">
+<div class="topline"><div><h2>Pemeriksaan tambahan</h2><p class="hint">Kelola definisi, satuan dan rujukan pemeriksaan. Jangan memasukkan identitas atau hasil pasien.</p></div><button type="button" id="labMasterReload" class="btn secondary">Muat ulang</button></div>
+<div class="fields"><div class="field"><label for="labMasterKind">Daftar</label><select id="labMasterKind"><option value="shared">Bersama (seluruh pengguna berizin)</option><option value="personal">Pribadi akun ini</option></select></div><div class="field"><label for="labMasterSearch">Cari pemeriksaan</label><input type="search" id="labMasterSearch" maxlength="100" autocomplete="off"></div></div>
+<details class="section-space" id="labMasterAdd"><summary id="labMasterAddLabel" class="btn">+ Tambah pemeriksaan</summary>
+<form id="labMasterForm" autocomplete="off"><div class="fields">
+<div class="field"><label for="labMasterName">Nama pemeriksaan</label><input id="labMasterName" maxlength="100" required></div>
+<div class="field"><label for="labMasterUnit">Satuan</label><input id="labMasterUnit" maxlength="30" required></div>
+<div class="field"><label for="labMasterMin">Batas bawah (opsional)</label><input id="labMasterMin" type="number" min="0" max="1000000000" step="any"></div>
+<div class="field"><label for="labMasterMax">Batas atas (opsional)</label><input id="labMasterMax" type="number" min="0" max="1000000000" step="any"></div>
+<div class="field"><label for="labMasterSource">Sumber/protokol (wajib jika ada batas)</label><input id="labMasterSource" maxlength="240"></div>
+</div><label><input type="checkbox" id="labMasterFavorite" style="width:auto"> Favorit</label><div class="actions"><button type="submit" class="btn" id="labMasterSave" disabled>Simpan definisi</button><button type="button" id="labMasterCancel" class="btn secondary">Batal</button></div></form></details>
+<div class="actions"><button type="button" class="btn secondary" data-excel-template>Unduh template Excel</button><button type="button" id="labMasterExport" class="btn secondary" disabled>Ekspor daftar Excel</button></div>
+<div class="field"><label for="labMasterImport">Impor daftar tambahan bersama (.xlsx)</label><input type="file" id="labMasterImport" accept=".xlsx" disabled></div>
+<div class="notice" id="labMasterStatus" role="status"></div>
+<div class="tablewrap"><table><thead><tr><th>Pemeriksaan</th><th>Satuan</th><th>Min</th><th>Maks</th><th>Sumber</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="labMasterRows"></tbody></table></div>
+</section><section class="panel" id="fixedLabPanel">
+  <div class="topline"><div><h2>Pemeriksaan bawaan</h2><p class="hint">Enam pemeriksaan terstruktur tetap digunakan dalam asesmen dewasa. Rujukan harus berasal dari SOP atau dokumen laboratorium yang ditinjau.</p></div><button type="button" class="btn secondary" id="fixedReload">Muat ulang</button></div>
+  <div class="notice" id="fixedState" role="status">Memuat rujukan…</div>
+  <div class="tablewrap"><table><thead><tr><th>Pemeriksaan</th><th>Satuan</th><th>Min</th><th>Maks</th><th>Sumber</th></tr></thead><tbody id="fixedLabs"></tbody></table></div>
+  <div class="actions section-space"><button type="button" id="fixedSave" class="btn" disabled>Simpan draf rujukan</button><button type="button" id="fixedExport" class="btn secondary" disabled>Ekspor pemeriksaan bawaan</button><button type="button" class="btn secondary" data-excel-template>Unduh template Excel</button></div>
+  <label class="field">Impor rujukan pemeriksaan bawaan (.xlsx)<input type="file" id="fixedImport" accept=".xlsx" disabled></label>
+  <div class="fields"><label class="field">Dokumen dan catatan persetujuan<textarea id="fixedReview" maxlength="500" placeholder="Versi SOP / sumber dan peninjau"></textarea></label></div>
+  <button type="button" id="fixedPublish" class="btn" disabled>Publikasikan draf laboratorium</button>
+  <details class="section-space"><summary>Riwayat versi referensi</summary><div id="fixedHistory"></div></details>
+</section>
+</main><!--INCLUDE:ExcelRead--><!--INCLUDE:ExcelWrite--><!--INCLUDE:ExcelTemplate--><script>
+const $=id=>document.getElementById(id);
+function status(el,msg,type){el.textContent=msg||'';el.className='notice'+(type?' '+type:'');}
+const fixedLabels={Hb:'Hemoglobin',Gds:'Gula darah sewaktu',Albumin:'Albumin',Kolesterol:'Kolesterol total',Ureum:'Ureum',Kreatinin:'Kreatinin'};
+const fixedHeaders=['Kode pemeriksaan','Satuan','Minimum','Maksimum','Referensi laboratorium'];
+let fixedActive=null,fixedDraft=null,fixedBusy=false;
+const fixedRO=()=>document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content==='true';
+const fixedStatus=(m,type)=>status($('fixedState'),m,type);
+async function fixedApi(b){const r=await fetch('/api/clinical-references',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-SIPAPI-User':window.sipapiExpectedUid||''},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error||'Referensi belum tersedia.');return j;}
+function fixedCollect(){return Object.fromEntries([...$('fixedLabs').rows].map(r=>[r.dataset.code,Object.fromEntries([...r.querySelectorAll('input')].map(i=>[i.dataset.field,i.value]))]));}
+function fixedRender(labs){
+ const body=$('fixedLabs');body.replaceChildren();
+ for(const [code,label] of Object.entries(fixedLabels)){const tr=body.insertRow();tr.dataset.code=code;tr.insertCell().textContent=label;
+  for(const key of ['unit','min','max','source']){const field=document.createElement('input');field.dataset.field=key;field.value=labs[code]?.[key]??'';field.maxLength=key==='source'?500:30;field.setAttribute('aria-label',label+' '+({unit:'Satuan',min:'Minimum',max:'Maksimum',source:'Sumber'}[key]));tr.insertCell().append(field);}
+ }
+ fixedControls();
+}
+function fixedControls(){
+ const ro=fixedRO(),blocked=fixedBusy||ro||!fixedActive;
+ $('fixedReload').disabled=fixedBusy;$('fixedSave').disabled=blocked;$('fixedImport').disabled=blocked;$('fixedPublish').disabled=blocked||!fixedDraft||JSON.stringify(fixedDraft.labs)===JSON.stringify(fixedActive.labs);$('fixedExport').disabled=fixedBusy||!fixedActive;$('fixedReview').disabled=blocked;
+ for(const el of $('fixedLabs').querySelectorAll('input'))el.disabled=blocked;
+ for(const el of $('fixedHistory').querySelectorAll('button'))el.disabled=blocked;
+}
+async function fixedLoad(){
+ const r=await fixedApi({action:fixedRO()?'read':'manage'});
+ fixedActive=fixedRO()?r:r.active;fixedDraft=fixedRO()?null:r.draft;
+ fixedRender((fixedDraft||fixedActive).labs);$('fixedHistory').replaceChildren();
+ for(const v of r.history||[]){const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Versi '+v.at;b.addEventListener('click',()=>fixedRun(async()=>{if(!confirm('Buka rujukan historis sebagai draf lokal?'))return;fixedRender((await fixedApi({action:'version',revision:v.revision})).labs);fixedStatus('Versi lokal; belum disimpan.');}));$('fixedHistory').append(b);}
+ fixedStatus((fixedRO()?'Akses baca-saja. ':'')+'Aktif: '+(fixedActive.revision||'Bawaan, tanpa batas rujukan')+' · Draf: '+(fixedDraft?'tersedia':'belum ada'),'ok');
+}
+async function fixedRun(fn){if(fixedBusy)return;fixedBusy=true;fixedControls();try{await fn();}catch(e){fixedStatus(e.message+' Muat ulang bila perlu.','error');}finally{fixedBusy=false;fixedControls();}}
+$('fixedReload').addEventListener('click',()=>fixedRun(fixedLoad));
+$('fixedSave').addEventListener('click',()=>fixedRun(async()=>{if(fixedRO()||!fixedActive)return;await fixedApi({action:'saveDraft',scope:'labs',expected:fixedDraft?.revision??'',expectedActive:fixedActive.revision,data:{labs:fixedCollect()}});await fixedLoad();fixedStatus('Draf laboratorium disimpan; belum berlaku.','ok');}));
+$('fixedPublish').addEventListener('click',()=>fixedRun(async()=>{if(fixedRO()||!fixedDraft||JSON.stringify(fixedCollect())!==JSON.stringify(fixedDraft.labs))throw Error('Simpan draf laboratorium terlebih dahulu.');if(!confirm('Publikasikan rujukan pemeriksaan bawaan yang telah ditinjau? Istilah eNCPT dan data pasien lama tidak berubah.'))return;await fixedApi({action:'publish',scope:'labs',expected:fixedDraft.revision,expectedActive:fixedActive.revision,confirm:'SETUJUI REFERENSI',review:$('fixedReview').value});await fixedLoad();$('fixedReview').value='';fixedStatus('Rujukan laboratorium diterbitkan.','ok');}));
+$('fixedExport').addEventListener('click',()=>{if(!fixedActive||fixedBusy)return;SIPAPI_XLSX.download('SI-PAPI-Rujukan-Laboratorium-Bawaan',[SIPAPI_XLSX.sheet('Laboratorium',fixedHeaders,Object.entries(fixedCollect()).map(([code,l])=>[code,l.unit,l.min,l.max,l.source]))]);});
+$('fixedImport').addEventListener('change',()=>fixedRun(async()=>{const file=$('fixedImport').files[0];$('fixedImport').value='';if(!file||fixedRO()||!fixedActive)return;const book=await SIPAPI_EXCEL.workbook(file),rows=await SIPAPI_EXCEL.data(book,'Laboratorium',fixedHeaders),labs=fixedCollect();if(!rows.length||new Set(rows.map(x=>x[0])).size!==rows.length)throw Error('Kode pemeriksaan kosong atau duplikat.');for(const [code,unit,min,max,source] of rows){if(!Object.hasOwn(labs,code))throw Error('Gunakan impor Pemeriksaan Tambahan untuk '+code);labs[code]={unit,min,max,source};}if(!confirm('Muat '+rows.length+' rujukan ke editor? Belum disimpan.'))return;fixedRender(labs);fixedStatus('Excel dimuat; tinjau dan simpan draf.');}));
+fixedRun(fixedLoad);
+if($('labMasterPanel')){
+ const labHeaders=['Kode pemeriksaan','Satuan','Minimum','Maksimum','Referensi laboratorium'];
+ const labFields=['name','unit','min','max','source'];
+ let labLists={personal:{revision:'',items:[]},shared:{revision:'',items:[]}},labBusy=false,labLoaded=false,labEditId=null;
+ const labKind=()=>$('labMasterKind').value;
+ const labReadOnly=()=>document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content==='true';
+ const labStatus=(msg,type)=>status($('labMasterStatus'),msg,type);
+ function labControls(){
+  const writable=labLoaded&&!labBusy&&!labReadOnly();
+  $('labMasterReload').disabled=labBusy;
+  $('labMasterKind').disabled=labBusy;
+  $('labMasterExport').disabled=!labLoaded||labBusy;
+  $('labMasterImport').disabled=!writable||labKind()!=='shared';
+  $('labMasterAdd').hidden=labReadOnly();
+  $('labMasterForm').querySelectorAll('input,button').forEach(x=>x.disabled=!writable);
+  $('labMasterRows').querySelectorAll('button').forEach(x=>x.disabled=!writable);
+ }
+ async function labApi(kind,action,body={}){
+  const r=await fetch('/api/instalasi/lab-catalog',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({kind,action,...body})});
+  const j=await r.json();if(!r.ok)throw Error(j.error||'Daftar pemeriksaan tidak tersedia.');return j;
+ }
+ function drawLabMaster(){
+  const tbody=$('labMasterRows');tbody.replaceChildren();
+  const kind=labKind(),q=$('labMasterSearch').value.trim().toLowerCase();
+  const items=labLists[kind].items.filter(x=>(x.name+' '+x.unit).toLowerCase().includes(q)).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'id'));
+  for(const d of items){const tr=tbody.insertRow();
+   for(const value of [(d.favorite?'★ ':'')+d.name,d.unit,d.min||'—',d.max||'—',d.source||'—',d.active===false?'Nonaktif':'Aktif'])tr.insertCell().textContent=value;
+   const cell=tr.insertCell();const addButton=(label,handler)=>{const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=label;b.addEventListener('click',handler);cell.append(b);};
+   addButton('Edit',()=>{if(labReadOnly()||labBusy)return;labEditId=d.id;for(const k of labFields)$('labMaster'+k[0].toUpperCase()+k.slice(1)).value=d[k]??'';$('labMasterFavorite').checked=!!d.favorite;$('labMasterAddLabel').textContent='Edit pemeriksaan';$('labMasterAdd').open=true;$('labMasterName').focus();});
+   addButton(d.active===false?'Aktifkan':'Nonaktifkan',()=>mutateLaboratory(kind,'setActive',{id:d.id,active:d.active===false},'Ubah status untuk pemilihan asesmen baru? Hasil dan draf pasien lama tetap utuh.'));
+  }
+  if(!items.length){const td=tbody.insertRow().insertCell();td.colSpan=7;td.textContent='Belum ada definisi yang sesuai.';}
+  labControls();
+ }
+ async function loadLabMaster(){
+  if(labBusy)return;labBusy=true;labLoaded=false;labControls();labStatus('Memuat daftar pemeriksaan…');
+  try{const [personal,shared]=await Promise.all(['personal','shared'].map(kind=>labApi(kind,'list')));labLists={personal,shared};labLoaded=true;labStatus(labReadOnly()?'Akses baca-saja.': 'Daftar pemeriksaan siap.','ok');drawLabMaster();}
+  catch(e){labStatus(e.message,'error');}
+  finally{labBusy=false;labControls();}
+ }
+ async function mutateLaboratory(kind,action,payload,message){
+  if(labReadOnly()||labBusy||!labLoaded||!confirm(message))return false;
+  labBusy=true;labControls();
+  try{labLists[kind]=await labApi(kind,action,{...payload,expected:labLists[kind].revision,...(kind==='shared'?{confirm:'SETUJUI DEFINISI'}:{})});drawLabMaster();labStatus('Perubahan definisi disimpan.','ok');return true;}
+  catch(e){labStatus(e.message+' Muat ulang sebelum mencoba kembali.','error');return false;}
+  finally{labBusy=false;labControls();}
+ }
+ function readLabMaster(){
+  const d=Object.fromEntries(labFields.map(k=>[k,$('labMaster'+k[0].toUpperCase()+k.slice(1)).value.trim()]));
+  if(!d.name||!d.unit||/[\x00-\x1f\x7f]/.test(Object.values(d).join(' ')))throw Error('Nama dan satuan wajib.');
+  if(d.min!==''||d.max!==''){if(!d.source)throw Error('Isi sumber rujukan.');for(const k of ['min','max'])if(d[k]!==''&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0||Number(d[k])>1e9))throw Error('Batas tidak valid.');if(d.min&&d.max&&Number(d.min)>Number(d.max))throw Error('Minimum melebihi maksimum.');}
+  return d;
+ }
+ function resetLabEdit(){labEditId=null;$('labMasterForm').reset();$('labMasterAddLabel').textContent='+ Tambah pemeriksaan';$('labMasterAdd').open=false;}
+ $('labMasterCancel').addEventListener('click',resetLabEdit);
+ $('labMasterReload').addEventListener('click',()=>{resetLabEdit();loadLabMaster();});$('labMasterKind').addEventListener('change',()=>{resetLabEdit();drawLabMaster();});$('labMasterSearch').addEventListener('input',drawLabMaster);
+ $('labMasterForm').addEventListener('submit',async e=>{e.preventDefault();if(labReadOnly()||labBusy||!labLoaded)return;try{const kind=labKind(),definition=readLabMaster();if(await mutateLaboratory(kind,labEditId?'edit':'add',{definition,...(labEditId?{id:labEditId}:{}),favorite:$('labMasterFavorite').checked},'Simpan definisi? Sumber rujukan tetap wajib dikonfirmasi pada tiap asesmen.'))resetLabEdit();}catch(e){labStatus(e.message,'error');}});
+ $('labMasterExport').addEventListener('click',()=>{if(labBusy||!labLoaded)return;const rows=[['SI-PAPI GIZI – definisi pemeriksaan (tanpa pasien)'],[],[],[],[],['','Jenis baris',...labHeaders],...labLists[labKind()].items.filter(d=>d.active!==false).map(d=>['','DATA',d.name,d.unit,d.min,d.max,d.source])];SIPAPI_XLSX.download('SI-PAPI-Master-Laboratorium-'+labKind(),[{name:'Laboratorium',headerRow:5,rows},{name:'Status',rows:[['Pemeriksaan','Satuan','Min','Maks','Sumber','Status'],...labLists[labKind()].items.map(d=>[d.name,d.unit,d.min,d.max,d.source,d.active===false?'Nonaktif':'Aktif'])]}]);});
+ $('labMasterImport').addEventListener('change',async()=>{const file=$('labMasterImport').files[0];$('labMasterImport').value='';if(!file||labReadOnly()||labBusy||!labLoaded)return;labBusy=true;labControls();let definitions=null;
+  try{const book=await SIPAPI_EXCEL.workbook(file),rows=await SIPAPI_EXCEL.data(book,'Laboratorium',labHeaders);if(!rows.length||rows.length>50)throw Error('Gunakan 1–50 baris DATA.');definitions=rows.map(([name,unit,min,max,source])=>({name,unit,min,max,source}));}
+  catch(e){labStatus(e.message,'error');}finally{labBusy=false;labControls();}
+  if(definitions)await mutateLaboratory('shared','import',{definitions},'Impor '+definitions.length+' definisi bersama (tanpa pasien)? Definisi lama tidak ditimpa.');
+ });
+ loadLabMaster();
+}
+</script></body></html>

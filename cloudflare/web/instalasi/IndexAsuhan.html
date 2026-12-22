@@ -179,7 +179,47 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
 .adult-vital-grid{grid-template-columns:1fr}
 }
 </style>
-<style>.adult-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}.adult-tabs button{border:1px solid #89b8b8;border-radius:8px;padding:10px 12px;background:transparent;color:inherit;flex:1}.adult-tabs button[aria-selected=true]{background:#086269;color:white;font-weight:700}#tab-dewasa>.row>.col-lg-6{flex:1 1 100%;max-width:100%}.adult-tabpanel[hidden],#adultResultColumn[hidden]{display:none!important}#adultResultColumn:not([hidden]){flex:1 1 100%;max-width:100%}#formDewasa{min-width:0}.adult-paper header{border-bottom:3px solid #086269;margin-bottom:16px;padding-bottom:8px}.adult-paper h3{background:#e1efed;color:#17474b;padding:8px;font-size:13pt}.adult-paper table{white-space:pre-wrap;overflow-wrap:anywhere}.adult-paper th{width:33%;text-align:left}.adult-paper tr{break-inside:avoid}.adult-paper h3{break-after:avoid}</style></head>
+<style>.adult-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}.adult-tabs button{border:1px solid #89b8b8;border-radius:8px;padding:10px 12px;background:transparent;color:inherit;flex:1}.adult-tabs button[aria-selected=true]{background:#086269;color:white;font-weight:700}#tab-dewasa>.row>.col-lg-6{flex:1 1 100%;max-width:100%}.adult-tabpanel[hidden],#adultResultColumn[hidden]{display:none!important}#adultResultColumn:not([hidden]){flex:1 1 100%;max-width:100%}#formDewasa{min-width:0}.adult-paper header{border-bottom:3px solid #086269;margin-bottom:16px;padding-bottom:8px}.adult-paper h3{background:#e1efed;color:#17474b;padding:8px;font-size:13pt}.adult-paper table{white-space:pre-wrap;overflow-wrap:anywhere}.adult-paper th{width:33%;text-align:left}.adult-paper tr{break-inside:avoid}.adult-paper h3{break-after:avoid}</style><style>
+.compact-adime-paper header{border-bottom:2px solid #006B47;padding-bottom:4px;margin-bottom:6px}
+.compact-adime-paper header h2{color:#14553E!important;font-size:18pt;margin:0}
+.compact-adime-paper header p,.compact-adime-paper p{margin:3px 0;font-size:9pt;line-height:1.4}
+.compact-adime-paper section{margin:7px 0;break-inside:auto}
+.compact-adime-paper h3{padding:4px 7px!important;margin:0 0 4px!important;background:#EFF6F1!important;color:#14553E!important;font-size:11pt!important;border-left:4px solid #006B47;break-after:avoid}
+.compact-adime-paper .adime-print-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid #D3E0D8}
+.compact-adime-paper .adime-print-grid>div{border-bottom:1px solid #D3E0D8;padding:4px 6px;min-width:0;overflow-wrap:anywhere;break-inside:avoid}
+.compact-adime-paper .adime-print-grid small{display:block;color:#576D64;font-size:8pt}
+.compact-adime-paper .adime-print-grid strong{display:block;font-size:10pt;line-height:1.3}
+.compact-adime-paper .adime-print-macros th,.compact-adime-paper .adime-print-macros td{width:auto!important}
+body.report-preview .compact-adime-paper table :is(td,th){padding:4px 6px;border-color:#D3E0D8}
+@media print{body.printing .report-print.compact-adime-paper.active{padding:0!important;font-size:10pt}.compact-adime-paper .adime-print-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.compact-adime-paper table{table-layout:fixed;overflow-wrap:anywhere}.compact-adime-paper tr{break-inside:avoid}.compact-adime-paper section,.compact-adime-paper td{white-space:pre-wrap}.compact-adime-paper h3{break-after:avoid}}
+@media screen and (max-width:540px){.compact-adime-paper .adime-print-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style><style id="compact-unified-adime">
+.compact-history-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
+.compact-history-table th:nth-child(1){width:15%}.compact-history-table th:nth-child(2){width:17%}.compact-history-table th:nth-child(3){width:25%}.compact-history-table th:nth-child(4){width:18%}.compact-history-table th:nth-child(5){width:25%}
+.history-actions{display:flex;flex-wrap:wrap;gap:4px}.history-actions button{min-height:44px;white-space:normal}.history-kind{display:block;font-size:.8rem;color:inherit;opacity:.85}
+#adimeHistoryDialog{max-width:min(96vw,960px);width:100%;max-height:90vh;padding:16px;border:1px solid #79958a;border-radius:12px;background:#fff;color:#203b31;overflow:auto}
+#adimeHistoryDialog::backdrop{background:#0008}.adime-history-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.adime-history-toolbar h2{font-size:1.15rem;margin:0 auto 0 0}
+.unified-adime{overflow-wrap:anywhere;color:#203b31;background:#fff;padding:12px;border-radius:8px;border:1px solid #cfded5}.unified-adime table{width:100%;border-collapse:collapse;table-layout:fixed}.unified-adime td,.unified-adime th{padding:6px;border:1px solid #b7cdc0;white-space:pre-wrap}.unified-adime h3{font-size:1rem!important}.unified-adime header h2{font-size:1.2rem}.unified-adime p{font-size:.85rem}
+html[data-sipapi-theme="dark"] :is(.unified-adime,#adimeHistoryDialog){background:#20342c!important;color:#edf4ef!important;border-color:#557567}html[data-sipapi-theme="dark"] .unified-adime :is(h2,h3,small,strong,p,td,th){color:#edf4ef!important;background:#20342c!important;border-color:#557567!important}html[data-sipapi-theme="dark"] .unified-adime h3{background:#2c493a!important}
+@media screen and (max-width:650px){.compact-history-table,.compact-history-table tbody,.compact-history-table tr,.compact-history-table td{display:block;width:100%;min-width:0}.compact-history-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.compact-history-table tbody tr{margin:8px 0;border:1px solid #789789;border-radius:9px;padding:6px}.compact-history-table td{border:0;padding:3px 6px;overflow-wrap:anywhere}.compact-history-table td[data-label]:before{content:attr(data-label) ": ";font-weight:600}.compact-history-table td[data-label="Aksi"]:before{content:none}.history-actions button{flex:1 1 auto}.unified-adime{padding:8px}#adimeHistoryDialog{padding:10px}.unified-adime .adime-print-macros td,.unified-adime .adime-print-macros th{font-size:.78rem;padding:3px}}
+@media screen {body.report-preview #adultPrint.active,body.report-preview #adultPrint.active *:not(button){color:#000!important;background:#fff!important;border-color:#777!important;font-family:Arial,Helvetica,sans-serif!important}body.report-preview #adultPrint.active h3{border-left:0;border-bottom:1px solid #888}}
+@media print{body.printing #adultPrint.active,body.printing #adultPrint.active *{font-family:Arial,Helvetica,sans-serif!important;color:#000!important;background:#fff!important;border-color:#777!important;text-shadow:none!important;box-shadow:none!important}body.printing #adultPrint.active h3{border-left:0;border-bottom:1px solid #777}body.printing #adultPrint.active td{white-space:pre-wrap!important}body.printing #adultPrint.active tr{break-inside:auto}body.printing #adultPrint.active .adime-print-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style><style id="adime-print-compact-v2">
+@media print{
+ body.printing #adultPrint.active{font-size:9pt!important;line-height:1.19!important}
+ body.printing #adultPrint.active header{margin:0 0 3px!important;padding:0 0 2px!important;border-bottom:1px solid #555!important}
+ body.printing #adultPrint.active header h2{font-size:16pt!important;margin:0!important}
+ body.printing #adultPrint.active section{margin:3px 0!important}
+ body.printing #adultPrint.active h3{font-size:10pt!important;line-height:1.2!important;padding:1px 3px!important;margin:0 0 2px!important;break-after:avoid!important}
+ body.printing #adultPrint.active p{font-size:8.5pt!important;line-height:1.2!important;margin:2px 0!important}
+ body.printing #adultPrint.active .adime-print-grid>div{padding:2px 4px!important}
+ body.printing #adultPrint.active .adime-print-grid small{font-size:8pt!important;line-height:1.16!important}
+ body.printing #adultPrint.active .adime-print-grid strong{font-size:9pt!important;line-height:1.2!important}
+ body.printing #adultPrint.active :is(td,th){font-size:9pt!important;line-height:1.2!important;padding:2px 4px!important}
+ body.printing #adultPrint.active tr{break-inside:avoid!important}
+ body.printing #adultPrint.active .adime-keep-together{break-inside:avoid!important}
+}
+</style></head>
 <body>
 
 <!--SIPAPI_NAV-->
@@ -225,13 +265,20 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
                 </div>
 
                 <hr class="my-3">
+                <section id="pediatricAssessmentFields" class="adult-clinical-panel mb-3" hidden><div class="adult-clinical-content">
+                  <h3 class="h6">Antropometri anak</h3><p class="small">Catat hasil penilaian menurut acuan yang sesuai; tanpa klasifikasi IMT atau BBI dewasa.</p>
+                  <label for="pediatricMeasure">Jenis pengukuran</label><select id="pediatricMeasure" class="form-select"><option value="">Pilih PB/TB</option><option value="PB">PB (panjang badan)</option><option value="TB">TB (tinggi badan)</option></select>
+                  <label class="small"><input type="checkbox" id="pediatricAnthroEligible"> Skenario fiktif sesuai acuan usia kronologis, posisi ukur benar, tanpa prematuritas, edema bilateral atau kondisi yang memerlukan acuan lain.</label><div class="pagt-grid mt-2" id="pediatricAnthroResult" role="status"></div><details><summary>Catatan status gizi manual (opsional)</summary><label for="pediatricStatus">Status gizi / indeks / Z-score terdokumentasi</label><textarea id="pediatricStatus" class="form-control" rows="2" maxlength="500"></textarea>
+                  <label for="pediatricStatusSource">Acuan status gizi (opsional jika belum dinilai)</label><textarea id="pediatricStatusSource" class="form-control" rows="2" maxlength="500"></textarea></details>
+                </div></section>
+
                 <h6 class="fw-bold text-dark mb-2">Data Klinis & Diagnostik</h6>
 <details class="adult-clinical-panel mb-3"><summary>Riwayat gizi dan skrining</summary><div class="adult-clinical-content"><p class="adult-clinical-help">Opsional. Catat hasil pemeriksaan atau skrining yang telah dilakukan sesuai SOP; tidak dihitung atau diklasifikasikan otomatis.</p><label class="d-block mb-2" for="pagtEpisode">Episode perawatan / alasan dirawat<textarea id="pagtEpisode" data-pagt-draft class="form-control form-control-sm" rows="2" maxlength="350"></textarea></label><label class="d-block mb-2" for="pagtScreening">Hasil skrining gizi terdokumentasi (alat, skor, tanggal)<textarea id="pagtScreening" data-pagt-draft class="form-control form-control-sm" rows="2" maxlength="350"></textarea></label><label class="d-block mb-2" for="pagtWeight">Riwayat perubahan berat badan (nilai dan periode)<textarea id="pagtWeight" data-pagt-draft class="form-control form-control-sm" rows="2" maxlength="350"></textarea></label><label class="d-block mb-2" for="pagtIntake">Riwayat asupan dan pola makan<textarea id="pagtIntake" data-pagt-draft class="form-control form-control-sm" rows="2" maxlength="350"></textarea></label><label class="d-block mb-2" for="pagtAllergy">Alergi / intoleransi makanan<textarea id="pagtAllergy" data-pagt-draft class="form-control form-control-sm" rows="2" maxlength="350"></textarea></label></div></details>
-                <details class="adult-clinical-panel mb-3" open>
-                  <summary>Data Biokimia (Laboratorium)</summary>
+                <details id="adultLaboratoryCards" class="adult-clinical-panel mb-3" open>
+                  <summary>Data Biokimia (Laboratorium) <span id="labCompletion" class="lab-completion" aria-live="polite"></span></summary>
                   <div class="adult-clinical-content">
                     <p class="adult-clinical-help">Isi hasil sesuai satuan laporan laboratorium. Satuan dan batas dikelola administrator. Centang hanya jika nilai rujukan sesuai laporan pasien ini. Status bukan diagnosis klinis.</p>
-                    <p id="adultLabRefStatus" role="status">Memuat referensi laboratorium…</p><label><input id="labApplyRef" type="checkbox" data-clinical-draft> Gunakan batas rujukan yang ditampilkan (sesuai laporan pasien ini)</label><input type="hidden" id="labRefRevision" data-clinical-draft><fieldset class="adult-lab-row" data-lab-label="Hemoglobin (Hb)" data-lab-unit="g/dL">
+                    <p id="pediatricLabNotice" class="small" hidden>Untuk anak, catat hasil dan rujukan sesuai laporan laboratorium dalam catatan. Klasifikasi rujukan dewasa tidak digunakan.</p><p id="adultLabRefStatus" role="status">Memuat referensi laboratorium…</p><label><input id="labApplyRef" type="checkbox" data-clinical-draft> Gunakan batas rujukan yang ditampilkan (sesuai laporan pasien ini)</label><input type="hidden" id="labRefRevision" data-clinical-draft><fieldset class="adult-lab-row" data-lab-label="Hemoglobin (Hb)" data-lab-unit="g/dL">
                       <legend>Hemoglobin (Hb) <span class="adult-clinical-unit">(g/dL)</span></legend>
                       <div class="adult-lab-grid">
                         <label for="labHbValue">Hasil<input type="number" min="0" step="any" inputmode="decimal" class="form-control form-control-sm" id="labHbValue" data-clinical-draft data-lab-value disabled></label>
@@ -285,12 +332,27 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
                       </div>
                       <output class="adult-lab-status" aria-live="polite">Belum diisi</output>
                     </fieldset>
-                    <button type="button" id="adultAddLab" class="btn btn-outline-primary btn-sm">+ Tambah hasil pemeriksaan</button>
                     <div id="customLabPanel" class="mt-2">
- <div class="d-flex flex-wrap gap-2 align-items-end">
- <div style="flex:1;min-width:180px"><label for="customLabSearch">Pemeriksaan lainnya</label><select id="customLabSearch" class="form-select form-select-sm" disabled><option value="">Pilih pemeriksaan dari daftar</option></select></div>
- <button type="button" id="customLabChoose" class="btn btn-outline-primary btn-sm" disabled>Tambah</button>
- </div><div id="customLabRows"></div><p id="customLabStatus" role="status" hidden></p><input type="hidden" id="customLabDraft">
+ <div id="customLabRows"></div>
+ <button type="button" id="adultAddLab" class="btn btn-outline-primary btn-sm" aria-expanded="false" aria-controls="customLabPicker">+ Tambah hasil pemeriksaan</button>
+ <div id="customLabPicker" hidden class="lab-picker">
+  <label for="customLabQuery">Cari pemeriksaan dari master</label>
+  <input id="customLabQuery" type="search" class="form-control" autocomplete="off" maxlength="100" placeholder="Nama pemeriksaan atau satuan">
+  <div id="customLabMatches" role="group" aria-label="Pilihan pemeriksaan"></div>
+  <button type="button" id="customLabManual" class="btn btn-outline-primary btn-sm">+ Tambahkan pemeriksaan manual</button>
+  <button type="button" id="customLabCancel" class="btn btn-outline-secondary btn-sm">Batal</button>
+ </div>
+ <div id="customLabManualForm" class="lab-picker" hidden>
+  <div class="adult-lab-grid lab-definition-grid"><label>Nama pemeriksaan<input id="manualLabName" class="form-control" maxlength="100"></label><label>Satuan<input id="manualLabUnit" class="form-control" maxlength="30"></label></div>
+  <div class="adult-lab-grid"><label class="lab-result-field">Hasil<input id="manualLabValue" type="number" min="0" max="1000000000" step="any" inputmode="decimal" class="form-control"></label><label>Min. rujukan<input id="manualLabMin" type="text" inputmode="decimal" maxlength="24" class="form-control"></label><label>Maks. rujukan<input id="manualLabMax" type="text" inputmode="decimal" maxlength="24" class="form-control"></label></div>
+  <label>Sumber rujukan<input id="manualLabSource" maxlength="240" class="form-control"></label>
+  <label class="lab-check"><input type="checkbox" id="manualLabConfirm"> Rujukan sesuai laporan pemeriksaan ini</label>
+  <label class="lab-check"><input type="checkbox" id="manualLabPersonal"> Simpan jenis pemeriksaan ke daftar pribadi</label>
+  <p class="adult-clinical-help">Hanya definisi, bukan hasil atau identitas pasien, yang disimpan ke daftar pribadi.</p>
+  <button type="button" id="manualLabAdd" class="btn btn-primary btn-sm">Tambahkan pemeriksaan</button>
+  <button type="button" id="manualLabCancel" class="btn btn-outline-secondary btn-sm">Batal</button>
+ </div>
+ <p id="customLabStatus" role="status" hidden></p><input type="hidden" id="customLabDraft">
  </div>
  <label for="biokimiaDewasa" class="form-label fw-semibold mt-3">Catatan biokimia / pemeriksaan lainnya</label>
                     <textarea class="form-control form-control-sm" id="biokimiaDewasa" rows="3" maxlength="2000" placeholder="Catatan tambahan atau hasil dengan satuan berbeda"></textarea>
@@ -387,7 +449,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
                 </div>
 
 </section>
-<section class="adult-tabpanel" data-adult-panel="2" hidden>                <div class="mb-3">
+<section class="adult-tabpanel" data-adult-panel="2" hidden><!--INCLUDE:PediatricADIME--><div id="adultEnergyOriginal">                <div class="mb-3">
                   <label class="form-label fw-semibold">Metode perhitungan energi</label>
                   <select class="form-select" id="metodeBMR" required>
                     <option value="mifflin" selected>Mifflin-St Jeor</option>
@@ -421,7 +483,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
                   </div>
                 </div>
                 <!--INCLUDE:CustomEnergy-->
-                <div class="pagt-grid mb-2"><div><small>BMR (kkal/hari)</small><strong class="d-block" id="pagtBmr">—</strong></div><div><small>Estimasi total energi (kkal/hari)</small><strong class="d-block" id="pagtTotalEnergy">—</strong></div></div><!--INCLUDE:MacroCalculator-->                <details class="adult-clinical-panel mb-3" open><summary>Intervensi Gizi (I)</summary><div class="adult-clinical-content pagt-content">
+                <div class="pagt-grid mb-2"><div><small>BMR (kkal/hari)</small><strong class="d-block" id="pagtBmr">—</strong></div><div><small>Estimasi total energi (kkal/hari)</small><strong class="d-block" id="pagtTotalEnergy">—</strong></div></div><!--INCLUDE:MacroCalculator--></div>                <details class="adult-clinical-panel mb-3" open><summary>Intervensi Gizi (I)</summary><div class="adult-clinical-content pagt-content">
                     <p class="adult-clinical-help" id="pagtHistoryStatus" role="status">Memuat saran dari riwayat…</p>
                     <p class="adult-clinical-help">Saran adalah topik yang pernah digunakan, bukan rekomendasi klinis. Lengkapi sesuai asesmen pasien ini.</p>
                     <label for="dietDewasa">Jenis / nama diet (preskripsi diet)</label><input type="text" class="form-control form-control-sm" id="dietDewasa" placeholder="Nama diet sesuai preskripsi">
@@ -467,61 +529,14 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
 
         <div class="col-lg-6 col-xl-7" id="adultResultColumn" hidden>
           <div class="card shadow-sm">
-            <div class="card-header bg-secondary text-white">Hasil Asesmen &amp; Status Gizi Dewasa</div>
+            <div id="adimeResultTitle" class="card-header bg-secondary text-white">Hasil Asesmen Gizi</div>
             <div class="card-body">
               <div id="placeholderDewasa" class="text-center py-5 text-muted"><p class="mb-0">Buat pratinjau ADIME untuk memeriksa asesmen sebelum menyimpan.</p></div>
               <div id="resultDewasa" class="adult-adime-result" style="display: none;">
-                <div class="adime-report-heading"><h2>Ringkasan Asuhan Gizi (ADIME)</h2><p class="small text-muted mb-0">Hasil asesmen · Perlu verifikasi klinis</p></div>
-                <section class="adime-section" aria-labelledby="adultIdentityTitle">
-                  <h3 id="adultIdentityTitle">Informasi pasien</h3>
-                  <dl class="adime-grid"><div class="adime-value"><dt>No. RM</dt><dd id="resDewasaNoRM" class="">—</dd></div><div class="adime-value"><dt>Nama pasien</dt><dd id="resDewasaNama" class="">—</dd></div><div class="adime-value"><dt>Ruangan</dt><dd id="resDewasaRuangan" class="">—</dd></div><div class="adime-value"><dt>Jenis kelamin</dt><dd id="resDewasaJK" class="">—</dd></div><div class="adime-value"><dt>Tanggal lahir</dt><dd id="resDewasaLahir" class="">—</dd></div><div class="adime-value"><dt>Usia (tahun)</dt><dd id="resDewasaUsia" class="">—</dd></div><div class="adime-value"><dt>Tanggal masuk RS</dt><dd id="resDewasaMasuk" class="">—</dd></div><div class="adime-value"><dt>Tanggal asesmen</dt><dd id="resDewasaTglUkur" class="">—</dd></div></dl>
-                </section>
-                <section class="adime-section" aria-labelledby="adultAssessmentTitle">
-                  <h3 id="adultAssessmentTitle">A — Asesmen gizi</h3>
-                  <h4>Antropometri</h4>
-                  <dl class="adime-grid adime-antrop">
-                  <div class="adime-value"><dt>Berat badan (kg)</dt><dd id="resDewasaBB" class="">—</dd></div><div class="adime-value"><dt>Tinggi badan (cm)</dt><dd id="resDewasaTB" class="">—</dd></div><div class="adime-value"><dt>IMT (kg/m²)</dt><dd id="dewasaIMT" class="fw-bold fs-5">—</dd></div><div class="adime-value"><dt>Kategori IMT (Kemenkes RI 2014)</dt><dd id="dewasaKatIMT" class="adime-imt-badge">—</dd></div><div class="adime-value"><dt>BBI estimasi Broca (kg)</dt><dd id="dewasaBBI" class="fw-bold text-success">—</dd></div>
-                  </dl>
-                  <p class="small text-muted">Acuan kategori IMT: <span id="resDewasaAcuan">—</span>. Kategori dihitung sebelum pembulatan.</p>
-                  <div class="adime-narrative"><h4>Biokimia / data laboratorium</h4><p id="resDewasaBiokimia" class="adime-text">Belum diisi</p></div><div class="adime-narrative"><h4>Fisik / klinis, skrining &amp; riwayat gizi</h4><p id="resDewasaFisik" class="adime-text">Belum diisi</p></div>
-                </section>
-                <section class="adime-section" aria-labelledby="adultDiagnosisTitle">
-                  <h3 id="adultDiagnosisTitle">D — Diagnosis gizi (PES)</h3>
-                  <ol id="resDewasaDiagnosis" class="adime-diagnoses"></ol>
-                </section>
-                <section class="adime-section" aria-labelledby="adultInterventionTitle">
-                  <h3 id="adultInterventionTitle">I — Intervensi gizi</h3>
-                  <div class="gizi-box">
-                  <h6 class="fw-bold text-dark mb-2">Estimasi Energi & Simulasi Makronutrien</h6>
-                  <p class="small text-muted" id="adultCalcNotes">-</p>
-                  <p class="small text-muted">Kategori IMT dihitung sebelum pembulatan. Pembagian makronutrien mengikuti pengaturan simulasi yang disimpan, bukan target terapi individual.</p>
-                  <div class="row text-center g-2 mt-1">
-                    <div class="col-6"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">REE/BMR estimasi</small><span class="fw-bold text-danger" id="dewasaBMR">-</span> kkal</div></div>
-                    <div class="col-6"><div class="p-2 border rounded bg-white"><small class="text-muted d-block" id="dewasaTdeeLabel">Estimasi total energi</small><span class="fw-bold text-primary" id="dewasaTDEE">-</span> kkal</div></div>
-                    <div class="col-12"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Target energi simulasi</small><span class="fw-bold" id="dewasaTarget">-</span> kkal · <span id="dewasaEnergyMode">-</span></div></div>
-                    <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Protein</small><span class="fw-bold text-success" id="dewasaProtein">-</span> g<small id="dewasaProteinDetail" class="adime-macro-detail">—</small></div></div>
-                    <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Lemak</small><span class="fw-bold text-warning" id="dewasaLemak">-</span> g<small id="dewasaLemakDetail" class="adime-macro-detail">—</small></div></div>
-                    <div class="col-4"><div class="p-2 border rounded bg-white"><small class="text-muted d-block">Karbo</small><span class="fw-bold text-info" id="dewasaKarbo">-</span> g<small id="dewasaKarboDetail" class="adime-macro-detail">—</small></div></div>
-                  </div>
-                  <details class="adime-calculation mt-2"><summary>Rincian dasar perhitungan</summary><dl id="dewasaMacroDetail" class="adime-calculation-list"></dl></details>
-                </div>
-                  <div id="adultAdimeDietStructured">
-                  <div class="adime-narrative"><h4>Jenis / nama diet (preskripsi diet)</h4><p id="resDewasaDiet" class="adime-text">Belum diisi</p></div><div class="adime-narrative"><h4>Tujuan dan target intervensi</h4><p id="resDewasaGoals" class="adime-text">Belum diisi</p></div><div class="adime-narrative"><h4>Bentuk, rute, jadwal dan frekuensi pemberian diet</h4><p id="resDewasaRoute" class="adime-text">Belum diisi</p></div><div class="adime-narrative"><h4>Edukasi / konseling dan koordinasi pelayanan</h4><p id="resDewasaEducation" class="adime-text">Belum diisi</p></div>
-                  </div>
-                  <div id="adultAdimeDietRaw" hidden><div class="adime-narrative"><h4>Catatan diet, intervensi dan monitoring tersimpan</h4><p id="resDewasaDietRaw" class="adime-text">Belum diisi</p></div></div>
-                </section>
-                <section class="adime-section" aria-labelledby="adultMonitoringTitle">
-                  <h3 id="adultMonitoringTitle">M-E — Monitoring &amp; evaluasi</h3>
-                  <div id="adultAdimeMonitoringStructured">
-                  <div class="adime-narrative"><h4>Indikator, target, jadwal monitoring dan evaluasi</h4><p id="resDewasaMonitoring" class="adime-text">Belum diisi</p></div><div class="adime-narrative"><h4>Evaluasi asuhan sebelumnya / tindak lanjut</h4><p id="resDewasaFollow" class="adime-text">Belum diisi</p></div>
-                  </div>
-                  <p id="adultAdimeMonitoringRaw" class="small text-muted" hidden>Catatan monitoring dan tindak lanjut ditampilkan utuh bersama catatan diet tersimpan pada bagian Intervensi.</p>
-                </section>
-                <section class="adime-section adime-author" aria-label="Pencatat asesmen">
-                  <dl class="adime-grid"><div class="adime-value"><dt>Nama petugas / nutrisionis</dt><dd id="resDewasaNutrisionis" class="">—</dd></div></dl>
-                </section>
+                <article id="adultUnifiedPreview" class="compact-adime-paper unified-adime"></article>
                 <div id="adultPreviewNotice" class="alert mt-3 mb-2 py-2 fs-7" role="status"></div><button type="button" class="btn btn-primary" id="confirmAdult" hidden disabled>Konfirmasi &amp; Simpan</button>
-                <button type="button" class="btn btn-primary" id="printAdult" disabled>Cetak asesmen &amp; estimasi sesi ini</button>
+                <button type="button" class="btn btn-primary" id="printAdult" disabled>Cetak PDF</button>
+                <button type="button" class="btn btn-outline-primary" id="printADIMEPreview" hidden>Cetak pratinjau (belum disimpan)</button>
               </div>
             </div>
           </div>
@@ -532,25 +547,28 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
       <div class="row mt-4">
         <div class="col-12">
           <details id="adultHistoryPanel" class="card shadow-sm">
-            <summary class="card-header bg-dark text-white">Riwayat Pengisian Data Dewasa</summary>
+            <summary class="card-header bg-dark text-white">Riwayat Asuhan Gizi</summary>
             <div class="card-body">
               <div class="history-filters">
-                <div><label for="searchRM">Cari No. RM</label><input id="searchRM" class="form-control" type="search" autocomplete="off"></div>
-                <div><label for="searchNama">Cari nama pasien</label><input id="searchNama" class="form-control" type="search" autocomplete="off"></div>
+                <div><label for="searchRM">Cari nama atau No. RM</label><input id="searchRM" class="form-control" type="search" autocomplete="off"></div>
+                <div><label for="historyGroup">Kelompok pasien</label><select id="historyGroup" class="form-select"><option value="all">Semua</option><option value="adult">Dewasa</option><option value="child">Anak</option></select></div>
+              </div>
+              <details class="mt-2"><summary>Filter lanjutan</summary><div class="history-filters mt-2">
                 <div><label for="histRoom">Ruangan</label><select class="form-select" id="histRoom"><option value="">Semua ruangan</option></select></div>
                 <div><label for="histStaff">Nutrisionis</label><select class="form-select" id="histStaff"><option value="">Semua nutrisionis</option></select></div>
                 <div><label for="filterBulanDewasa">Bulan</label><select class="form-select" id="filterBulanDewasa"><option value="ALL">Semua bulan</option></select></div>
                 <div><label for="histFrom">Tanggal awal</label><input id="histFrom" class="form-control" type="date"></div>
                 <div><label for="histTo">Tanggal akhir</label><input id="histTo" class="form-control" type="date"></div>
-              </div>
+              </div></details>
               <div class="history-tools"><button type="button" class="btn btn-primary" id="adultExcel" disabled>Ekspor Excel (.xlsx)</button><button type="button" class="btn btn-outline-primary" id="adultReload">Muat ulang riwayat</button></div>
               <p class="small text-muted mb-1 mt-2">Ekspor hanya data hasil filter; simpan berkas pasien di lokasi yang diizinkan instansi.</p>
               <div class="history-summary" role="status" id="adultSummary">Memuat riwayat…</div>
+              <p id="childHistoryNotice" class="small mt-2">Riwayat ADIME anak belum memiliki penyimpanan pediatrik. Data pemantauan Neonatus &amp; Balita tidak digabungkan.</p>
               </div><div class="card-body p-0">
               <div class="table-responsive">
-                <table class="table table-hover table-striped mb-0 fs-7">
-                  <thead class="table-light"><tr><th>Ruangan</th><th>No. RM</th><th>Nama Pasien</th><th>JK</th><th>Tgl Assesment</th><th>BB</th><th>TB</th><th>IMT</th><th>BBI</th><th>Status Gizi</th><th>Biokimia</th><th>Fisik Klinis</th><th>Diagnosis Gizi (PES)</th><th>Diet</th><th>Nutrisionis</th><th>Estimasi tersimpan</th><th>Cetak</th></tr></thead>
-                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="17" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
+                <table class="table table-hover table-striped mb-0 fs-7 compact-history-table">
+                  <thead class="table-light"><tr><th>Tanggal</th><th>No. RM</th><th>Pasien</th><th>Ruangan</th><th>Aksi</th></tr></thead>
+                  <tbody id="tbodyRiwayatDewasa"><tr><td colspan="5" class="text-center py-3 text-muted">Memuat data...</td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -563,7 +581,11 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
 </div>
 
 <section class="report-print" id="adultPrint"></section>
-<!--INCLUDE:MacroEngine-->
+<dialog id="adimeHistoryDialog" aria-labelledby="adimeHistoryTitle">
+  <div class="adime-history-toolbar"><h2 id="adimeHistoryTitle">Detail Asuhan Gizi</h2><button class="btn btn-outline-secondary" type="button" id="closeADIMEHistory">Kembali ke riwayat</button><button class="btn btn-primary" type="button" id="printADIMEHistory">Cetak PDF</button></div>
+  <article class="compact-adime-paper unified-adime" id="adultUnifiedHistory"></article>
+</dialog>
+<!--INCLUDE:ChildAnthroEngine--><!--INCLUDE:AdimeRekapEngine--><!--INCLUDE:AdimeExcel--><!--INCLUDE:MacroEngine-->
 <!--INCLUDE:MacroClient-->
 <script>
 
@@ -714,6 +736,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
 
 
   function clearFormDewasa() {
+    pediatricSubmissionKey='';pediatricSubmissionId='';
     invalidateAdultResult();
     ++lookupDewasa;pendingDewasa=false;lastRMDewasa='';updateButtons();document.getElementById('formDewasa').reset();document.getElementById('nutrisionisDewasa').value=recorderName;refreshLabStatuses();clearCustomLabs();document.getElementById('pagtActionStatus').textContent='';refreshInterventionButtons();document.querySelectorAll('[data-lab-extra]').forEach(row=>row.hidden=true);showExtraLabs();
     const rows=document.querySelectorAll('#containerDiagnosisGizi .diagnosis-row');Array.from(rows).slice(1).forEach(row=>row.remove());const first=rows[0];first.querySelector('.diagnosis-etiology').placeholder='Etiologi / Penyebab...';first.querySelector('.diagnosis-sign').placeholder='Tanda & Gejala / Sign & Symptoms...';refreshPESRows();
@@ -768,60 +791,97 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
     applyPagtBuilder('pagtMonitoring',[[key+'Parameter','Parameter'],[key+'Target','Target'],[key+'Time','Waktu']],button.dataset.pagtCategory+' – ');
   }));
   // Only definitions are sent to the master; the per-patient values follow the existing ADIME and draft paths.
-  var customLabCatalogs={personal:{revision:'',items:[]},shared:{revision:'',items:[]}},customLabLoaded=false;
+  var customLabCatalogs={personal:{revision:'',items:[]},shared:{revision:'',items:[]}},customLabLoaded=false,customLabMasterBusy=false;
   const cl=id=>document.getElementById(id),defFields=['name','unit','min','max','source'];
+  const manualLabFields=['manualLabName','manualLabUnit','manualLabValue','manualLabMin','manualLabMax','manualLabSource'];
   function clButton(label,fn){const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent=label;b.dataset.customLabWrite='1';b.addEventListener('click',fn);return b;}
   function clStatus(s){cl('customLabStatus').textContent=s;cl('customLabStatus').hidden=!s;}
   function clBlocked(){return readOnlyAdult||savingDewasa||draftBusy;}
   function refreshCustomLabButtons(){
    if(!cl('customLabPanel'))return;
    for(const b of cl('customLabPanel').querySelectorAll('button,input:not([type=hidden]),select'))b.disabled=clBlocked();
-   cl('customLabSearch').disabled=clBlocked()||!customLabLoaded;
-   cl('customLabChoose').disabled=clBlocked()||!customLabLoaded||!cl('customLabSearch').value;
+   cl('manualLabPersonal').disabled=clBlocked()||!customLabLoaded||customLabMasterBusy;
+   if(cl('manualLabPersonal').disabled)cl('manualLabPersonal').checked=false;
+   cl('manualLabAdd').disabled=clBlocked()||customLabMasterBusy;
   }
-  async function customLabApi(kind){
-   const r=await fetch('/api/instalasi/lab-catalog',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({kind,action:'list'})});
+  async function customLabApi(kind,payload={action:'list'}){
+   const r=await fetch('/api/instalasi/lab-catalog',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({kind,...payload})});
    const j=await r.json();if(!r.ok)throw Error(j.error||'Daftar pemeriksaan tidak tersedia.');return j;
   }
   async function loadCustomLabCatalog(){
-   customLabLoaded=false;refreshCustomLabButtons();
+   customLabLoaded=false;customLabCatalogs={personal:{revision:'',items:[]},shared:{revision:'',items:[]}};refreshCustomLabButtons();
    try{const [personal,shared]=await Promise.all(['personal','shared'].map(k=>customLabApi(k)));customLabCatalogs={personal,shared};customLabLoaded=true;drawCustomLabMatches();clStatus('');}
-   catch(e){clStatus(e.message+' Gunakan catatan biokimia bila perlu.');}finally{refreshCustomLabButtons();}
+   catch(e){clStatus(e.message+' Pemeriksaan dapat dimasukkan secara manual.');}finally{refreshCustomLabButtons();}
   }
+  const customLabKey=(name,unit)=>name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()+'\u0000'+unit.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function manualLabDefinition(d){
+   const clean={};
+   for(const [key,max,required] of [['name',100,true],['unit',30,true],['source',240,false]]){const v=d[key]??'';if(typeof v!=='string'||v.length>max||/[\x00-\x1f\x7f]/.test(v)||required&&!v.trim())throw Error('Definisi pemeriksaan tidak valid. Isi nama dan satuan tanpa data pasien.');clean[key]=v.trim();}
+   for(const key of ['min','max']){const v=d[key]??'';if(typeof v!=='string'||v!==''&&(v.length>24||!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)||!Number.isFinite(Number(v))||Number(v)>1e9))throw Error('Angka rujukan tidak valid.');clean[key]=v;}
+   if((clean.min!==''||clean.max!=='')&&!clean.source)throw Error('Isi sumber nilai rujukan.');
+   if(clean.min!==''&&clean.max!==''&&Number(clean.min)>Number(clean.max))throw Error('Minimum melebihi maksimum.');
+   return Object.fromEntries(defFields.map(k=>[k,clean[k]]));
+  }
+  function resetManualLab(){for(const id of manualLabFields)cl(id).value='';cl('manualLabConfirm').checked=false;cl('manualLabPersonal').checked=false;cl('customLabManualForm').hidden=true;}
+  function closeLabPicker(){cl('customLabPicker').hidden=true;cl('adultAddLab').setAttribute('aria-expanded','false');cl('customLabQuery').value='';resetManualLab();}
+  function refreshLabCompletion(){
+   const rows=[...document.querySelectorAll('[data-lab-label],#customLabRows > fieldset')].filter(r=>!r.hidden);
+   cl('labCompletion').textContent=rows.length+' pemeriksaan · '+rows.filter(r=>{const v=r.querySelector('[data-lab-value],[data-extra-result]');return v&&v.value!==''&&!v.validity?.badInput;}).length+' terisi';
+  }
+  function markCustomLabChanged(){refreshLabCompletion();cl('customLabDraft').dispatchEvent(new Event('input',{bubbles:true}));}
   function drawCustomLabMatches(){
-   const select=cl('customLabSearch');select.replaceChildren(new Option('Pilih pemeriksaan dari daftar',''));
+   const host=cl('customLabMatches'),q=cl('customLabQuery').value.trim().toLowerCase();host.replaceChildren();
+   for(const row of document.querySelectorAll('[data-lab-extra][hidden]')){
+    if(![row.dataset.labLabel,row.dataset.labUnit].join(' ').toLowerCase().includes(q))continue;
+    host.append(clButton(row.dataset.labLabel+' ('+row.dataset.labUnit+') · Bawaan',()=>{if(clBlocked())return;row.hidden=false;closeLabPicker();refreshLabCompletion();row.querySelector('input').focus();}));
+   }
    for(const kind of ['personal','shared']){
-    const list=[...customLabCatalogs[kind].items].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'id'));
-    if(!list.length)continue;
-    const group=document.createElement('optgroup');group.label=kind==='personal'?'Daftar pribadi':'Daftar bersama';
-    for(const d of list)group.append(new Option((d.favorite?'★ ':'')+d.name+' ('+d.unit+')',kind+':'+d.id));
-    select.append(group);
-   }refreshCustomLabButtons();
+    const list=customLabCatalogs[kind].items.filter(x=>customLabLoaded&&x.active!==false&&[x.name,x.unit].join(' ').toLowerCase().includes(q)).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'id'));
+    for(const d of list){const b=clButton((d.favorite?'★ ':'')+d.name+' ('+d.unit+') · '+(kind==='personal'?'Pribadi':'Bersama'),()=>{if(clBlocked()||!customLabLoaded)return;if(addCustomLab(d)){closeLabPicker();clStatus('Pemeriksaan ditambahkan ke formulir.');cl('customLabRows').lastElementChild.querySelector('[data-extra-result]').focus();}});b.disabled=!customLabLoaded;host.append(b);}
+   }
+   if(!host.children.length){const p=document.createElement('p');p.className='adult-clinical-help';p.textContent=customLabLoaded?'Tidak ada hasil. Tambahkan secara manual.':'Daftar master belum tersedia. Gunakan pemeriksaan bawaan atau manual.';host.append(p);}
+   refreshCustomLabButtons();
   }
-  function addCustomLab(d,value='',confirmed=false){
-   const host=cl('customLabRows');if(host.children.length>=20){clStatus('Maksimal 20 pemeriksaan tambahan.');return;}
+  function addCustomLab(d,value='',confirmed=false,restoring=false){
+   const host=cl('customLabRows');if(host.children.length>=20){clStatus('Maksimal 20 pemeriksaan tambahan.');return false;}
    const definition=Object.fromEntries(defFields.map(k=>[k,d[k]??'']));
-   if([...host.children].some(r=>r.labDefinition.name.toLowerCase()===definition.name.toLowerCase()&&r.labDefinition.unit.toLowerCase()===definition.unit.toLowerCase())){clStatus('Pemeriksaan sudah dimasukkan.');return;}
+   if(!restoring&&[...host.children].some(r=>customLabKey(r.labDefinition.name,r.labDefinition.unit)===customLabKey(definition.name,definition.unit))){clStatus('Pemeriksaan sudah dimasukkan.');return false;}
    const row=document.createElement('fieldset');row.className='adult-lab-row';row.labDefinition=definition;
    const legend=document.createElement('legend');legend.textContent=d.name+' ('+d.unit+')';
-   const label=document.createElement('label');label.textContent='Hasil';const field=document.createElement('input');field.type='number';field.min='0';field.max='1000000000';field.step='any';field.className='form-control form-control-sm';field.value=value;field.dataset.extraResult='1';label.append(field);
-   const reference=document.createElement('p');reference.className='adult-clinical-help';reference.textContent='Rujukan: '+(d.min||'—')+' – '+(d.max||'—')+(d.source?' · '+d.source:'');
-   const check=document.createElement('input');check.type='checkbox';check.checked=confirmed;check.dataset.extraConfirm='1';const checkLabel=document.createElement('label');checkLabel.append(check,' Rujukan sesuai laporan pemeriksaan ini');checkLabel.hidden=!d.min&&!d.max;
-   const out=document.createElement('output');out.className='adult-lab-status';const recalc=()=>{const v=field.validity.badInput?'!':field.value;out.textContent=v?compareLab(v,check.checked?d.min:'',check.checked?d.max:'').label:'Belum diisi';};field.addEventListener('input',recalc);check.addEventListener('change',recalc);
-   const remove=clButton('Hapus hasil',()=>{if(!clBlocked()){row.remove();cl('customLabDraft').dispatchEvent(new Event('input',{bubbles:true}));}});
-   row.append(legend,label,reference,checkLabel,out,remove);host.append(row);recalc();refreshCustomLabButtons();cl('customLabDraft').dispatchEvent(new Event('input',{bubbles:true}));
+   const grid=document.createElement('div');grid.className='adult-lab-grid';
+   const label=document.createElement('label');label.className='lab-result-field';label.textContent='Hasil';const field=document.createElement('input');field.type='number';field.min='0';field.max='1000000000';field.step='any';field.inputMode='decimal';field.className='form-control form-control-sm';field.value=value;field.dataset.extraResult='1';label.append(field);grid.append(label);
+   for(const [k,title] of [['min','Min. rujukan'],['max','Maks. rujukan']]){const l=document.createElement('label');l.textContent=title;const i=document.createElement('input');i.className='form-control form-control-sm';i.readOnly=true;i.value=definition[k];i.placeholder='—';l.append(i);grid.append(l);}
+   const reference=document.createElement('p');reference.className='adult-clinical-help';reference.textContent='Sumber rujukan: '+(definition.source||'—');
+   const check=document.createElement('input');check.type='checkbox';check.checked=confirmed;check.dataset.extraConfirm='1';const checkLabel=document.createElement('label');checkLabel.className='lab-check';checkLabel.append(check,' Rujukan sesuai laporan pemeriksaan ini');checkLabel.hidden=!d.min&&!d.max;
+   const out=document.createElement('output');out.className='adult-lab-status';out.setAttribute('aria-live','polite');const recalc=()=>{const v=field.validity.badInput?'!':field.value;const isChild=window.sipapiChildMode?.();const result=v?compareLab(v,isChild?'':(check.checked?d.min:''),isChild?'':(check.checked?d.max:'')):{state:'empty',label:'Belum diisi'};out.textContent=result.label;out.dataset.state=result.state;refreshLabCompletion();};field.addEventListener('input',recalc);check.addEventListener('change',recalc);
+   const remove=clButton('Hapus hasil',()=>{if(!clBlocked()){row.remove();markCustomLabChanged();}});
+   row.append(legend,grid,reference,checkLabel,out,remove);host.append(row);recalc();refreshCustomLabButtons();markCustomLabChanged();return true;
   }
-  function readCustomLabs(){return [...cl('customLabRows').children].map(r=>{const field=r.querySelector('[data-extra-result]');if(field.validity.badInput||field.value!==''&&(!Number.isFinite(Number(field.value))||Number(field.value)<0||Number(field.value)>1e9))throw Error('Hasil pemeriksaan tambahan tidak valid.');return {definition:r.labDefinition,value:field.value,confirmed:r.querySelector('[data-extra-confirm]').checked};});}
-  function customLabSummaries(){return readCustomLabs().filter(r=>r.value!=='').map(({definition:d,value,confirmed})=>{const result=compareLab(value,confirmed?d.min:'',confirmed?d.max:'');if(result.state==='invalid')throw Error(d.name+': '+result.label);return d.name+': '+value+' '+d.unit+' ('+(confirmed&&(d.min||d.max)?'rujukan '+(d.min||'—')+'–'+(d.max||'—')+'; '+result.label+'; sumber '+d.source:'tanpa klasifikasi rujukan')+')';});}
-  function clearCustomLabs(){cl('customLabRows').replaceChildren();cl('customLabDraft').value='';}
-  function restoreCustomLabs(v){clearCustomLabs();if(v)for(const r of JSON.parse(v))addCustomLab(r.definition,r.value,false);}
-  cl('customLabSearch').addEventListener('change',refreshCustomLabButtons);
-  cl('customLabChoose').addEventListener('click',()=>{
-   if(clBlocked()||!customLabLoaded)return;
-   const [kind,id]=cl('customLabSearch').value.split(':');
-   const d=customLabCatalogs[kind]?.items.find(x=>x.id===id);
-   if(!d)return;
-   addCustomLab(d);cl('customLabSearch').value='';refreshCustomLabButtons();
+  function readCustomLabs(){if(!cl('customLabManualForm').hidden&&manualLabFields.some(id=>cl(id).value.trim()!==''||cl(id).validity?.badInput))throw Error('Tambahkan pemeriksaan manual ke asesmen atau batalkan isian sementara.');return [...cl('customLabRows').children].map(r=>{const field=r.querySelector('[data-extra-result]');if(field.validity.badInput||field.value!==''&&(!Number.isFinite(Number(field.value))||Number(field.value)<0||Number(field.value)>1e9))throw Error('Hasil pemeriksaan tambahan tidak valid.');return {definition:r.labDefinition,value:field.value,confirmed:r.querySelector('[data-extra-confirm]').checked};});}
+  function customLabSummaries(){return readCustomLabs().filter(r=>r.value!=='').map(({definition:d,value,confirmed})=>{if(typeof window!=='undefined'&&window.sipapiChildMode?.())confirmed=false;const result=compareLab(value,confirmed?d.min:'',confirmed?d.max:'');if(result.state==='invalid')throw Error(d.name+': '+result.label);return d.name+': '+value+' '+d.unit+' ('+(confirmed&&(d.min||d.max)?'rujukan '+(d.min||'—')+'–'+(d.max||'—')+'; '+result.label+'; sumber '+d.source:'tanpa klasifikasi rujukan')+')';});}
+  function clearCustomLabs(){cl('customLabRows').replaceChildren();cl('customLabDraft').value='';closeLabPicker();refreshLabCompletion();}
+  function restoreCustomLabs(v){clearCustomLabs();if(v)for(const r of JSON.parse(v))addCustomLab(r.definition,r.value,false,true);}
+  cl('customLabQuery').addEventListener('input',drawCustomLabMatches);
+  cl('customLabCancel').addEventListener('click',()=>{closeLabPicker();cl('adultAddLab').focus();});
+  cl('customLabManual').addEventListener('click',()=>{if(clBlocked())return;const q=cl('customLabQuery').value;cl('customLabPicker').hidden=true;resetManualLab();cl('manualLabName').value=q;cl('customLabManualForm').hidden=false;cl('manualLabName').focus();});
+  cl('manualLabCancel').addEventListener('click',()=>{closeLabPicker();cl('adultAddLab').focus();});
+  cl('manualLabAdd').addEventListener('click',async()=>{
+   if(clBlocked()||customLabMasterBusy)return;
+   try{
+    const definition=manualLabDefinition({name:cl('manualLabName').value,unit:cl('manualLabUnit').value,min:cl('manualLabMin').value,max:cl('manualLabMax').value,source:cl('manualLabSource').value});
+    const f=cl('manualLabValue');if(f.validity.badInput||f.value!==''&&(!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(f.value)||!Number.isFinite(Number(f.value))||Number(f.value)>1e9))throw Error('Hasil pemeriksaan tambahan tidak valid.');
+    const savePersonal=cl('manualLabPersonal').checked&&customLabLoaded,confirmed=cl('manualLabConfirm').checked&&(definition.min!==''||definition.max!=='');
+    const key=customLabKey(definition.name,definition.unit);
+    if([...document.querySelectorAll('[data-lab-label]')].some(r=>customLabKey(r.dataset.labLabel,r.dataset.labUnit)===key))throw Error('Pemeriksaan bawaan sudah tersedia. Pilih dari daftar.');
+    if(!addCustomLab(definition,f.value,confirmed))return;
+    closeLabPicker();clStatus('Pemeriksaan ditambahkan ke formulir.');
+    if(savePersonal){
+     customLabMasterBusy=true;refreshCustomLabButtons();
+     try{customLabCatalogs.personal=await customLabApi('personal',{action:'add',expected:customLabCatalogs.personal.revision,definition});clStatus('Pemeriksaan ditambahkan; definisi disimpan ke daftar pribadi.');}
+     catch(e){clStatus('Hasil tetap di formulir. Definisi pribadi belum tersimpan: '+e.message);try{customLabCatalogs.personal=await customLabApi('personal');}catch{}}
+     finally{customLabMasterBusy=false;refreshCustomLabButtons();}
+    }
+   }catch(e){clStatus(e.message);}
   });
   // Structured clinical entry, optional; the existing two text columns are kept.
   function clinicalNumber(raw){
@@ -851,13 +911,14 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
   }
   function labInputs(row){
     const inputs=['value','min','max'].map(k=>row.querySelector('[data-lab-'+k+']'));
-    const vals=inputs.map(el=>el.validity?.badInput?'!':el.value);if(row.dataset.labManaged==='true'&&(!vals[0]||!document.getElementById('labApplyRef').checked))return [vals[0],'',''];return vals;
+    const vals=inputs.map(el=>el.validity?.badInput?'!':el.value);if(typeof window!=='undefined'&&window.sipapiChildMode?.())return [vals[0],'',''];if(row.dataset.labManaged==='true'&&(!vals[0]||!document.getElementById('labApplyRef').checked))return [vals[0],'',''];return vals;
   }
   function refreshLabStatuses(){
     for(const row of document.querySelectorAll('[data-lab-label]')){
       const result=compareLab(...labInputs(row)),out=row.querySelector('output');
       out.textContent=result.label;out.dataset.state=result.state;
     }
+    refreshLabCompletion();
   }
   function clinicalSummaries(){
     const bio=document.getElementById('customLabPanel')?customLabSummaries():[],fisik=[];
@@ -915,6 +976,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
   async function draftApi(action,body={}){const res=await fetch('/api/instalasi/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({action,...body})});const data=await res.json();if(!res.ok)throw Error(data.error||'Draf tidak tersedia.');return data;}
   async function manageDraft(action){
    if(draftBusy||readOnlyAdult||savingDewasa||pendingDewasa||!refsReady)return;
+   if(action==='save'&&window.sipapiChildMode?.()){formStatus('Dewasa','Draf pediatrik belum tersedia. Gunakan pratinjau dan konfirmasi saat online.',true);return;}
    draftBusy=true;updateButtons();
    try{
     const existing=await draftApi('get');
@@ -956,7 +1018,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
     const noRM = this.value.trim();
     if (!noRM || (noRM===lastRMDewasa&&!pendingDewasa)) return;
     lastRMDewasa=noRM;const token=++lookupDewasa;pendingDewasa=true;updateButtons();
-    api.run.withFailureHandler(e=>{if(token!==lookupDewasa)return;pendingDewasa=false;lastRMDewasa='';updateButtons();formStatus('Dewasa',e.message||'Pencarian gagal.',true);}).withSuccessHandler(res => {
+    const lookup=api.run.withFailureHandler(e=>{if(token!==lookupDewasa)return;pendingDewasa=false;lastRMDewasa='';updateButtons();formStatus('Dewasa',e.message||'Pencarian gagal.',true);}).withSuccessHandler(res => {
       if(token!==lookupDewasa)return;pendingDewasa=false;updateButtons();
       if(document.getElementById('noRMDewasa').value.trim()!==noRM)return;
       if(res.error){lastRMDewasa='';formStatus('Dewasa',res.error,true);return;}
@@ -967,7 +1029,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
         document.getElementById('tglLahirDewasa').value = res.tglLahir || '';
         document.getElementById('jkDewasa').value = res.jenisKelamin || 'Laki - Laki';document.getElementById('energyConfirmed').checked=false;renderMacroPreview();
       }
-    }).cariPasienDewasaByRM(noRM);
+    });if(window.sipapiPediatricEnabled())lookup.cariPasienTerpaduByRM(noRM);else lookup.cariPasienDewasaByRM(noRM);
   });
 
   function refreshPESRows(){
@@ -1070,6 +1132,7 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
   function hapusBarisDiagnosis(btn) { if(document.querySelectorAll('.diagnosis-row').length>1){btn.closest('.diagnosis-row').remove();invalidateAdultResult();}refreshPESRows(); }
   function movePES(btn,up){const row=btn.closest('.diagnosis-row'),other=up?row.previousElementSibling:row.nextElementSibling;if(other){if(up)row.parentNode.insertBefore(row,other);else row.parentNode.insertBefore(other,row);invalidateAdultResult();}refreshPESRows();}
 
+  let pediatricSubmissionKey='',pediatricSubmissionId='';
   document.getElementById('formDewasa').addEventListener('submit', function(e) {
     e.preventDefault();
     if(readOnlyAdult||savingDewasa||pendingDewasa||!refsReady||draftBusy)return;
@@ -1090,7 +1153,8 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
     });
 
     let clinical,dietSummary,carePlan;try{clinical=clinicalSummaries();carePlan=readAdultCarePlan();dietSummary=clinicalDietSummary(carePlan);}catch(e){formStatus('Dewasa',e.message,true);return;}
-    let macro,energySource;try{macro=macroSettings();energySource=adultEnergySettings();if(energySource&&!energySource.confirmed)throw Error('Periksa dan konfirmasi perhitungan energi terlebih dahulu.');const preview=macroPreview();if(!preview.balanced)throw Error('Distribusi makronutrien belum seimbang dengan target energi.');}catch(e){formStatus('Dewasa',e.message,true);return;}
+    const child=window.sipapiChildMode?.()===true;let childPayload;
+    let macro,energySource;try{if(child){childPayload=window.sipapiChildPayload();}else{macro=macroSettings();energySource=adultEnergySettings();if(energySource&&!energySource.confirmed)throw Error('Periksa dan konfirmasi perhitungan energi terlebih dahulu.');const preview=macroPreview();if(!preview.balanced)throw Error('Distribusi makronutrien belum seimbang dengan target energi.');}}catch(e){formStatus('Dewasa',e.message,true);return;}
     const formData = {
       macro,
       ...(energySource?{energySource}:{}),
@@ -1111,29 +1175,31 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
       diet: dietSummary
     };
 
+    if(child){for(const k of ['macro','energySource','aktivitas','faktorStres','metodeBMR'])delete formData[k];Object.assign(formData,childPayload);const key=JSON.stringify(formData);if(key!==pediatricSubmissionKey){pediatricSubmissionKey=key;pediatricSubmissionId=crypto.randomUUID();}formData.requestId=pediatricSubmissionId;}
     invalidateAdultResult();
     savingDewasa=true;updateButtons();formStatus('Dewasa','Memeriksa pratinjau…');
-    const snapshot={formData,submitted:{plan:carePlan,dietSummary,diagnoses:listDiagnosis}};
-    api.run.withFailureHandler(e=>{savingDewasa=false;updateButtons();formStatus('Dewasa',e.message||'Pratinjau gagal.',true);}).withSuccessHandler(res=>{
+    const snapshot={child,formData,submitted:{plan:carePlan,dietSummary,diagnoses:listDiagnosis}};
+    const previewCall=api.run.withFailureHandler(e=>{savingDewasa=false;updateButtons();formStatus('Dewasa',e.message||'Pratinjau gagal.',true);}).withSuccessHandler(res=>{
       savingDewasa=false;updateButtons();if(!res.success){formStatus('Dewasa',res.error||'Pratinjau gagal.',true);return;}
-      adultPendingPreview=snapshot;renderAdultAdime(res.data,snapshot.submitted);selectAdultTab(4);
-      E('adultPreviewNotice').textContent='PRATINJAU — belum disimpan. Periksa semua bagian sebelum konfirmasi.';
+      adultPendingPreview=snapshot;renderAdultAdime(res.data,snapshot.submitted);adultPreviewResult=res.data;E('printADIMEPreview').hidden=false;selectAdultTab(4);
+      E('adultPreviewNotice').textContent=(child?(window.sipapiPediatricClinical()?'ANAK KLINIS — ':'UAT ANAK — '):'')+'PRATINJAU — belum disimpan. Periksa semua bagian sebelum konfirmasi.';
       E('confirmAdult').hidden=false;E('confirmAdult').disabled=false;formStatus('Dewasa','Pratinjau siap. Data belum disimpan.');
-    }).previewGiziDewasa(formData);
+    });if(child)previewCall.previewAsuhanPediatrik(formData);else previewCall.previewGiziDewasa(formData);
   });
-  let adultPendingPreview=null,adultSavedPlan=null;
+  let adultPendingPreview=null,adultSavedPlan=null,adultPreviewResult=null;
   document.getElementById('confirmAdult').addEventListener('click',()=>{
     if(!adultPendingPreview||readOnlyAdult||savingDewasa||!refsReady||pendingDewasa||draftBusy)return;
-    const snapshot=adultPendingPreview;adultPendingPreview=null;E('confirmAdult').disabled=true;
-    if(navigator.onLine===false&&window.sipapiQueueOffline){savingDewasa=true;updateButtons();window.sipapiQueueOffline('hitungGiziDewasa',[snapshot.formData]).then(()=>{E('confirmAdult').hidden=true;E('adultPreviewNotice').textContent='Masuk antrean lokal terenkripsi. BELUM tersimpan di spreadsheet. Jangan input ulang.';formStatus('Dewasa','Menunggu sinkronisasi.');}).catch(e=>{adultPendingPreview=snapshot;E('confirmAdult').disabled=false;formStatus('Dewasa',e.message,true);}).finally(()=>{savingDewasa=false;updateButtons();});return;}
+    const snapshot=adultPendingPreview;adultPendingPreview=null;adultPreviewResult=null;E('printADIMEPreview').hidden=true;E('confirmAdult').disabled=true;
+    if(snapshot.child&&navigator.onLine===false){adultPendingPreview=snapshot;E('confirmAdult').disabled=false;formStatus('Dewasa','Penyimpanan pediatrik memerlukan koneksi online.',true);return;}
+    if(!snapshot.child&&navigator.onLine===false&&window.sipapiQueueOffline){savingDewasa=true;updateButtons();window.sipapiQueueOffline('hitungGiziDewasa',[snapshot.formData]).then(()=>{E('confirmAdult').hidden=true;E('adultPreviewNotice').textContent='Masuk antrean lokal terenkripsi. BELUM tersimpan di spreadsheet. Jangan input ulang.';formStatus('Dewasa','Menunggu sinkronisasi.');}).catch(e=>{adultPendingPreview=snapshot;E('confirmAdult').disabled=false;formStatus('Dewasa',e.message,true);}).finally(()=>{savingDewasa=false;updateButtons();});return;}
     savingDewasa=true;updateButtons();formStatus('Dewasa','Menyimpan data…');
-    api.run.withFailureHandler(e=>{savingDewasa=false;updateButtons();invalidateAdultResult();formStatus('Dewasa',(e.message||'Koneksi gagal.')+' Periksa riwayat sebelum mencoba kembali.',true);}).withSuccessHandler(res=>{
+    const saveCall=api.run.withFailureHandler(e=>{savingDewasa=false;updateButtons();invalidateAdultResult();formStatus('Dewasa',(e.message||'Koneksi gagal.')+' Periksa riwayat sebelum mencoba kembali.',true);}).withSuccessHandler(res=>{
       savingDewasa=false;updateButtons();if(!res.success){invalidateAdultResult();formStatus('Dewasa',res.error||'Gagal menyimpan.',true);return;}
       adultSaved=res.data;adultSavedPlan=(snapshot.submitted.dietSummary||'-')===res.data.diet?snapshot.submitted.plan:null;renderAdultAdime(res.data,snapshot.submitted);E('confirmAdult').hidden=true;E('printAdult').disabled=false;
-      E('adultPreviewNotice').textContent='Asesmen berhasil disimpan. Hasil tersedia dalam riwayat.';
+      E('adultPreviewNotice').textContent=(snapshot.child&&!window.sipapiPediatricClinical()?'Data UAT anak berhasil disimpan di staging.':'Asesmen berhasil disimpan.')+' Hasil tersedia dalam riwayat.';
       formStatus('Dewasa','Asesmen berhasil disimpan. Hasil siap dicetak.');
       historyReady=false;if(E('adultHistoryPanel').open)loadRiwayatDewasa();loadReferensiPES();
-    }).hitungGiziDewasa(snapshot.formData);
+    });if(snapshot.child)saveCall.saveAsuhanPediatrik(snapshot.formData);else saveCall.hitungGiziDewasa(snapshot.formData);
   });
   function selectAdultTab(n){
     document.querySelectorAll('[data-adult-panel]').forEach(p=>p.hidden=Number(p.dataset.adultPanel)!==n);
@@ -1144,59 +1210,20 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
   let invalidShown=false;document.getElementById('formDewasa').addEventListener('invalid',e=>{if(invalidShown)return;invalidShown=true;setTimeout(()=>invalidShown=false,0);const p=e.target.closest('[data-adult-panel]');if(p){selectAdultTab(Number(p.dataset.adultPanel));for(let d=e.target.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;}},true);
   selectAdultTab(0);
 
-  // Show only a confirmed saved snapshot; never calculate new clinical results in this view.
+  // Presentation only: preserve submitted care plan when it exactly matches the server text.
   function renderAdultAdime(saved,submitted){
-    const get=id=>document.getElementById(id);
-    const put=(id,v,empty='—')=>{get(id).textContent=v==null||v===''||v==='-'?empty:String(v);};
-    for(const [id,key] of [
-      ['resDewasaNoRM','noRM'],['resDewasaNama','nama'],['resDewasaRuangan','ruangan'],['resDewasaJK','jenisKelamin'],
-      ['resDewasaLahir','tglLahir'],['resDewasaUsia','usia'],['resDewasaMasuk','tglMasukRS'],['resDewasaTglUkur','tglAssesment'],
-      ['resDewasaBB','bb'],['resDewasaTB','tb'],['dewasaIMT','imt'],['dewasaBBI','bbi'],['dewasaKatIMT','statusGizi'],
-      ['resDewasaAcuan','standarIMT'],['resDewasaNutrisionis','nutrisionis'],['adultCalcNotes','catatanPerhitungan'],
-      ['dewasaBMR','bmr'],['dewasaProtein','protein'],['dewasaLemak','lemak'],['dewasaKarbo','karbo']
-    ])put(id,saved[key]);
-    put('resDewasaBiokimia',saved.biokimia,'Belum diisi');
-    put('resDewasaFisik',saved.fisikKlinis,'Belum diisi');
-    const diagnosisHost=get('resDewasaDiagnosis');diagnosisHost.replaceChildren();
-    // Use numbered rows only when their exact composite is the confirmed stored PES.
-    const rows=submitted.diagnoses.map(v=>String(v).trim()).filter(Boolean);
-    for(const text of rows.join(' | ')===saved.diagnosisGizi?rows:[saved.diagnosisGizi||'Belum diisi']){
-      const li=document.createElement('li');li.textContent=text;diagnosisHost.append(li);
-    }
-    // The legacy DIET column keeps all its original text. No parsing of arbitrary patient text.
-    const same=(submitted.dietSummary||'-')===saved.diet;
-    get('adultAdimeDietStructured').hidden=!same;
-    get('adultAdimeMonitoringStructured').hidden=!same;
-    get('adultAdimeDietRaw').hidden=same;
-    get('adultAdimeMonitoringRaw').hidden=same;
-    for(const [id,key] of [['resDewasaDiet','dietDewasa'],['resDewasaGoals','pagtGoals'],['resDewasaRoute','pagtRoute'],['resDewasaEducation','pagtEducation'],['resDewasaMonitoring','pagtMonitoring'],['resDewasaFollow','pagtFollow']])put(id,same?submitted.plan[key]:null,'Belum diisi');
-    put('resDewasaDietRaw',same?null:saved.diet,'Belum diisi');
-    const estimate=saved.estimasi;
-    put('dewasaTDEE',estimate?.source&&Number.isFinite(saved.tdee)?saved.tdee.toFixed(2):saved.tdee);
-    put('dewasaTdeeLabel',estimate?.source?'Total energi dari petugas':'Estimasi total energi');
-    put('dewasaTarget',estimate?.macro?.target?.toFixed(1));
-    put('dewasaEnergyMode',estimate?estimate.macro.config.energyMode==='manual'?'Penyesuaian manual':estimate.source?'Dari perhitungan petugas':'Dari estimasi':null);
-    for(const [id,key] of [['dewasaProteinDetail','protein'],['dewasaLemakDetail','fat'],['dewasaKarboDetail','carb']]){
-      const m=estimate?.macro?.[key];put(id,m?m.kcal.toFixed(1)+' kkal · '+m.percent.toFixed(1)+'%':null);
-    }
-    const details=get('dewasaMacroDetail');details.replaceChildren();
-    for(const [key,value] of estimateFields(estimate).filter(([,v])=>v!=null&&v!=='')){
-      const group=document.createElement('div'),label=document.createElement('dt'),val=document.createElement('dd');
-      group.className='adime-value';label.textContent=key;val.textContent=String(value);group.append(label,val);details.append(group);
-    }
-    get('placeholderDewasa').style.display='none';get('resultDewasa').style.display='block';
+    const title=document.getElementById('adimeResultTitle');if(title)title.textContent='Hasil Asesmen Gizi '+(saved.kelompok==='anak'?'Anak':'Dewasa');
+    renderUnifiedAdime(document.getElementById('adultUnifiedPreview'),saved,null,adultPendingPreview?'preview':'stored');
+    document.getElementById('placeholderDewasa').style.display='none';
+    document.getElementById('resultDewasa').style.display='block';
   }
   function invalidateAdultResult(){
-    adultPendingPreview=null;adultSavedPlan=null;document.getElementById("confirmAdult").hidden=true;document.getElementById("confirmAdult").disabled=true;
-    const wasSaved=adultSaved!==null;
-    adultSaved=null;document.getElementById('printAdult').disabled=true;
-    const result=document.getElementById('resultDewasa');
-    if(wasSaved||result.style.display!=='none'){
-      for(const el of result.querySelectorAll('[id^="resDewasa"]:not(ol), #adultCalcNotes, [id^="dewasa"]:not(#dewasaMacroDetail):not(#dewasaTdeeLabel)'))el.textContent='—';
-      document.getElementById('resDewasaDiagnosis').replaceChildren();
-      document.getElementById('dewasaMacroDetail').replaceChildren();
-      result.style.display='none';
-    }
+    const title=document.getElementById('adimeResultTitle');if(title)title.textContent='Hasil Asesmen Gizi';
+    adultPendingPreview=null;adultSavedPlan=null;adultSaved=null;adultPreviewResult=null;document.getElementById('printADIMEPreview').hidden=true;
+    document.getElementById('confirmAdult').hidden=true;document.getElementById('confirmAdult').disabled=true;
+    document.getElementById('printAdult').disabled=true;
+    document.getElementById('adultUnifiedPreview').replaceChildren();
+    document.getElementById('resultDewasa').style.display='none';
     document.getElementById('placeholderDewasa').style.display='block';
   }
 
@@ -1206,30 +1233,54 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
   function loadRiwayatDewasa() {
     if(historyLoading)return;historyLoading=true;historyReady=false;rawRiwayatDewasa=[];E('adultReload').disabled=true;renderRiwayatDewasaUI();
     function failure(e){historyLoading=false;historyReady=false;E('adultReload').disabled=false;renderRiwayatDewasaUI();E('adultSummary').textContent=(e.message||'Riwayat gagal dimuat.')+' Gunakan Muat ulang riwayat.';}
-    api.run.withFailureHandler(failure).withSuccessHandler(res=>{
+    const historyCall=api.run.withFailureHandler(failure).withSuccessHandler(res=>{
       if(!res.success){failure(new Error(res.error||'Riwayat gagal dimuat.'));return;}
       rawRiwayatDewasa=res.data;const previous=E('filterBulanDewasa').value;
       populateFilterBulan('filterBulanDewasa',rawRiwayatDewasa,'tglAssesment');if([...E('filterBulanDewasa').options].some(o=>o.value===previous))E('filterBulanDewasa').value=previous;
       filterOptions('histRoom',res.data.map(i=>i.ruangan),'Semua ruangan');filterOptions('histStaff',res.data.map(i=>i.nutrisionis),'Semua nutrisionis');historyReady=true;historyLoading=false;E('adultReload').disabled=false;renderRiwayatDewasaUI();
-    }).getRiwayatDewasa();
+    });if(window.sipapiPediatricEnabled())historyCall.getRiwayatTerpadu();else historyCall.getRiwayatDewasa();
   }
   function renderRiwayatDewasaUI() {
-    const sel=E('filterBulanDewasa').value, qRM=E('searchRM').value.trim().toLowerCase(), qName=E('searchNama').value.trim().toLowerCase(),room=E('histRoom').value,staff=E('histStaff').value,from=E('histFrom').value,to=E('histTo').value;
+    const sel=E('filterBulanDewasa').value, q=E('searchRM').value.trim().toLowerCase(),group=E('historyGroup').value,room=E('histRoom').value,staff=E('histStaff').value,from=E('histFrom').value,to=E('histTo').value;
     const invalid=from&&to&&from>to;const tb=E('tbodyRiwayatDewasa');tb.replaceChildren();
-    filteredAdult=historyReady&&!invalid?rawRiwayatDewasa.filter(i=>(sel==='ALL'||getYearMonthKey(i.tglAssesment)===sel)&&(!qRM||String(i.noRM).toLowerCase().includes(qRM))&&(!qName||String(i.nama).toLowerCase().includes(qName))&&(!room||i.ruangan===room)&&(!staff||i.nutrisionis===staff)&&(!(from||to)||(/^\d{4}-\d{2}-\d{2}$/.test(i.tglAssesment)&&(!from||i.tglAssesment>=from)&&(!to||i.tglAssesment<=to)))):[];
+    filteredAdult=historyReady&&!invalid?rawRiwayatDewasa.filter(i=>(group==='all'||group==='child'&&i.kelompok==='anak'||group==='adult'&&i.kelompok!=='anak')&&(sel==='ALL'||getYearMonthKey(i.tglAssesment)===sel)&&(!q||String(i.noRM).toLowerCase().includes(q)||String(i.nama).toLowerCase().includes(q))&&(!room||i.ruangan===room)&&(!staff||i.nutrisionis===staff)&&(!(from||to)||(/^\d{4}-\d{2}-\d{2}$/.test(i.tglAssesment)&&(!from||i.tglAssesment>=from)&&(!to||i.tglAssesment<=to)))):[];
     E('adultExcel').disabled=!historyReady||!filteredAdult.length||!!invalid;
-    const counts=new Map();for(const i of filteredAdult){const key=i.statusGizi||'Belum tersedia';counts.set(key,(counts.get(key)||0)+1);rowCells(tb,historyRow(i));const latest=tb.rows[tb.rows.length-1];for(const j of [10,11])latest.cells[j].classList.add('adult-clinical-history');if(i.estimasi){const detail=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('dl');summary.textContent='Lihat estimasi';for(const [label,value] of estimateFields(i.estimasi)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=String(value??'—');list.append(dt,dd);}detail.append(summary,list);latest.cells[15].replaceChildren(detail);}const diagnosisCell=tb.rows[tb.rows.length-1].cells[12];const items=String(i.diagnosisGizi||'').split(' | ');if(items.length>1){const list=document.createElement('ol');list.className='mb-0 ps-3';items.forEach(value=>{const li=document.createElement('li');li.textContent=value;list.append(li);});diagnosisCell.replaceChildren(list);}const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent='Lihat / Cetak';b.addEventListener('click',()=>adultReport(i));const act=tb.rows[tb.rows.length-1].insertCell();act.append(b);if(!readOnlyAdult&&i.noRM&&i.noRM!=='-'){const follow=document.createElement('button');follow.type='button';follow.className='btn btn-outline-secondary btn-sm';follow.textContent='Asesmen lanjutan';follow.onclick=()=>{if(!refsReady||savingDewasa||draftBusy||!confirm('Mulai asesmen baru untuk No. RM ini? Isian yang belum disimpan akan diganti.'))return;clearFormDewasa();E('noRMDewasa').value=String(i.noRM);E('noRMDewasa').dispatchEvent(new Event('blur'));E('formDewasa').scrollIntoView({block:'start'});};act.append(follow);}}
-    if(!filteredAdult.length){const td=tb.insertRow().insertCell();td.colSpan=historyHeaders.length+1;td.textContent=historyLoading?'Memuat…':invalid?'Tanggal awal melebihi tanggal akhir.':historyReady?'Tidak ada data sesuai filter.':'Riwayat belum tersedia.';}
-    E('adultSummary').textContent=invalid?'Rentang tanggal tidak valid.':historyReady?filteredAdult.length+' dari '+rawRiwayatDewasa.length+' asesmen • '+[...counts].map(([k,v])=>k+': '+v).join(' | '):historyLoading?'Memuat riwayat…':'Riwayat belum tersedia.';
+    // Preserve all stored rows and the existing Excel export; presentation is compact.
+    const labels=['Tanggal','No. RM','Pasien','Ruangan','Aksi'];
+    const rows=[...filteredAdult].sort((a,b)=>String(b.tglAssesment).localeCompare(String(a.tglAssesment)));
+    for(const i of rows){const child=i.kelompok==='anak';
+      const tr=tb.insertRow();for(const [n,v] of [i.tglAssesment,String(i.noRM??''),i.nama,i.ruangan].entries()){const cell=tr.insertCell();cell.dataset.label=labels[n];cell.textContent=v==null||v===''?'—':String(v);}
+      const patient=tr.cells[2],kind=document.createElement('small');kind.className='history-kind';kind.textContent=child?'Anak · '+Math.floor(i.usiaBulan/12)+' th '+(i.usiaBulan%12)+' bln · '+(i.workflowMode==='clinical'?'Klinis':'UAT'):'Dewasa'+(i.estimasi?.usia!=null?' · '+i.estimasi.usia+' tahun':'');patient.append(kind);
+      const act=tr.insertCell();act.dataset.label='Aksi';const buttons=document.createElement('div');buttons.className='history-actions';
+      const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-outline-primary btn-sm';b.textContent=label;b.addEventListener('click',fn);buttons.append(b);};
+      action('Detail',()=>openADIMEHistory(i));action('PDF',()=>adultReport(i));
+      if(!readOnlyAdult&&i.noRM&&i.noRM!=='-')action('Asesmen lanjutan',()=>{if(!refsReady||savingDewasa||draftBusy||!confirm('Mulai asesmen baru untuk No. RM ini? Isian yang belum disimpan akan diganti.'))return;clearFormDewasa();E('noRMDewasa').value=String(i.noRM);E('noRMDewasa').dispatchEvent(new Event('blur'));E('formDewasa').scrollIntoView({block:'start'});});
+      act.append(buttons);
+    }
+    if(!rows.length){const td=tb.insertRow().insertCell();td.colSpan=5;td.textContent=historyLoading?'Memuat…':invalid?'Tanggal awal melebihi tanggal akhir.':historyReady?'Tidak ada data sesuai filter.':'Riwayat belum tersedia.';}
+    E('adultSummary').textContent=invalid?'Rentang tanggal tidak valid.':historyReady?filteredAdult.length+' dari '+rawRiwayatDewasa.length+' asesmen tersimpan.':historyLoading?'Memuat riwayat…':'Riwayat belum tersedia.';
   }
-  for(const id of ['searchRM','searchNama','histRoom','histStaff','filterBulanDewasa','histFrom','histTo'])E(id).addEventListener(id.startsWith('search')?'input':'change',renderRiwayatDewasaUI);
+  for(const id of ['searchRM','historyGroup','histRoom','histStaff','filterBulanDewasa','histFrom','histTo'])E(id).addEventListener(id.startsWith('search')?'input':'change',renderRiwayatDewasaUI);
+  if(window.sipapiPediatricEnabled())E('childHistoryNotice').textContent=window.sipapiPediatricClinical()?'Asesmen klinis anak dan dewasa; catatan UAT ditandai terpisah. Pemantauan Neonatus & Balita tetap terpisah.':'Asesmen anak adalah data UAT staging; pemantauan Neonatus & Balita tetap terpisah.';else E('historyGroup').querySelector('[value=child]').disabled=true;
   // Existing draft field IDs remain stable. Reveal all populated saved draft rows.
-  function showExtraLabs(){for(const row of document.querySelectorAll('[data-lab-extra]'))if(row.querySelector('[data-lab-value]').value!=='')row.hidden=false;E('adultAddLab').hidden=!document.querySelector('[data-lab-extra][hidden]');}
-  E('adultAddLab').addEventListener('click',()=>{const row=document.querySelector('[data-lab-extra][hidden]');if(row){row.hidden=false;row.querySelector('input').focus();}showExtraLabs();});
+  function showExtraLabs(){for(const row of document.querySelectorAll('[data-lab-extra]'))if(row.querySelector('[data-lab-value]').value!=='')row.hidden=false;refreshLabCompletion();}
+  E('adultAddLab').addEventListener('click',()=>{if(clBlocked())return;if(!cl('customLabManualForm').hidden){cl('manualLabName').focus();return;}const open=cl('customLabPicker').hidden;if(open){cl('customLabPicker').hidden=false;cl('adultAddLab').setAttribute('aria-expanded','true');drawCustomLabMatches();cl('customLabQuery').focus();}else closeLabPicker();});
   document.addEventListener('input',showExtraLabs);
   E('adultReload').addEventListener('click',loadRiwayatDewasa);
   E('adultHistoryPanel').addEventListener('toggle',()=>{if(E('adultHistoryPanel').open&&!historyReady)loadRiwayatDewasa();});
-  E('adultExcel').addEventListener('click',()=>{if(historyReady&&filteredAdult.length)try{downloadXlsx('SI-PAPI-Asuhan-Dewasa',[[...historyHeaders,...estimateHeaders],...filteredAdult.map(i=>[...historyRow(i),...estimateValues(i.estimasi)])]);}catch{E('adultSummary').textContent='Ekspor gagal. Persempit filter dan coba kembali.';}});
+  E('adultExcel').addEventListener('click',()=>{
+    if(!historyReady||historyLoading)return;
+    // Reapply every current filter synchronously before snapshotting; never export raw history.
+    renderRiwayatDewasaUI();
+    if(!filteredAdult.length)return;
+    const rows=[...filteredAdult].sort((a,b)=>String(b.tglAssesment).localeCompare(String(a.tglAssesment)));
+    if(!confirm('Ekspor '+rows.length+' dari '+rawRiwayatDewasa.length+' asesmen sesuai filter yang aktif?'))return;
+    try{
+      const filePeriod=window.SIPAPI_EXPORT_NAME?.period(E('histFrom').value||E('filterBulanDewasa').value,E('histTo').value);
+      if(window.sipapiPediatricEnabled())window.SIPAPI_ADIME_XLSX.download('SI-PAPI-Rekap-ADIME',window.SIPAPI_ADIME_REKAP.rekapSheets(rows),filePeriod);
+      else downloadXlsx('SI-PAPI-Riwayat-ADIME',[[...historyHeaders,...estimateHeaders],...filteredAdult.map(i=>[...historyRow(i),...estimateValues(i.estimasi)])],{filePeriod});
+    }catch{E('adultSummary').textContent='Ekspor gagal. Persempit filter dan coba kembali.';}
+  });
   // Only split the app's exact labelled legacy serialization. Free text or an
   // ambiguous delimiter/order remains intact; never infer missing clinical notes.
   function splitStoredAdultCarePlan(raw){
@@ -1251,25 +1302,61 @@ html[data-sipapi-theme="dark"] .adult-anthro-metrics small,html[data-sipapi-them
     const reconstructed=[plan.dietDewasa,...labels.filter(([k])=>plan[k]).map(([k,l])=>l+': '+plan[k])].filter(Boolean).join(' | ');
     return reconstructed===raw?plan:null;
   }
-  function adultReport(r,plan=null){
-    const fromHistory=!plan;
-    if(fromHistory)plan=splitStoredAdultCarePlan(r.diet);
-    const el=E('adultPrint');el.replaceChildren();el.classList.add('adult-paper');
+  function adultReport(r,plan=null,mode='stored'){
+    const el=E('adultPrint');renderUnifiedAdime(el,r,plan,mode);showPrintPreview(el);const hint=el.querySelector?.('.report-toolbar [role=status]');if(hint)hint.textContent='Untuk PDF bersih, nonaktifkan header/footer pada dialog cetak browser.';
+  }
+  function renderUnifiedAdime(el,r,plan=null,mode='stored'){
+    const child=r.kelompok==='anak';
+    plan=splitStoredAdultCarePlan(r.diet);
+    el.replaceChildren();el.classList.add('adult-paper','compact-adime-paper');el.dataset.exportName=child?(r.workflowMode==='clinical'?'SI-PAPI-ADIME-Anak':'SI-PAPI-ADIME-Anak-UAT'):'SI-PAPI-ADIME-Dewasa';el.dataset.exportPeriod=/^\d{4}-\d{2}-\d{2}$/.test(r.tglAssesment||'')?r.tglAssesment:'';
     const add=(tag,v,parent=el)=>{const n=document.createElement(tag);n.textContent=v==null||v===''?'—':String(v);parent.append(n);return n;};
-    const header=add('header','');add('h2','INSTALASI GIZI RSMS',header);add('p','Laporan Asuhan Gizi Dewasa · ADIME',header);
-    add('p','RAHASIA PASIEN • Data tersimpan • Dicetak '+witaDateTime());
-    function section(title,fields){const box=add('section','');add('h3',title,box);const table=add('table','',box);for(const [k,v] of fields){const tr=table.insertRow();add('th',k,tr);add('td',v,tr);}}
-    section('Identitas pasien',[['No. RM',r.noRM],['Nama',r.nama],['Ruangan',r.ruangan],['Jenis kelamin',r.jenisKelamin||r.jk],['Tanggal lahir',r.tglLahir],['Tanggal masuk',r.tglMasukRS],['Tanggal asesmen',r.tglAssesment]]);
-    section('A — Asesmen',[['BB (kg)',r.bb],['TB (cm)',r.tb],['IMT',r.imt],['BBI',r.bbi],['Status gizi',r.statusGizi],['Biokimia',r.biokimia],['Fisik klinis / riwayat',r.fisikKlinis]]);
-    section('D — Diagnosis PES',[['Diagnosis',r.diagnosisGizi]]);
-    section('I — Intervensi dan estimasi',[...estimateFields(r.estimasi),...(plan?[['Diet',plan.dietDewasa],['Tujuan',plan.pagtGoals],['Bentuk / rute / jadwal',plan.pagtRoute],['Edukasi / koordinasi',plan.pagtEducation]]:[['Diet / intervensi / monitoring (catatan tersimpan)',r.diet]])]);
-    section('M-E — Monitoring & evaluasi',plan?[['Indikator / target / jadwal',plan.pagtMonitoring],['Evaluasi / tindak lanjut',plan.pagtFollow]]:[['Catatan','Ringkasan lama tidak memiliki pemisahan yang dapat dipastikan. Teks asli tetap ditampilkan utuh pada bagian intervensi. Tidak dihitung ulang.']]);
-    if(fromHistory&&plan)add('p','Pemisahan tampilan mengikuti label asli yang tersimpan; isi catatan dan estimasi tidak diubah.');
-    section('Nutrisionis pencatat',[['Nama',r.nutrisionis]]);
-    add('p','Estimasi energi/makro/cairan tersimpan bersama asesmen; bukan preskripsi. Verifikasi klinis tetap diperlukan.');
-    showPrintPreview(el);
+    const container=(tag,parent=el,cls='')=>{const n=document.createElement(tag);if(cls)n.className=cls;parent.append(n);return n;};
+    const header=container('header');add('h2','INSTALASI GIZI RSMS',header);add('p','Laporan Asuhan Gizi '+(child?'Anak':'Dewasa')+' · ADIME',header);
+    add('p',child&&r.workflowMode!=='clinical'?'DATA FIKTIF STAGING • BUKAN REKAM KLINIS • '+(mode==='preview'?'Pratinjau, belum disimpan':'Tersimpan di staging'):mode==='preview'?'RAHASIA PASIEN • Pratinjau, belum disimpan':'RAHASIA PASIEN • Data tersimpan');
+    function section(title,fields,kind='rows'){const box=container('section');add('h3',title,box);if(kind==='grid'){const grid=container('div',box,'adime-print-grid');for(const [k,v] of fields){const cell=container('div',grid);add('small',k,cell);add('strong',v,cell);}return box;}
+      const table=container('table',box);for(const [k,v] of fields){const tr=table.insertRow();add('th',k,tr);add('td',v,tr);}return box;}
+    section('Identitas pasien',[['No. RM',r.noRM],['Nama',r.nama],['Ruangan',r.ruangan],['Jenis kelamin',r.jenisKelamin||r.jk],['Usia (tahun)',r.usia??r.estimasi?.usia],...(child?[['Usia (bulan)',r.usiaBulan],['Usia (hari)',r.usiaHari]]:[]),['Tanggal lahir',r.tglLahir],['Tanggal masuk',r.tglMasukRS],['Tanggal asesmen',r.tglAssesment],['Nutrisionis pencatat',r.nutrisionis]],'grid');
+    section('A — Asesmen gizi',child?[['BB (kg)',r.bb],[r.measure+' (cm)',r.tb],['Catatan status gizi manual',r.statusGizi||'Tidak diisi'],['Acuan status manual',r.statusSource]]:[['BB (kg)',r.bb],['TB (cm)',r.tb],['IMT',r.imt],['BBI',r.bbi],[r.estimasi?'Kategori IMT (Kemenkes RI 2014)':'Status gizi tersimpan',r.statusGizi]],'grid');
+    if(child&&r.pediatricEstimate?.anthro){
+      const a=r.pediatricEstimate.anthro;section(r.workflowMode==='clinical'?'Antropometri otomatis (snapshot klinis)':'Antropometri otomatis (snapshot UAT)',[...a.indices.map(i=>[i.index,i.z===null?'Tidak tersedia'+(i.flag?' — ekstrem':''):i.z.toFixed(2)+' SD'+(i.category?' — '+i.category:'')]),['Acuan',a.reference],['Catatan',a.note]]);
+    }
+    section('Biokimia dan fisik klinis',[['Biokimia',r.biokimia],['Fisik klinis / riwayat',r.fisikKlinis]]);
+    section('D — Diagnosis gizi (PES)',[['Diagnosis',r.diagnosisGizi]]);
+    section('I — Intervensi gizi',plan?[['Diet',plan.dietDewasa],['Tujuan',plan.pagtGoals],['Bentuk / rute / jadwal',plan.pagtRoute],['Edukasi / koordinasi',plan.pagtEducation]]:[['Diet / intervensi / monitoring (catatan tersimpan)',r.diet]]);
+    const values=new Map(estimateFields(r.estimasi)), used=new Set();
+    const take=k=>{used.add(k);return values.get(k);};
+    if(child){
+      const e=r.pediatricEstimate||{},method={'manual':'Manual / belum dinilai','schofield-w':'Schofield (BB)','schofield-wh':'Schofield (BB + TB)'}[e.method]||'—';
+      section('Perhitungan dan target terdokumentasi',[['Metode',method],['BMR (kkal/hari)',e.bmr],['Target energi manual (kkal/hari)',e.target],['Target cairan manual (mL/hari)',e.fluid],['Dasar target petugas',e.basis]],'grid');
+      section('Makronutrien manual',[['Protein (g/hari)',e.protein],['Lemak (g/hari)',e.fat],['Karbohidrat (g/hari)',e.carb],['Total makro (kkal/hari)',e.total],['Selisih dari target (kkal/hari)',e.delta]]);
+      add('p','BMR bukan energi total. Nilai target dicatat manual, bukan preskripsi aplikasi.'+(r.workflowMode==='clinical'?'':' Data fiktif staging.'));
+    }else if(r.estimasi){
+      section('Estimasi kebutuhan',['Versi estimasi','Metode energi','Faktor aktivitas','Faktor stres','REE/BMR (kkal)','Total energi dasar (kkal)','Target energi (kkal)','Estimasi cairan, bukan terapi (ml)'].map(k=>[k,take(k)]),'grid');
+      // These values are the exact stored estimate. Never calculate or round again.
+      const macros=container('section');add('h3','Distribusi makronutrien',macros);const mt=container('table',macros,'adime-print-macros');
+      const hr=mt.insertRow();for(const x of ['Makronutrien','Gram (g)','Energi (kkal)','Distribusi (%)'])add('th',x,hr);
+      for(const k of ['Protein','Lemak','Karbohidrat']){const row=mt.insertRow();add('th',k,row);for(const unit of ['g','kkal','%'])add('td',take(k+' ('+unit+')'),row);}
+      const total=mt.insertRow();add('th','Total',total);add('td','—',total);add('td',take('Total makro (kkal)'),total);add('td',take('Total makro (%)'),total);
+      // Age is already shown from the authoritative saved record; retain a differing estimate age too.
+      if(r.usia==null||String(r.usia)===String(values.get('Usia (tahun)')))used.add('Usia (tahun)');
+      const rest=[...values].filter(([k])=>!used.has(k)), present=rest.filter(([,v])=>v!=null&&v!==''),empty=rest.filter(([,v])=>v==null||v==='');
+      if(present.length)section('Rincian dasar perhitungan',present);
+      if(empty.length)add('p','Tidak tercatat: '+empty.map(([k])=>k).join('; ')+'.');
+    }else section('Estimasi kebutuhan',[...values]);
+    const me=section('M-E — Monitoring & evaluasi',plan?[['Indikator / target / jadwal',plan.pagtMonitoring],['Evaluasi / tindak lanjut',plan.pagtFollow]]:[['Catatan','Ringkasan lama tidak memiliki pemisahan yang dapat dipastikan. Teks asli tetap ditampilkan utuh pada bagian intervensi. Tidak dihitung ulang.']]);
+    me.classList.add('adime-keep-together');
+    if(!child&&plan)add('p','Pemisahan tampilan mengikuti label asli yang tersimpan; isi catatan dan estimasi tidak diubah.');
+    if(!child){add('p','Pembagian makronutrien mengikuti pengaturan simulasi yang disimpan, bukan target terapi individual.');add('p',mode==='preview'?'Estimasi energi/makro/cairan sementara; bukan preskripsi. Verifikasi klinis tetap diperlukan.':'Estimasi energi/makro/cairan tersimpan bersama asesmen; bukan preskripsi. Verifikasi klinis tetap diperlukan.');}
   }
   E('printAdult').addEventListener('click',()=>{if(adultSaved)adultReport(adultSaved,adultSavedPlan);});
+  E('printADIMEPreview').addEventListener('click',()=>{if(adultPendingPreview&&adultPreviewResult&&!savingDewasa)adultReport(adultPreviewResult,null,'preview');});
+  let historyDetail=null;
+  function openADIMEHistory(r){
+    historyDetail={r};renderUnifiedAdime(E('adultUnifiedHistory'),r,null,'stored');E('adimeHistoryDialog').showModal();
+  }
+  E('closeADIMEHistory').addEventListener('click',()=>E('adimeHistoryDialog').close());
+  E('adimeHistoryDialog').addEventListener('close',()=>{historyDetail=null;E('adultUnifiedHistory').replaceChildren();});
+  E('printADIMEHistory').addEventListener('click',()=>{if(!historyDetail)return;const selected=historyDetail;E('adimeHistoryDialog').close();adultReport(selected.r);});
   // A printed result always belongs to the last confirmed write, never edited input.
   E('formDewasa').addEventListener('input',invalidateAdultResult);
   E('formDewasa').addEventListener('change',invalidateAdultResult);

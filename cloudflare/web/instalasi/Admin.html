@@ -6,22 +6,7 @@
 <section class="panel" hidden id="legacyStaffPanel"><h2 id="staffTitle">Master petugas / nutrisionis</h2><p id="staffHelp" class="hint" hidden></p><form id="staffForm" class="actions"><input id="staffName" maxlength="100" required placeholder="Nama petugas / nutrisionis" aria-label="Nama petugas atau nutrisionis"><button class="btn" type="submit" id="staffAdd" disabled>Tambah petugas</button></form><div class="tablewrap section-space"><table><thead><tr><th>Nama</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="staff"></tbody></table></div></section></div>
 <!--ROLE:suhu--><section id="limitsPanel" class="panel section-space" hidden><h2>Batas suhu peralatan</h2><p>Masukkan nilai minimum dan maksimum yang sudah disahkan dalam SOP instansi. Tidak ada batas bawaan. Perubahan batas juga mengubah evaluasi riwayat pada laporan, bukan nilai suhu historis.</p><form id="limitForm"><div class="filter-row"><div class="field"><label for="limitRoom">Ruangan / alat</label><select id="limitRoom" required></select></div><div class="field"><label for="min">Minimum (°C)</label><input id="min" type="number" step="any" required></div><div class="field"><label for="max">Maksimum (°C)</label><input id="max" type="number" step="any" required></div></div><div class="actions"><button class="btn" type="submit" id="saveLimit" disabled>Simpan batas</button><button type="button" class="btn secondary" id="removeLimit" disabled>Nonaktifkan batas</button></div></form><div class="tablewrap section-space"><table><thead><tr><th>Ruangan / alat</th><th>Minimum °C</th><th>Maksimum °C</th></tr></thead><tbody id="limits"></tbody></table></div><hr><h2>Jadwal pengingat suhu (WITA)</h2><form id="scheduleForm"><p>Jadwal berlaku untuk semua ruangan dan alat aktif, termasuk yang ditambahkan kemudian. Batas suhu tetap diatur per ruangan.</p><div class="field"><label for="scheduleTimes">Jam pencatatan, pisahkan koma (1–6 kali)</label><input id="scheduleTimes" required placeholder="06:00,14:00,22:00"></div><button type="submit" class="btn" id="saveSchedule" disabled>Simpan jadwal</button></form><p id="scheduleSummary" class="hint" role="status"></p></section><!--/ROLE-->
 <section class="panel section-space"><div class="topline"><div><h2 style="margin:0">Riwayat aktivitas pengguna</h2><p class="hint">300 aktivitas penyimpanan dan perubahan master terbaru pada modul yang dipilih. Tidak memuat identitas pasien. Aktivitas sebelum v1.4.0 tidak tersedia.</p></div><button type="button" class="btn secondary" id="auditReload">Muat aktivitas</button></div><div id="auditStatus" class="notice" role="status"></div><div class="tablewrap"><table><thead><tr><th>Waktu WITA</th><th>Username</th><th>Aksi</th><th>Status</th></tr></thead><tbody id="audits"></tbody></table></div></section>
-<section class="panel section-space"><h2>Pemantauan koneksi database</h2><p>Jalankan pemeriksaan baca-saja dari Dashboard untuk melihat izin, zona waktu, serta struktur spreadsheet.</p><a class="btn secondary" href="/apps/instalasi?page=home">Buka pemeriksaan koneksi</a></section><!--ROLE:asuhan--><section class="panel section-space" id="labMasterPanel" hidden>
-<div class="topline"><div><h2>Manajemen pemeriksaan laboratorium</h2><p class="hint">Kelola definisi, satuan dan rujukan pemeriksaan. Jangan memasukkan identitas atau hasil pasien.</p></div><button type="button" id="labMasterReload" class="btn secondary">Muat ulang</button></div>
-<div class="fields"><div class="field"><label for="labMasterKind">Daftar</label><select id="labMasterKind"><option value="shared">Bersama (seluruh pengguna berizin)</option><option value="personal">Pribadi akun ini</option></select></div><div class="field"><label for="labMasterSearch">Cari pemeriksaan</label><input type="search" id="labMasterSearch" maxlength="100" autocomplete="off"></div></div>
-<details class="section-space" id="labMasterAdd"><summary>+ Definisi pemeriksaan baru</summary>
-<form id="labMasterForm" autocomplete="off"><div class="fields">
-<div class="field"><label for="labMasterName">Nama pemeriksaan</label><input id="labMasterName" maxlength="100" required></div>
-<div class="field"><label for="labMasterUnit">Satuan</label><input id="labMasterUnit" maxlength="30" required></div>
-<div class="field"><label for="labMasterMin">Batas bawah (opsional)</label><input id="labMasterMin" type="number" min="0" max="1000000000" step="any"></div>
-<div class="field"><label for="labMasterMax">Batas atas (opsional)</label><input id="labMasterMax" type="number" min="0" max="1000000000" step="any"></div>
-<div class="field"><label for="labMasterSource">Sumber/protokol (wajib jika ada batas)</label><input id="labMasterSource" maxlength="240"></div>
-</div><label><input type="checkbox" id="labMasterFavorite" style="width:auto"> Favorit</label><div class="actions"><button type="submit" class="btn" id="labMasterSave" disabled>Simpan definisi</button></div></form></details>
-<div class="actions"><button type="button" class="btn secondary" data-excel-template>Unduh template Excel</button><button type="button" id="labMasterExport" class="btn secondary" disabled>Ekspor daftar Excel</button></div>
-<div class="field"><label for="labMasterImport">Impor definisi bersama (.xlsx)</label><input type="file" id="labMasterImport" accept=".xlsx" disabled></div>
-<div class="notice" id="labMasterStatus" role="status"></div>
-<div class="tablewrap"><table><thead><tr><th>Pemeriksaan</th><th>Satuan</th><th>Rujukan</th><th>Sumber</th><th>Aksi</th></tr></thead><tbody id="labMasterRows"></tbody></table></div>
-</section><!--/ROLE--><section class="panel section-space"><h2>Impor / ekspor Excel administrasi</h2><button type="button" class="btn secondary" data-excel-template>Unduh template Excel</button><div class="actions"><button type="button" id="adminMasterExport" class="btn secondary">Ekspor master Excel</button><button type="button" id="adminAuditExcel" class="btn secondary">Ekspor audit Excel</button></div><p class="hint">Impor hanya daftar baru. Batas dan jadwal harus mengikuti SOP; tidak mengubah nilai pengukuran historis.</p><label for="adminMasterFile">Impor Excel untuk modul terpilih</label><input id="adminMasterFile" type="file" accept=".xlsx"></section></main>
+<section class="panel section-space"><h2>Pemantauan koneksi database</h2><p>Jalankan pemeriksaan baca-saja dari Dashboard untuk melihat izin, zona waktu, serta struktur spreadsheet.</p><a class="btn secondary" href="/apps/instalasi?page=home">Buka pemeriksaan koneksi</a></section><section class="panel section-space"><h2>Impor / ekspor Excel administrasi</h2><button type="button" class="btn secondary" data-excel-template>Unduh template Excel</button><div class="actions"><button type="button" id="adminMasterExport" class="btn secondary">Ekspor master Excel</button><button type="button" id="adminAuditExcel" class="btn secondary">Ekspor audit Excel</button></div><p class="hint">Impor hanya daftar baru. Batas dan jadwal harus mengikuti SOP; tidak mengubah nilai pengukuran historis.</p><label for="adminMasterFile">Impor Excel untuk modul terpilih</label><input id="adminMasterFile" type="file" accept=".xlsx"></section></main>
 <!--INCLUDE:Client--><!--INCLUDE:Reports-->
 <script>
 let master=null,busy=false,token=0,auditToken=0;
@@ -54,66 +39,5 @@ $('adminMasterFile').addEventListener('change',async()=>{const file=$('adminMast
  for(const [method,args] of operations){must(await run(method,args));count++;}await load(count+' perubahan berhasil.');
  }catch(e){status($('status'),count+' perubahan telah berhasil; '+e.message+' Muat ulang sebelum mencoba kembali.','error');}finally{busy=false;controls();}});
 </script><!--INCLUDE:ExcelRead--><!--INCLUDE:ExcelWrite--><!--INCLUDE:ExcelTemplate--><script>
-if($('labMasterPanel')){
- const labHeaders=['Kode pemeriksaan','Satuan','Minimum','Maksimum','Referensi laboratorium'];
- const labFields=['name','unit','min','max','source'];
- let labLists={personal:{revision:'',items:[]},shared:{revision:'',items:[]}},labBusy=false,labLoaded=false;
- const labKind=()=>$('labMasterKind').value;
- const labReadOnly=()=>document.querySelector('meta[name="sipapi-readonly-asuhan"]')?.content==='true';
- const labStatus=(msg,type)=>status($('labMasterStatus'),msg,type);
- function labControls(){
-  const writable=labLoaded&&!labBusy&&!labReadOnly();
-  $('labMasterReload').disabled=labBusy;
-  $('labMasterKind').disabled=labBusy;
-  $('labMasterExport').disabled=!labLoaded||labBusy;
-  $('labMasterImport').disabled=!writable;
-  $('labMasterAdd').hidden=labReadOnly();
-  $('labMasterForm').querySelectorAll('input,button').forEach(x=>x.disabled=!writable);
-  $('labMasterRows').querySelectorAll('button').forEach(x=>x.disabled=!writable);
- }
- async function labApi(kind,action,body={}){
-  const r=await fetch('/api/instalasi/lab-catalog',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-SIPAPI-User':window.sipapiExpectedUid||'','Content-Type':'application/json'},body:JSON.stringify({kind,action,...body})});
-  const j=await r.json();if(!r.ok)throw Error(j.error||'Daftar pemeriksaan tidak tersedia.');return j;
- }
- function drawLabMaster(){
-  const tbody=$('labMasterRows');tbody.replaceChildren();
-  const kind=labKind(),q=$('labMasterSearch').value.trim().toLowerCase();
-  const items=labLists[kind].items.filter(x=>(x.name+' '+x.unit).toLowerCase().includes(q)).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'id'));
-  for(const d of items){const tr=tbody.insertRow();
-   for(const value of [(d.favorite?'★ ':'')+d.name,d.unit,(d.min||'—')+' – '+(d.max||'—'),d.source||'—'])tr.insertCell().textContent=value;
-   const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Hapus definisi';b.addEventListener('click',()=>mutateLaboratory(kind,'remove',{id:d.id},'Hapus definisi? Asesmen dan draf pasien lama tidak berubah.'));tr.insertCell().append(b);
-  }
-  if(!items.length){const td=tbody.insertRow().insertCell();td.colSpan=5;td.textContent='Belum ada definisi yang sesuai.';}
-  labControls();
- }
- async function loadLabMaster(){
-  if(labBusy)return;labBusy=true;labLoaded=false;labControls();labStatus('Memuat daftar pemeriksaan…');
-  try{const [personal,shared]=await Promise.all(['personal','shared'].map(kind=>labApi(kind,'list')));labLists={personal,shared};labLoaded=true;labStatus(labReadOnly()?'Akses baca-saja.': 'Daftar pemeriksaan siap.','ok');drawLabMaster();}
-  catch(e){labStatus(e.message,'error');}
-  finally{labBusy=false;labControls();}
- }
- async function mutateLaboratory(kind,action,payload,message){
-  if(labReadOnly()||labBusy||!labLoaded||!confirm(message))return false;
-  labBusy=true;labControls();
-  try{labLists[kind]=await labApi(kind,action,{...payload,expected:labLists[kind].revision,...(kind==='shared'?{confirm:'SETUJUI DEFINISI'}:{})});drawLabMaster();labStatus('Perubahan definisi disimpan.','ok');return true;}
-  catch(e){labStatus(e.message+' Muat ulang sebelum mencoba kembali.','error');return false;}
-  finally{labBusy=false;labControls();}
- }
- function readLabMaster(){
-  const d=Object.fromEntries(labFields.map(k=>[k,$('labMaster'+k[0].toUpperCase()+k.slice(1)).value.trim()]));
-  if(!d.name||!d.unit||/[\x00-\x1f\x7f]/.test(Object.values(d).join(' ')))throw Error('Nama dan satuan wajib.');
-  if(d.min!==''||d.max!==''){if(!d.source)throw Error('Isi sumber rujukan.');for(const k of ['min','max'])if(d[k]!==''&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0||Number(d[k])>1e9))throw Error('Batas tidak valid.');if(d.min&&d.max&&Number(d.min)>Number(d.max))throw Error('Minimum melebihi maksimum.');}
-  return d;
- }
- $('labMasterReload').addEventListener('click',loadLabMaster);$('labMasterKind').addEventListener('change',drawLabMaster);$('labMasterSearch').addEventListener('input',drawLabMaster);
- $('labMasterForm').addEventListener('submit',async e=>{e.preventDefault();if(labReadOnly()||labBusy||!labLoaded)return;try{const kind=labKind(),definition=readLabMaster();if(await mutateLaboratory(kind,'add',{definition,favorite:$('labMasterFavorite').checked},'Simpan definisi? Sumber rujukan tetap wajib dikonfirmasi pada tiap asesmen.'))$('labMasterForm').reset();}catch(e){labStatus(e.message,'error');}});
- $('labMasterExport').addEventListener('click',()=>{if(labBusy||!labLoaded)return;const rows=[['SI-PAPI GIZI – definisi pemeriksaan (tanpa pasien)'],[],[],[],[],['','Jenis baris',...labHeaders],...labLists[labKind()].items.map(d=>['','DATA',d.name,d.unit,d.min,d.max,d.source])];downloadXlsx('SI-PAPI-Master-Laboratorium-'+labKind(),rows,{sheetName:'Laboratorium'});});
- $('labMasterImport').addEventListener('change',async()=>{const file=$('labMasterImport').files[0];$('labMasterImport').value='';if(!file||labReadOnly()||labBusy||!labLoaded)return;labBusy=true;labControls();let definitions=null;
-  try{const book=await SIPAPI_EXCEL.workbook(file),rows=await SIPAPI_EXCEL.data(book,'Laboratorium',labHeaders);if(!rows.length||rows.length>50)throw Error('Gunakan 1–50 baris DATA.');definitions=rows.map(([name,unit,min,max,source])=>({name,unit,min,max,source}));}
-  catch(e){labStatus(e.message,'error');}finally{labBusy=false;labControls();}
-  if(definitions)await mutateLaboratory('shared','import',{definitions},'Impor '+definitions.length+' definisi bersama (tanpa pasien)? Definisi lama tidak ditimpa.');
- });
- function syncLabMaster(){const visible=moduleName()==='asuhan';$('labMasterPanel').hidden=!visible;if(visible&&!labLoaded&&!labBusy)loadLabMaster();}
- $('module').addEventListener('change',syncLabMaster);syncLabMaster();
-}
+
 </script></body></html>

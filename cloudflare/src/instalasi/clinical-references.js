@@ -41,23 +41,37 @@ export async function privateClinicalReferences(storage,req){
    const result=await storage.get('clinical:version:'+b.revision);if(!result)throw new Problem(404,'Versi tidak tersedia.');return json(result);
   }
   if(!['saveDraft','publish'].includes(b.action))fail('Aksi tidak dikenal.');
+  const scope=b.scope;
+  if(scope!==undefined&&!['labs','terms'].includes(scope))fail('Lingkup referensi tidak valid.');
   const result=await storage.transaction(async tx=>{
    const prior=await tx.get('clinical:draft')||null;
    const active=await tx.get('clinical:active')||blank();
    if(b.expected!==(prior?.revision??'')||b.expectedActive!==active.revision)throw new Problem(409,'Referensi telah berubah. Muat ulang.');
    const meta={revision:crypto.randomUUID(),at:new Date().toISOString(),uid:actor.uid};
    if(b.action==='saveDraft'){
-    const data=normalizeClinicalReferences(b.data);const draft={...data,...meta};await tx.put('clinical:draft',draft);return {draft,active};
+    const other=scope==='labs'?'terms':'labs';
+    if(scope!==undefined&&(!b.data||Object.keys(b.data).length!==1||!Object.hasOwn(b.data,scope)))fail('Draf hanya boleh berisi lingkup yang dipilih.');
+    const input=scope===undefined?b.data:{[scope]:b.data[scope],[other]:(prior||active)[other]};
+    const data=normalizeClinicalReferences(input);const draft={...data,...meta};await tx.put('clinical:draft',draft);return {draft,active};
    }
    if(!prior||b.confirm!=='SETUJUI REFERENSI')fail('Konfirmasi publikasi tidak valid.');
+   if(scope!==undefined&&JSON.stringify(prior[scope])===JSON.stringify(active[scope]))fail('Tidak ada perubahan pada lingkup ini untuk diterbitkan.');
    const review=text(b.review,500,true);
    // Immutable published snapshots. A restore is an explicit new draft/publish.
-   const published={...normalizeClinicalReferences(prior),...meta,review};
+   const other=scope==='labs'?'terms':'labs';
+   const input=scope===undefined?prior:{[scope]:prior[scope],[other]:active[other]};
+   const published={...normalizeClinicalReferences(input),...meta,review};
+   // Publish only the selected section. Preserve an existing unpublished draft in
+   // the other section, including drafts created by the former combined editor.
+   let remaining=null;
+   if(scope!==undefined&&JSON.stringify(prior[other])!==JSON.stringify(active[other])){
+    remaining={...normalizeClinicalReferences({[scope]:published[scope],[other]:prior[other]}),revision:crypto.randomUUID(),at:meta.at,uid:prior.uid};
+   }
    let history=await tx.get('clinical:history')||[];
    if(history.length>=100)throw new Problem(409,'Batas versi konfigurasi tercapai. Hubungi administrator.');
    history=[{...meta,review},...history];
-   await tx.put('clinical:version:'+published.revision,published);await tx.put('clinical:history',history);await tx.put('clinical:active',published);await tx.delete('clinical:draft');
-   return {active:published,draft:null};
+   await tx.put('clinical:version:'+published.revision,published);await tx.put('clinical:history',history);await tx.put('clinical:active',published);if(remaining)await tx.put('clinical:draft',remaining);else await tx.delete('clinical:draft');
+   return {active:published,draft:remaining};
   });
   return json(result);
  }catch(e){return errorResponse(e);}

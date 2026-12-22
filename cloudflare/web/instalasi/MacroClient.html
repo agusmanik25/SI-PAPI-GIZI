@@ -73,6 +73,7 @@ function renderAdultAnthropometry(){
 }
 function renderMacroPreview(){
  renderAdultAnthropometry();
+ if(window.sipapiRefreshPediatricAdime?.()){previousMacro=null;return;}
  syncAdultEnergyControls();
  const config=macroSettings();
  macroEl('macroManualArea').hidden=config.energyMode!=='manual';

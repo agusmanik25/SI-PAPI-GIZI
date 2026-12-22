@@ -1,3 +1,10 @@
+import {decorateSessionHtml} from './session-browser.js';
+import {pediatricAdimeEnabled,pediatricMode} from './pediatric-adime.js';
+import {cmsEnabled,requireCms} from './cms-foundation.js';
+import {renderPage} from './instalasi/ui.js';
+import {encode64} from './auth.js';
+import {databaseInspectionEnabled,inspectDatabase} from './database-inspection.js';
+import {GROWTH_CHARTS} from './growth-chart-assets.js';
 import {PWA_ASSETS,pwaEnabled,pwaCsp,decoratePwaHtml,RETIRE_SCRIPT} from './pwa/routes.js';
 import {enabled as mealplanEnabled,rights as mealplanRights,handleMealplan} from './mealplan/api.js';
 import {Problem,json,errorResponse} from './errors.js';
@@ -25,13 +32,15 @@ function secure(res,csp=CSP){
  h.delete('ETag');h.delete('Last-Modified');
  return new Response(res.body,{status:res.status,headers:h});
 }
-async function securePage(response,csp,env,method){
- if(!pwaEnabled(env)||response.status!==200)return secure(response,csp);
- if(method==='HEAD')return secure(response,pwaCsp(csp));
+async function securePage(response,csp,env,method,who){
+ const pwa=pwaEnabled(env),policy=pwa?pwaCsp(csp):csp;
+ if(response.status!==200||method==='HEAD'||(!pwa&&!who))return secure(response,policy);
  const headers=new Headers(response.headers);
  headers.delete('Content-Length');headers.set('Content-Type','text/html; charset=utf-8');
- const html=decoratePwaHtml(await response.text(),csp);
- return secure(new Response(html,{status:response.status,headers}),pwaCsp(csp));
+ let html=await response.text();
+ if(who)html=decorateSessionHtml(html,csp,who);
+ if(pwa)html=decoratePwaHtml(html,csp);
+ return secure(new Response(html,{status:response.status,headers}),policy);
 }
 function checkOrigin(req,env) {
  const configured=env.APP_ORIGIN;
@@ -103,6 +112,13 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const who=await session(),b=await bodyJson(req,origin,262144);
     return secure(json(await handleMealplan(env,who,b)));
    }
+   const chart=/^\/api\/growth-chart\/([a-f0-9]{24}\.(?:webp|jpg|png))$/.exec(path);
+   if(chart&&['GET','HEAD'].includes(req.method)&&Object.hasOwn(GROWTH_CHARTS,chart[1])){
+    if(new URL(req.url).search)throw new Problem(404,'Grafik tidak ditemukan.');
+    const {p}=await session();requireApp(p,'status-gizi');
+    const response=await asset(env,origin,'/private/growth-charts/'+chart[1],req.method);
+    return secure(new Response(req.method==='HEAD'?null:response.body,{headers:{'Content-Type':GROWTH_CHARTS[chart[1]].contentType}}));
+   }
    if(path==='/api/mealplan/reference'&&req.method==='GET'){
     const who=await session();
     if(!mealplanEnabled(env))throw new Problem(503,'Meal Plan Beta belum diaktifkan.');
@@ -125,7 +141,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
     const safeUid=String(who.uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
-    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method,who);
    }
    if(path==='/api/admin/usernames'){
     const b=await bodyJson(req,origin);const who=await session();
@@ -149,14 +165,17 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     }
     // Validate freshness and signing configuration before creating any policy record.
     await issue(who,env.SESSION_SECRET_V2,undefined,{remember:true});
-    const policy=await sessionControl(env,who,'open',b.remember===true);
+    const policy=await sessionControl(env,who,b.intent==='renew'?'check':'open',b.remember===true);
     const cookie=await issue(who,env.SESSION_SECRET_V2,undefined,{remember:policy.remember});
     if(who.claims&&Number.isInteger(who.claims.auth_time))try{await sessionActivity(env,{action:'record',uid:who.uid,name:who.p.name,authTime:who.claims.auth_time,provider:who.claims.firebase?.sign_in_provider});}catch{/* login is not blocked by unavailable audit storage */}
-    return secure(json({ok:true,uid:who.uid},200,{'Set-Cookie':cookie}));
+    return secure(json({ok:true,uid:who.uid,authTime:who.claims?.auth_time},200,{'Set-Cookie':cookie}));
    }
    if(path==='/api/admin/login-history'){
     await bodyJson(req,origin);const who=await session();if(who.p.role!=='admin')throw new Problem(403,'Hanya administrator.');
     return secure(await sessionActivity(env,{action:'list'}));
+   }
+   if(path==='/api/admin/database-inspection'){
+    const who=await session(),b=await bodyJson(req,origin,4096);return secure(json(await inspectDatabase(env,who,b)));
    }
    if(path==='/api/nutrition-formulas'){
     const b=await bodyJson(req,origin,50000),who=await session(),p=who.p;
@@ -178,7 +197,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
     const safeUid=who.uid.replace(/[^a-zA-Z0-9_-]/g,'');
     const html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'">');
-    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method,who);
    }
    if(path==='/api/instalasi/lab-catalog'){
     const b=await bodyJson(req,origin,40000),who=await session(),p=who.p;
@@ -221,46 +240,67 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(expected&&[tokenWho,cookieWho].some(w=>w&&w.uid!==expected))throw new Problem(409,'Akun sesi berubah.');
     if(tokenWho&&cookieWho&&(tokenWho.uid!==cookieWho.uid||tokenWho.claims?.auth_time!==cookieWho.claims?.auth_time))throw new Problem(409,'Akun sesi berubah.');
     const who=tokenWho||cookieWho;
+    if(b.expectedAuthTime!==undefined){
+     if(!expected||!Number.isInteger(b.expectedAuthTime)||b.expectedAuthTime<=0)throw new Problem(400,'Identitas sesi tidak valid.');
+     if([tokenWho,cookieWho].some(w=>w&&w.claims?.auth_time!==b.expectedAuthTime))throw new Problem(409,'Peristiwa sesi berubah.');
+    }
     if(who)await sessionControl(env,who,'revoke');
     return secure(json({ok:true,revoked:!!who},200,{'Set-Cookie':clearCookie()}));
    }
    if(path==='/api/uat-offline'&&req.method==='GET'){const who=await session();return secure(json({enabled:offlineEnabled(env),uid:who.uid}));}
    if(path==='/api/ui-settings'){const b=await bodyJson(req,origin,16384),who=await session();return secure(await fetchSettings(env,who,b));}
+   if(path==='/cms'&&['GET','HEAD'].includes(req.method)){
+    if(!cmsEnabled(env))throw new Problem(404,'CMS Foundation belum aktif.');
+    const who=await session();requireCms(env,who.p);
+    const actor={...navigationActor(who.p),uid:who.uid,cmsFoundation:true,databaseInspection:databaseInspectionEnabled(env),mealplanAdmin:mealplanEnabled(env),mealplan:await mealplanNavigationAllowed(env,who,null)};
+    const nonce=encode64(crypto.getRandomValues(new Uint8Array(18)));
+    const csp=CSP.replace("script-src 'unsafe-inline'","script-src 'nonce-"+nonce+"'").replace("style-src 'unsafe-inline' https://fonts.googleapis.com","style-src 'unsafe-inline'").replace("font-src https://fonts.gstatic.com","font-src 'self'");
+    return secure(new Response(req.method==='HEAD'?null:decorateSessionHtml(renderPage('cms',actor,nonce),csp,who),{headers:{'Content-Type':'text/html; charset=utf-8'}}),csp);
+   }
    if(path==='/api/session'&&req.method==='GET'){
-    const {uid,p}=await session(),view=new URL(req.url).searchParams.get('view');
+    const {uid,p,claims}=await session(),view=new URL(req.url).searchParams.get('view');
     if(view!==null){
-     if(Object.hasOwn(RIGHTS,view))requireApp(p,view);
-     else if(!canViewInstalasi(view,{...instalasiActor({uid,p},{includeMonitoring:true}),...(['katalog','rumus'].includes(view)?await navigationSettings(env,{uid,p}):{})}))throw new Problem(403,'Akses halaman tidak diberikan.');
+     if(view==='cms')requireCms(env,p);
+     else if(Object.hasOwn(RIGHTS,view))requireApp(p,view);
+     else if(!canViewInstalasi(view,{...instalasiActor({uid,p},{includeMonitoring:true}),databaseInspection:databaseInspectionEnabled(env),...(['katalog','rumus'].includes(view)?await navigationSettings(env,{uid,p}):{})}))throw new Problem(403,'Akses halaman tidak diberikan.');
     }
-    return secure(json({ok:true,uid,access:accessStamp(navigationActor(p))}));
+    return secure(json({ok:true,uid,authTime:claims?.auth_time,access:accessStamp(navigationActor(p))}));
    }
    if(app&&['GET','HEAD'].includes(req.method)){
-    const {p,uid}=await session();requireApp(p,app[1]);
+    const who=await session(),{p,uid}=who;requireApp(p,app[1]);
     const response=await asset(env,origin,'/private/'+app[1]+'.html',req.method);
     if(req.method==='HEAD')return securePage(response,CSP,env,req.method);
     const safeUid=String(uid).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const readonly=app[1]==='status-gizi'&&p.readOnlyApp2===true;
     let html=(await response.text()).replace(/<head>/i,()=>'<head><meta name="sipapi-user" content="'+safeUid+'"><meta name="sipapi-view" content="'+app[1]+'"><meta name="sipapi-access" content="'+accessStamp(navigationActor(p))+'"><meta name="sipapi-readonly-app2" content="'+readonly+'">');
+    if(app[1]==='status-gizi'&&offlineEnabled(env)){
+     for(const [name,info] of Object.entries(GROWTH_CHARTS)){
+      const chart=await asset(env,origin,'/private/growth-charts/'+name,'GET');
+      const bytes=new Uint8Array(await chart.arrayBuffer());let encoded='';
+      for(let offset=0;offset<bytes.length;offset+=0x6000)encoded+=btoa(String.fromCharCode(...bytes.subarray(offset,offset+0x6000)));
+      html=html.replaceAll('/api/growth-chart/'+name,'data:'+info.contentType+';base64,'+encoded);
+     }
+    }
     const navSettings=await navigationSettings(env,{uid,p});
     if(html.includes('<!--SIPAPI_NAV-->')){
      const mealplan=app[1]!=='ncp'&&await mealplanNavigationAllowed(env,{uid,p},navSettings);
-     html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation({...navigationActor(p),...navSettings,mealplan},app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
+     html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation({...navigationActor(p),...navSettings,mealplan,pediatricAdime:app[1]!=='ncp'&&pediatricAdimeEnabled(env),databaseInspection:databaseInspectionEnabled(env)},app[1])).replace(/<\/head>/i,navigationStyle+'</head>');
     }
-    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method);
+    return securePage(new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}),CSP,env,req.method,who);
    }
    const check=/^\/api\/check\/(ncp|status-gizi)$/.exec(path);
    if(check&&req.method==='GET'){const {p}=await session();requireApp(p,check[1]);return secure(json({ok:true}));}
    if(instalasi&&['GET','HEAD'].includes(req.method)){
     const who=await session();const navSettings=await navigationSettings(env,who);
-    const actor={...instalasiActor(who,{includeMonitoring:true}),...navSettings,mealplan:req.method==='GET'&&await mealplanNavigationAllowed(env,who,navSettings)};
+    const actor={...instalasiActor(who,{includeMonitoring:true}),...navSettings,cmsFoundation:cmsEnabled(env)&&who.p.role==='admin',pediatricAdime:pediatricAdimeEnabled(env),pediatricMode:pediatricMode(env),databaseInspection:databaseInspectionEnabled(env),mealplan:req.method==='GET'&&await mealplanNavigationAllowed(env,who,navSettings)};
     const {response,csp}=instalasiPage(req,actor);
-    return securePage(response,csp,env,req.method);
+    return securePage(response,csp,env,req.method,who);
    }
    if(path.startsWith('/api/instalasi/rpc/')){
     const match=/^\/api\/instalasi\/rpc\/([A-Za-z][A-Za-z0-9]*)$/.exec(path);
     if(!match)throw new Problem(404,'Fungsi tidak ditemukan.');
     if(req.headers.get('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin')throw new Problem(403,'Asal permintaan tidak diizinkan.');
-    const b=await bodyJson(req,origin,['hitungGiziDewasa','previewGiziDewasa'].includes(match[1])?256000:65536);
+    const b=await bodyJson(req,origin,['hitungGiziDewasa','previewGiziDewasa','saveAsuhanPediatrik','previewAsuhanPediatrik'].includes(match[1])?256000:65536);
     const who=await session();
     const operation=requestOperation(req,env,['hitungGiziDewasa','saveTemperatureRecord'].includes(match[1]));
     return secure(await instalasiRpc(match[1],b.args,who,env,{resolveActor,execute:executeInstalasi,operation}));

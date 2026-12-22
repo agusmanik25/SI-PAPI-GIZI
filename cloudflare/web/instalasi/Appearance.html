@@ -63,7 +63,7 @@ html[data-sipapi-theme="dark"] .local-chart-tip{background:#203b42;color:#e5f1f0
 }
 </style>
 <script>
-(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-pressed',String(dark));}}apply();
+(()=>{let dark=false;try{dark=localStorage.getItem('sipapi.theme')==='dark';}catch{}function apply(){document.documentElement.dataset.sipapiTheme=dark?'dark':'light';const b=document.getElementById('sipapiTheme');if(b){b.textContent=dark?'☀':'☾';b.title=dark?'Mode terang':'Mode gelap';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(dark));}}apply();
 document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='sipapiTheme';b.type='button';const target=document.getElementById('sipapi-nav-tools')||document.querySelector('.bar-inner nav,.navbar-nav,#sipapi-nav,.header,.topbar,header')||document.body;target.insertBefore(b,target.querySelector('#sipapi-menu-toggle')||null);b.addEventListener('click',()=>{dark=!dark;try{localStorage.setItem('sipapi.theme',dark?'dark':'light');}catch{}apply();});apply();});
 })();
 </script>

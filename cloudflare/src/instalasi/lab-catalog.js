@@ -18,7 +18,7 @@ export async function labCatalog(storage,b){
  if(actor?.asuhan!==true||typeof actor.uid!=='string'||!actor.uid||actor.uid.length>128||!['personal','shared'].includes(kind))throw new Problem(403,'Akses pemeriksaan tidak diberikan.');
  if(action==='list'){const current=await storage.get('catalog')||{revision:'',items:[]};return {revision:current.revision,items:current.items};}
  if(actor.readOnly===true||kind==='shared'&&actor.admin!==true)throw new Problem(403,'Hak tulis tidak diberikan.');
- if(!['add','remove','import'].includes(action))fail('Aksi tidak dikenal.');
+ if(!['add','remove','import','edit','setActive'].includes(action))fail('Aksi tidak dikenal.');
  return storage.transaction(async tx=>{
   const current=await tx.get('catalog')||{revision:'',items:[]};
   if(b.expected!==current.revision)throw new Problem(409,'Daftar berubah. Muat ulang.');
@@ -26,6 +26,19 @@ export async function labCatalog(storage,b){
   if(action==='remove'){
    if(typeof b.id!=='string'||!items.some(x=>x.id===b.id))fail('Pemeriksaan tidak ditemukan.');
    items=items.filter(x=>x.id!==b.id);
+  }else if(action==='edit'||action==='setActive'){
+   const index=items.findIndex(x=>x.id===b.id);
+   if(typeof b.id!=='string'||index<0)fail('Pemeriksaan tidak ditemukan.');
+   if(kind==='shared'&&b.confirm!=='SETUJUI DEFINISI')fail('Konfirmasi administrator diperlukan.');
+   const previous=items[index];
+   if(action==='setActive'){
+    if(typeof b.active!=='boolean')fail('Status tidak valid.');
+    items[index]={...previous,active:b.active};
+   }else{
+    const d=normalizeLabDefinition(b.definition);
+    if(items.some(x=>x.id!==b.id&&labKey(x.name,x.unit)===labKey(d.name,d.unit)))throw new Problem(409,'Pemeriksaan dan satuan sudah terdaftar.');
+    items[index]={...previous,...d,...(b.favorite===undefined?{}:{favorite:b.favorite===true})};
+   }
   }else{
    const definitions=action==='import'?b.definitions:[b.definition];
    if(action==='import'&&(kind!=='shared'||!Array.isArray(definitions)||!definitions.length||definitions.length>50))fail('Maksimal 50 definisi per impor administrator.');

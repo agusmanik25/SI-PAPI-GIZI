@@ -1,13 +1,26 @@
+import {cmsLinks} from '../cms-foundation.js';
 import pages from './generated/pages.js';
 import {navigationStyle,renderNavigation,accessStamp} from '../navigation.js';
-export const routes=Object.freeze({home:null,katalog:'catalog',rumus:'asuhan',kebutuhan:'asuhan',kebutuhan_admin:'adminAsuhan',asuhan:'asuhan',suhu_form:'suhu',suhu_grafik:'suhu',admin:'admin',antropometri:'asuhan',antropometri_admin:'adminAsuhan'});
+export const routes=Object.freeze({home:null,katalog:'catalog',rumus:'asuhan',kebutuhan:'asuhan',kebutuhan_admin:'adminAsuhan',asuhan:'asuhan',suhu_form:'suhu',suhu_grafik:'suhu',admin:'admin',lab_admin:'adminAsuhan',database_admin:'databaseInspection',antropometri:'asuhan',antropometri_admin:'adminAsuhan'});
 const escapeHtml=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 export function renderPage(page,actor,nonce){
   let html=Object.hasOwn(pages,page)?pages[page]:pages.denied;
+  if(page==='cms')html=html.replace('<!--CMS_LINKS-->',()=>cmsLinks(actor).map(([label,href])=>'<a href="'+escapeHtml(href)+'">'+escapeHtml(label)+'<span aria-hidden="true">›</span></a>').join(''));
   const roles={...actor,instalasi:actor?.asuhan===true||actor?.suhu===true,instalasiAdmin:actor?.admin===true&&(actor?.asuhan===true||actor?.suhu===true)};
   html=html.replace(/<!--ROLE:(asuhan|suhu|admin|app2|ncp|instalasi|instalasiAdmin)-->([\s\S]*?)<!--\/ROLE-->/g,(_,role,body)=>roles[role]===true?body:'');
   if(/<!--(?:ROLE:|\/ROLE|INCLUDE:)/.test(html))throw Error('Unexpanded template');
-  const readonly='<meta name="sipapi-view" content="'+(Object.hasOwn(routes,page)?page:'denied')+'"><meta name="sipapi-access" content="'+accessStamp(actor)+'"><meta name="sipapi-readonly-asuhan" content="'+(actor?.readOnlyAsuhan===true)+'"><meta name="sipapi-readonly-suhu" content="'+(actor?.readOnlySuhu===true)+'">';
+  if(actor?.pediatricAdime===true&&(page==='asuhan'||page==='home')){
+   html=html.replace('Asuhan Gizi Dewasa – SI-PAPI GIZI','Asuhan Gizi – SI-PAPI GIZI').replace('>Asuhan Gizi Dewasa</h1>','>Asuhan Gizi</h1>').replace('>Asuhan Gizi Dewasa</a>','>Asuhan Gizi</a>').replace('>Form Assesment & Status Gizi Dewasa<','>Form Asesmen Gizi<');
+  }
+  const clinical=actor?.pediatricMode==='clinical';
+  if(clinical&&page==='asuhan'){
+   html=html.replace('Perhitungan energi anak — staging','Perhitungan energi anak — klinis').replace('Data fiktif saja. BMR','Penilaian oleh nutrisionis berwenang. BMR').replace('Saya menggunakan data fiktif untuk pengujian staging.','Saya mengonfirmasi cakupan klinis, menilai kondisi pasien dan bertanggung jawab atas dokumentasi ini.').replace('Skenario fiktif sesuai acuan','Kondisi pasien sesuai acuan');
+  }
+  if(page==='cms')html=html.replace('Foundation staging','CMS Foundation');
+  if(page==='database_admin'&&actor?.databaseInspection===true){
+   html=html.replace('Staging · pemeriksaan link database hanya-baca; pengalihan database dan akses arsip belum tersedia. Rekap Asuhan Gizi terpisah dapat dibentuk di bawah ini tanpa menimpa sumber.','Inspeksi metadata hanya-baca. Pengalihan database dan akses arsip belum tersedia.').replace('Service account staging','Service account').replace('Asuhan Gizi Dewasa','Asuhan Gizi');
+  }
+  const readonly='<meta name="sipapi-pediatric-mode" content="'+(clinical?'clinical':actor?.pediatricAdime===true?'uat':'disabled')+'"><meta name="sipapi-pediatric-adime" content="'+(actor?.pediatricAdime===true)+'"><meta name="sipapi-view" content="'+(page==='cms'?'cms':Object.hasOwn(routes,page)?page:'denied')+'"><meta name="sipapi-access" content="'+accessStamp(actor)+'"><meta name="sipapi-readonly-asuhan" content="'+(actor?.readOnlyAsuhan===true)+'"><meta name="sipapi-readonly-suhu" content="'+(actor?.readOnlySuhu===true)+'">';
   if(html.includes('<!--SIPAPI_NAV-->'))html=html.replace('<!--SIPAPI_NAV-->',()=>renderNavigation(actor,page)).replace('</head>',navigationStyle+'</head>');
   return html.replace('</head>',readonly+'</head>').replaceAll('<!--SESSION_UID-->',escapeHtml(actor?.uid||'')).replaceAll('<!--USER_NAME-->',escapeHtml(actor?.name||'')).replace(/<script(?=[\s>])/gi,'<script nonce="'+nonce+'"');
 }

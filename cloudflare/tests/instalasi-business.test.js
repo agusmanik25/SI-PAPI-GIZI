@@ -34,8 +34,11 @@ class MockSheets{
   for(const r of requests){if(r.addSheet){const p=r.addSheet.properties;book.set(p.title,{properties:p,rows:[]});}
    if(r.appendDimension){const sh=[...book.values()].find(s=>s.properties.sheetId===r.appendDimension.sheetId);assert.equal(r.appendDimension.dimension,'COLUMNS');sh.properties.gridProperties.columnCount+=r.appendDimension.length;}
    if(r.updateCells){const {range,rows,fields}=r.updateCells;const sh=[...book.values()].find(s=>s.properties.sheetId===range.sheetId);assert.equal(fields,'userEnteredValue');for(let i=0;i<rows.length;i++)for(let j=0;j<rows[i].values.length;j++){const v=rows[i].values[j].userEnteredValue;assert.ok(!Object.hasOwn(v,'formulaValue'));sh.rows[range.startRowIndex+i][range.startColumnIndex+j]=v.stringValue??v.numberValue??v.boolValue??'';}}
+   if(r.repeatCell&&r.repeatCell.cell.userEnteredFormat?.numberFormat?.type==='DATE'){
+    const sh=[...book.values()].find(s=>s.properties.sheetId===r.repeatCell.range.sheetId);(sh.dateColumns||=new Set()).add(r.repeatCell.range.startColumnIndex);
+   }
    if(r.appendCells){const sh=[...book.values()].find(s=>s.properties.sheetId===r.appendCells.sheetId);
-    for(const row of r.appendCells.rows)sh.rows.push(row.values.map(c=>{const v=c.userEnteredValue||{};assert.ok(!Object.hasOwn(v,'formulaValue'));return v.stringValue??v.numberValue??v.boolValue??'';}));}}
+    for(const row of r.appendCells.rows)sh.rows.push(row.values.map((c,j)=>{const v=c.userEnteredValue||{};assert.ok(!Object.hasOwn(v,'formulaValue'));if(sh.dateColumns?.has(j)&&typeof v.numberValue==='number')return {effectiveValue:v,userEnteredValue:v,effectiveFormat:{numberFormat:{type:'DATE'}},formattedValue:new Date(Date.UTC(1899,11,30)+v.numberValue*86400000).toISOString().slice(0,10)};return v.stringValue??v.numberValue??v.boolValue??'';}));}}
   return {};
  }
 }
@@ -44,8 +47,8 @@ function setup(env=ENV){
  const call=(name,args=[],actor=admin)=>executeRpc(name,args,actor,env,{client,write:!!API[name]?.write,logger:{info:v=>events.push(v)}});
  return {client,env,call,events};
 }
-test('39 public business endpoints and role gate',async()=>{
- assert.equal(Object.keys(API).length,39);
+test('44 public business endpoints and role gate',async()=>{
+ assert.equal(Object.keys(API).length,44);
  const {call,client}=setup();
  await assert.rejects(()=>call('getRiwayatDewasa',[],temperature),/Akses ditolak/);
  await assert.rejects(()=>call('saveTemperatureRecord',[rec],clinical),/Akses ditolak/);
@@ -1508,4 +1511,144 @@ test('UAT adult preview independently validates with no writes or audit, and mat
  const saved=await call('hitungGiziDewasa',[adult],clinical);assert.equal(saved.success,true,saved.error);assert.deepEqual(preview.data,saved.data);
  const invalid=await call('previewGiziDewasa',[{...adult,bb:0}],clinical);assert.equal(invalid.success,false);
  await assert.rejects(()=>call('previewGiziDewasa',[adult],temperature),/Akses ditolak/);
+});
+
+// New child workflow: mock Google Sheets and the exact opt-in staging identity.
+const PED_ENV={...ENV,APP_ORIGIN:'https://si-papi-gizi-staging.agusmanik25.workers.dev',FIREBASE_PROJECT_ID:'si-papi-gizi-staging',PEDIATRIC_ADIME_ENABLED:'true'};
+const childInput=()=>({ruangan:'Melati',nama:'UJI FIKTIF ANAK',noRM:'0000042',tglLahir:'2022-12-17',tglMasukRS:'2026-12-16',tglAssesment:'2026-12-17',jenisKelamin:'Laki - Laki',bb:15,tb:100,measure:'TB',statusGizi:'Contoh status',statusSource:'Rujukan UAT fiktif',diagnosisGizi:['Diagnosis UAT'],biokimia:'Catatan UAT',fisikKlinis:'Catatan uji',diet:'Diet uji | Indikator, target, jadwal monitoring dan evaluasi: Catatan uji',requestId:crypto.randomUUID(),pediatric:{method:'schofield-w',uat:true,eligible:true,target:'',fluid:'',protein:'',fat:'',carb:'',basis:''}});
+test('pediatric preview never writes; actual save creates separate typed sheet, audit and immutable history; duplicate request rejected',async()=>{
+ const {client,call,events}=setup(PED_ENV);
+ const a=await call('hitungGiziDewasa',[adult],clinical);assert.equal(a.success,true,a.error);
+ const old=structuredClone(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'));
+ const z=childInput();const before=client.writes.length;
+ const pre=await call('previewAsuhanPediatrik',[z],clinical);assert.equal(pre.success,true,pre.error);assert.equal(client.writes.length,before);assert.equal(pre.data.pediatricEstimate.bmr,22.706*15+504.3);
+ const save=await call('saveAsuhanPediatrik',[{...z,nutrisionis:'forged',bmr:123,statusGizi:z.statusGizi}],clinical);
+ assert.equal(save.success,true,save.error);assert.deepEqual(save.data,pre.data);
+ assert.equal(client.writes.length,before+1);const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');
+ assert.equal(rows.length,2);assert.equal(rows[1][3],'0000042');assert.equal(rows[1][19],clinical.name);
+ assert.deepEqual(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'),old);assert.match(events.at(-1),/asuhan_anak_uat_simpan/);assert.doesNotMatch(events.at(-1),/FIKTIF|0000042/);
+ const h=await call('getRiwayatTerpadu',[],clinical);assert.equal(h.success,true,h.error);assert.equal(h.data.length,2);const c=h.data.find(x=>x.kelompok==='anak');
+ assert.equal(c.noRM,z.noRM);assert.equal(c.statusGizi,z.statusGizi);assert.equal(c.statusSource,z.statusSource);assert.equal(c.diet,z.diet);assert.deepEqual(c.pediatricEstimate,pre.data.pediatricEstimate);assert.equal(c.estimasi,null);
+ const find=await call('cariPasienTerpaduByRM',[z.noRM],clinical);assert.equal(find.nama,z.nama);assert.equal(find.found,true);
+ assert.equal((await call('saveAsuhanPediatrik',[z],clinical)).success,false);assert.equal(client.writes.length,before+1);
+ assert.equal((await call('getRiwayatDewasa',[],clinical)).data.length,1);
+});
+test('pediatric direct methods fail closed without exact stage, and ACL/read-only remain enforced before Sheets access',async()=>{
+ for(const env of [ENV,{...PED_ENV,APP_ORIGIN:'https://si-papigizi.web.id'},{...PED_ENV,FIREBASE_PROJECT_ID:'si-papigizi'},{...PED_ENV,PEDIATRIC_ADIME_ENABLED:'false'}]){
+  const {client,call}=setup(env);await assert.rejects(()=>call('saveAsuhanPediatrik',[childInput()],admin),{status:404});assert.equal(client.reads.length,0);
+ }
+ const {client,call}=setup(PED_ENV);
+ for(const [method,args,actor] of [['previewAsuhanPediatrik',[childInput()],temperature],['saveAsuhanPediatrik',[childInput()],{...clinical,readOnlyAsuhan:true}],['getRiwayatTerpadu',[],temperature]])await assert.rejects(()=>call(method,args,actor),{status:403});
+ assert.equal(client.reads.length,0);
+});
+test('pediatric invalid age, date, inputs, missing confirmation, adult factors or partial targets are rejected without mutation',async()=>{
+ const {client,call}=setup(PED_ENV);const z=childInput();
+ for(const bad of [{tglLahir:'2008-12-17'},{tglLahir:'2026-12-01',tglMasukRS:'2026-12-16'},{tglMasukRS:'2027-01-01'},{bb:0},{measure:''},{noRM:''},{statusSource:''},{metodeBMR:'mifflin'},{pediatric:{...z.pediatric,uat:false}},{pediatric:{...z.pediatric,eligible:false}},{pediatric:{...z.pediatric,target:'100'}},{pediatric:{...z.pediatric,protein:'1',fat:'',carb:''}},{pediatric:{...z.pediatric,method:'unknown'}}]){
+  const r=await call('saveAsuhanPediatrik',[{...z,...bad}],clinical);assert.equal(r.success,false,JSON.stringify(bad));
+ }
+ assert.equal(client.writes.length,0);
+ assert.equal((await call('hitungGiziDewasa',[{...adult,tglLahir:'2022-12-17'}],clinical)).success,false);
+});
+test('manual child values preserve nulls and raw snapshot; neonatal records only manual; header conflicts are never repaired silently',async()=>{
+ const {client,call}=setup(PED_ENV);const z=childInput();
+ const x={...z,tglLahir:'2026-12-01',measure:'PB',pediatric:{method:'manual',uat:true,target:'',protein:'',fat:'',carb:'',fluid:'',basis:''}};
+ const r=await call('saveAsuhanPediatrik',[x],clinical);assert.equal(r.success,true,r.error);assert.equal(r.data.pediatricEstimate.bmr,null);assert.equal(r.data.pediatricEstimate.target,null);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');rows[0][0]='CUSTOM HEADER';const before=client.writes.length;
+ assert.equal((await call('saveAsuhanPediatrik',[childInput()],clinical)).success,false);assert.equal(client.writes.length,before);assert.equal(rows[0][0],'CUSTOM HEADER');
+ assert.equal((await call('getRiwayatTerpadu',[],clinical)).success,false);
+});
+test('manual pediatric data stores entered numbers as arithmetic only, retains all fields and aborts on mock Sheets failure',async()=>{
+ const {client,call}=setup(PED_ENV);const z=childInput();
+ z.pediatric={method:'manual',uat:true,target:'100',protein:'1',fat:'2',carb:'3',fluid:'100',basis:'Angka fiktif semata untuk kasus uji'};
+ const p=await call('previewAsuhanPediatrik',[z],clinical);assert.equal(p.success,true,p.error);assert.equal(p.data.pediatricEstimate.total,34);assert.equal(p.data.pediatricEstimate.delta,-66);
+ client.fail=true;await assert.rejects(()=>call('saveAsuhanPediatrik',[z],clinical),/Penyimpanan tidak dapat dikonfirmasi/);assert.equal(client.writes.length,0);
+ client.fail=false;const result=await call('saveAsuhanPediatrik',[z],clinical);assert.equal(result.success,true,result.error);
+ assert.deepEqual((await call('getRiwayatTerpadu',[],clinical)).data[0].pediatricEstimate,p.data.pediatricEstimate);
+});
+
+test('ADIME rekap admin: creates append-only derived tabs with typed dates; rerun no-op and source conflict stops',async()=>{
+ const {client,call}=setup(PED_ENV);
+ const adultSave=await call('hitungGiziDewasa',[adult],clinical);assert.equal(adultSave.success,true,adultSave.error);
+ const child={...childInput(),anthroEligible:true};
+ const pre=await call('previewAsuhanPediatrik',[child],clinical);assert.equal(pre.success,true,pre.error);assert.ok(pre.data.pediatricEstimate.anthro.indices.length);
+ const saved=await call('saveAsuhanPediatrik',[child],clinical);assert.equal(saved.success,true,saved.error);
+ const sourceBefore=structuredClone([client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'),client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1')]);
+ for(const a of [clinical,{...admin,readOnlyAsuhan:true},temperature])await assert.rejects(()=>call('syncRekapADIME',[true],a),{status:403});
+ const before=client.writes.length;client.fail=true;
+ await assert.rejects(()=>call('syncRekapADIME',[true],admin),/Penyimpanan tidak dapat dikonfirmasi/);assert.equal(client.writes.length,before);
+ client.fail=false;
+ const sync=await call('syncRekapADIME',[true],admin);assert.equal(sync.success,true,sync.error);assert.equal(sync.created,2);
+ const requests=client.writes.at(-1).requests;
+ assert.equal(requests.filter(x=>x.addSheet).length,2);
+ assert.equal(requests.filter(x=>x.setBasicFilter).length,2);
+ const recap=client.rows('ASUHAN_SPREADSHEET_ID','Rekap_ADIME');assert.equal(recap.length,3);
+ assert.deepEqual([client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'),client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1')],sourceBefore);
+ const again=await call('syncRekapADIME',[true],admin);assert.equal(again.success,true,again.error);assert.equal(again.noop,true);assert.equal(client.writes.length,before+1);
+ recap[1][4]='Perubahan tidak sah';
+ const fail=await call('syncRekapADIME',[true],admin);assert.equal(fail.success,false);assert.match(fail.error,/berbeda dari sumber/);assert.equal(client.writes.length,before+1);
+});
+test('Rekap no production endpoint even with enabled string; no Sheets access',async()=>{
+ const {call,client}=setup({...PED_ENV,FIREBASE_PROJECT_ID:'si-papigizi'});await assert.rejects(()=>call('syncRekapADIME',[true],admin),{status:404});assert.equal(client.reads.length,0);
+});
+
+test('pediatric spreadsheet N/O record all valid automatic indices and source without changing a manual note, older rows or adults',async()=>{
+ const {client,call}=setup(PED_ENV);
+ const saveAdult=await call('hitungGiziDewasa',[adult],clinical);assert.equal(saveAdult.success,true,saveAdult.error);
+ const adultRows=structuredClone(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'));
+ const legacy=childInput();const first=await call('saveAsuhanPediatrik',[legacy],clinical);assert.equal(first.success,true,first.error);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');
+ // Reproduce the old schema in fake Sheets only; there is no live update.
+ const oldJson=JSON.parse(rows[1][20]);delete oldJson.documentation;rows[1][20]=JSON.stringify(oldJson);
+ const old=structuredClone(rows);
+ const next={...childInput(),noRM:'0000043',anthroEligible:true,statusGizi:'',statusSource:''};
+ const before=client.writes.length,pre=await call('previewAsuhanPediatrik',[next],clinical);assert.equal(pre.success,true,pre.error);assert.equal(client.writes.length,before);
+ const saved=await call('saveAsuhanPediatrik',[next],clinical);assert.equal(saved.success,true,saved.error);assert.deepEqual(saved.data,pre.data);
+ assert.deepEqual(rows.slice(0,2),old);assert.deepEqual(client.rows('ASUHAN_SPREADSHEET_ID','Input_Dewasa'),adultRows);
+ assert.equal(rows[0][13],'Status Gizi Terdokumentasi');assert.equal(rows[0][14],'Sumber Status Gizi');assert.equal(rows[0].length,23);
+ const a=saved.data.pediatricEstimate.anthro;assert.equal(a.indices.length,4);
+ for(const i of a.indices){assert.ok(rows[2][13].includes(i.index+': '));if(i.z!==null){assert.ok(rows[2][13].includes(i.z.toFixed(2)+' SD'));assert.ok(rows[2][13].includes(i.category));}}
+ assert.ok(rows[2][14].includes(a.reference));assert.ok(rows[2][14].includes('WHO 2006'));assert.deepEqual(JSON.parse(rows[2][20]),a? saved.data.pediatricEstimate:null);
+ const history=await call('getRiwayatTerpadu',[],clinical);assert.equal(history.success,true,history.error);
+ const older=history.data.find(x=>x.kelompok==='anak'&&x.noRM===legacy.noRM),current=history.data.find(x=>x.noRM===next.noRM);
+ assert.equal(older.statusGizi,legacy.statusGizi);assert.equal(older.statusSource,legacy.statusSource);
+ assert.equal(current.statusGizi,'');assert.equal(current.statusSource,'');assert.deepEqual(current.pediatricEstimate.anthro,a);
+ const mixed={...childInput(),noRM:'0000044',tglLahir:'2018-06-17',anthroEligible:true,bb:25,tb:125};
+ const mixedSave=await call('saveAsuhanPediatrik',[mixed],clinical);assert.equal(mixedSave.success,true,mixedSave.error);
+ assert.match(rows[3][13],/^Manual: Contoh status \| Otomatis: IMT\/U:/);assert.match(rows[3][14],/WHO 2007/);
+ const roundtrip=(await call('getRiwayatTerpadu',[],clinical)).data.find(x=>x.noRM===mixed.noRM);
+ assert.equal(roundtrip.statusGizi,mixed.statusGizi);assert.equal(roundtrip.statusSource,mixed.statusSource);assert.deepEqual(roundtrip.pediatricEstimate,mixedSave.data.pediatricEstimate);
+});
+test('pediatric N/O never fabricate a category if criteria are not confirmed or measurement invalid',async()=>{
+ const {client,call}=setup(PED_ENV);
+ for(const [n,extra] of [[1,{anthroEligible:false}],[2,{anthroEligible:true,measure:'PB'}]]){
+  const y={...childInput(),noRM:'000000'+n,statusGizi:'',statusSource:'',...extra};
+  const result=await call('saveAsuhanPediatrik',[y],clinical);assert.equal(result.success,true,result.error);
+  assert.equal(result.data.pediatricEstimate.anthro.indices.length,0);
+  const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');
+  assert.match(rows[n][13],/^Belum tersedia — /);assert.equal(rows[n][14],'Belum tersedia');assert.doesNotMatch(rows[n][13],/Gizi baik|Normal|Obesitas/);
+ }
+});
+
+test('clinical production mock: confirmation, unchanged calculation, snapshot and audit; no UAT or rekap write',async()=>{
+ const {client,call,events}=setup({...PED_ENV,APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi'});
+ const z=childInput();
+ // Fictitious test values in a mock only, never a production connection.
+ assert.equal((await call('saveAsuhanPediatrik',[z],clinical)).success,false);
+ z.pediatric.uat=false;
+ assert.equal((await call('saveAsuhanPediatrik',[z],clinical)).success,false);
+ assert.equal(client.writes.length,0);
+ z.pediatric.clinicalConfirmed=true;
+ const pre=await call('previewAsuhanPediatrik',[z],clinical);
+ assert.equal(pre.success,true,pre.error);assert.equal(client.writes.length,0);
+ assert.equal(pre.data.workflowMode,'clinical');assert.equal(pre.data.uat,false);
+ assert.equal(pre.data.pediatricEstimate.bmr,22.706*15+504.3);
+ const saved=await call('saveAsuhanPediatrik',[z],clinical);assert.equal(saved.success,true,saved.error);
+ assert.match(events.at(-1),/asuhan_anak_simpan/);
+ const rows=client.rows('ASUHAN_SPREADSHEET_ID','Input_Anak_ADIME_v1');
+ assert.equal(JSON.parse(rows[1][20]).workflowMode,'clinical');
+ const h=await call('getRiwayatTerpadu',[],clinical);assert.equal(h.data[0].workflowMode,'clinical');assert.equal(h.data[0].uat,false);
+ // Legacy snapshots without the marker never get reclassified as clinical.
+ const legacy=JSON.parse(rows[1][20]);delete legacy.workflowMode;rows[1][20]=JSON.stringify(legacy);
+ const old=await call('getRiwayatTerpadu',[],clinical);assert.equal(old.data[0].workflowMode,'uat');assert.equal(old.data[0].uat,true);
+ await assert.rejects(()=>call('syncRekapADIME',[true],admin),{status:404});
 });

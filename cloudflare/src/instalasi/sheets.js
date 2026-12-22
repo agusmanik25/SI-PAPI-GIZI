@@ -80,6 +80,18 @@ export class SnapshotSheet {
     (this.cells[0] ||= [])[column-1]={v:header,d:header,present:true};
     this.lastCol=Math.max(this.lastCol,column);
   }
+  formatRekap(dateColumns){
+    this.checkLoaded();this.book.assertWrite();
+    const sheetId=this.props.sheetId,endColumnIndex=this.getLastColumn();
+    const requests=[
+      {updateSheetProperties:{properties:{sheetId,gridProperties:{frozenRowCount:1}},fields:'gridProperties.frozenRowCount'}},
+      {setBasicFilter:{filter:{range:{sheetId,startRowIndex:0,startColumnIndex:0,endColumnIndex}}}},
+      {repeatCell:{range:{sheetId,startRowIndex:1,startColumnIndex:0,endColumnIndex},cell:{userEnteredFormat:{wrapStrategy:'WRAP',verticalAlignment:'TOP'}},fields:'userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment'}},
+      {repeatCell:{range:{sheetId,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex},cell:{userEnteredFormat:{backgroundColor:{red:0.1,green:0.35,blue:0.25},textFormat:{bold:true,foregroundColor:{red:1,green:1,blue:1}},wrapStrategy:'WRAP'}},fields:'userEnteredFormat'}},
+      ...dateColumns.map(i=>({repeatCell:{range:{sheetId,startRowIndex:1,startColumnIndex:i,endColumnIndex:i+1},cell:{userEnteredFormat:{numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}}},fields:'userEnteredFormat.numberFormat'}}))
+    ];
+    this.book.pending.push(...requests);
+  }
   appendRow(values){
     this.checkLoaded();this.book.assertWrite();
     if(!Array.isArray(values)||values.length<1||values.length>this.getMaxColumns())throw new AppError('Kolom sheet tidak cukup.');
@@ -104,13 +116,13 @@ export class SnapshotBook {
     const map=new Map(data.map(s=>[s.properties.title,s]));
     for(const n of need){if(!map.has(n))throw new AppError('Snapshot database tidak lengkap.',502);this.sheets.get(n).hydrate(map.get(n));}
   }
-  insertSheet(name){
+  insertSheet(name,options={}){
     this.assertWrite();
     if(this.sheets.has(name))throw new AppError('Sheet sudah tersedia. Muat ulang data.');
     const ids=new Set(this.getSheets().map(x=>x.props.sheetId));
     let sheetId;
     do{sheetId=(crypto.getRandomValues(new Uint32Array(1))[0]%2147483646)+1;}while(ids.has(sheetId));
-    const properties={sheetId,title:name,gridProperties:{rowCount:1000,columnCount:26}};
+    const properties={sheetId,title:name,gridProperties:{rowCount:1000,columnCount:options.rekap===true?Math.max(26,options.columnCount):26}};
     this.pending.push({addSheet:{properties}});
     const sh=new SnapshotSheet(this,properties,true);this.sheets.set(name,sh);return sh;
   }

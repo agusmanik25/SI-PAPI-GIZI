@@ -1,0 +1,81 @@
+<!--INCLUDE:PediatricEngine-->
+<div class="c" id="growthNutrition" hidden>
+ <details id="growthNutritionDetails">
+ <summary><b>Perhitungan kebutuhan gizi</b> · uji staging</summary>
+ <p class="n">Kalkulator referensi data fiktif. Tidak disimpan; bukan preskripsi. Pilih metode sesuai konteks.</p>
+ <div class="g">
+  <div><label for="growthNutritionDate">Pengukuran</label><select id="growthNutritionDate"></select></div>
+  <div><label for="growthNutritionMethod">Metode</label><select id="growthNutritionMethod"><option value="">Pilih metode</option></select></div>
+ </div>
+ <div class="n" id="growthNutritionContext" role="status"></div>
+ <label><input type="checkbox" id="growthNutritionHealthy" style="width:auto"> Skenario bayi/anak sehat lahir cukup bulan, tanpa masalah pertumbuhan</label>
+ <div id="growthNutritionConfirmWrap" hidden><label><input type="checkbox" id="growthNutritionConfirm" style="width:auto"><span id="growthNutritionConfirmText"></span></label></div>
+ <div id="growthNutritionPhaseWrap" hidden><label for="growthNutritionPhase">Fase PN</label><select id="growthNutritionPhase"><option value="">Pilih fase</option><option value="start">Awal PN dalam 4 hari pertama</option><option value="maintenance">Pemeliharaan / mulai setelah 4 hari</option></select></div>
+ <div id="growthNutritionPalWrap" hidden><label for="growthNutritionPal">Kategori aktivitas DRI</label><select id="growthNutritionPal"><option value="">Pilih kategori sesuai DRI</option><option value="0">Inactive</option><option value="1">Low active</option><option value="2">Active</option><option value="3">Very active</option></select></div>
+ <div id="growthNutritionManual" hidden><p class="n">Isi target per kg yang sudah ditetapkan; tidak ada nilai otomatis.</p><div class="g">
+  <label>Energi (kkal/kg/hari)<input id="growthManual0" type="number" min="0" step="any"></label><label>Protein / asam amino (g/kg/hari)<input id="growthManual1" type="number" min="0" step="any"></label>
+  <label>Lemak / lipid (g/kg/hari)<input id="growthManual2" type="number" min="0" step="any"></label><label>Karbohidrat / glukosa (g/kg/hari)<input id="growthManual3" type="number" min="0" step="any"></label>
+  <label>Cairan (mL/kg/hari)<input id="growthManual4" type="number" min="0" step="any"></label></div></div>
+ <details id="growthIntakeComparison"><summary>Target petugas &amp; asupan aktual (opsional)</summary><p class="n">Masukkan total harian dari sumber yang telah dihitung; jangan hitung ASI, susu, MPASI atau EN/PN dua kali. Untuk PN gunakan asam amino, lipid, glukosa; untuk enteral gunakan protein, lemak, karbohidrat.</p>
+ <div class="w"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Parameter</th><th>Target/hari</th><th>Asupan/hari</th><th>% target</th></tr></thead><tbody id="growthIntakeRows"></tbody></table></div></details>
+ <div id="growthNutritionResult" aria-live="polite"></div>
+ <p id="growthNutritionNote" class="n" role="status"></p>
+ <details><summary>Referensi metode</summary><div class="n">ESPGHAN 2022 (Tabel 1); NICE NG154 (1.3, 1.5); FAO/WHO/UNU 2004 (Tabel 3.3 dan 4.4); DRI Energy 2023 (Tabel S-2); Schofield 1985 (BB dan BB+TB); Permenkes 28/2019 (AKG). BMR berbeda dari EER dan target individual. Nilai yang tidak dicakup metode dibiarkan kosong. Rujukan lengkap tersedia pada dokumen patch.</div></details>
+ </details>
+</div>
+<style>
+#growthNutrition[hidden],#growthNutrition [hidden],#pediatricAdimePreview[hidden],#adultEnergyOriginal[hidden]{display:none!important}
+#growthNutrition summary{cursor:pointer;font-weight:650}
+#growthNutritionResult:not(:empty){margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.growth-energy-tile{border:1px solid var(--bd);border-radius:9px;padding:9px;min-width:0}
+.growth-energy-tile strong{display:block;font-size:1.15rem;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:600px){#growthNutritionResult:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script>
+(()=>{
+ const E=id=>document.getElementById(id),root=E('growthNutrition');
+ if(location.hostname!=='si-papi-gizi-staging.agusmanik25.workers.dev')return;
+ root.hidden=false;
+ let previousKey='',previousDate='',current=null;
+ const intakeLabels=['Energi (kkal)','Protein / AA (g)','Lemak / lipid (g)','Karbo / glukosa (g)','Cairan (mL)'];
+ for(let i=0;i<5;i++){const row=document.createElement('tr'),label=document.createElement('th');label.textContent=intakeLabels[i];row.append(label);for(const kind of ['target','actual']){const cell=document.createElement('td'),input=document.createElement('input');input.type='number';input.step='any';input.min='0';input.id='growthIntake-'+kind+i;input.setAttribute('aria-label',kind+' '+intakeLabels[i]);input.addEventListener('input',compareIntake);cell.append(input);row.append(cell);}const result=document.createElement('td');result.id='growthIntake-result'+i;row.append(result);E('growthIntakeRows').append(row);}
+ function compareIntake(){for(let i=0;i<5;i++){const t=E('growthIntake-target'+i).value,a=E('growthIntake-actual'+i).value;E('growthIntake-result'+i).textContent=current&&t!==''&&a!==''&&Number(t)>0&&Number(a)>=0&&Number.isFinite(Number(t))&&Number.isFinite(Number(a))?(Number(a)/Number(t)*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'—';}}
+
+ const options=(el,items,placeholder)=>{const selected=el.value;el.replaceChildren();if(placeholder)el.append(new Option(placeholder,''));items.forEach(([id,label])=>el.append(new Option(label,id)));if(items.some(([id])=>id===selected))el.value=selected;};
+ function resetChoices(){E('growthNutritionMethod').value='';E('growthNutritionHealthy').checked=false;E('growthNutritionConfirm').checked=false;E('growthNutritionPhase').value='';E('growthNutritionPal').value='';for(let i=0;i<5;i++){E('growthManual'+i).value='';E('growthIntake-target'+i).value='';E('growthIntake-actual'+i).value='';E('growthIntake-result'+i).textContent='—';}}
+ function render(){
+  const result=E('growthNutritionResult'),note=E('growthNutritionNote'),method=E('growthNutritionMethod').value;
+  for(const [id,visible] of [['growthNutritionConfirmWrap',['espghan','nice'].includes(method)],['growthNutritionPhaseWrap',method==='nice'],['growthNutritionPalWrap',method==='dri'&&current?.months>=36],['growthNutritionManual',method==='manual']])E(id).hidden=!visible;
+  E('growthNutritionConfirmText').textContent=method==='nice'?' Konfirmasi skenario PN total neonatal (bukan campuran EN/PN atau pasien kritis).':' Konfirmasi skenario prematur stabil, enteral penuh.';
+  result.replaceChildren();note.textContent='';
+  if(!current){note.textContent='Belum ada pengukuran dengan BB valid.';return;}
+  if(!method){note.textContent='Pilih metode yang sesuai.';return;}
+  try{
+   const r=window.SIPAPI_PEDIATRIC.pediatricNutrition({...current,healthy:E('growthNutritionHealthy').checked},method,{confirm:E('growthNutritionConfirm').checked,phase:E('growthNutritionPhase').value,pal:E('growthNutritionPal').value===''?null:Number(E('growthNutritionPal').value),manual:Array.from({length:5},(_,i)=>{const v=E('growthManual'+i).value;return v===''?null:Number(v);})});
+   const fmt=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
+   for(const item of r.rows){const box=document.createElement('div');box.className='growth-energy-tile';const title=document.createElement('small');title.textContent=item.label;const val=document.createElement('strong');val.textContent=item.value===null?'—':Array.isArray(item.value)?item.value.map(fmt).join('–'):fmt(item.value);const unit=document.createElement('small');unit.textContent=item.unit;box.append(title,val,unit);if(item.value!==null&&['espghan','nice','fao','manual'].includes(method)){const per=document.createElement('small');per.style.display='block';const v=Array.isArray(item.value)?item.value.map(n=>fmt(n/current.kg)).join('–'):fmt(item.value/current.kg);per.textContent=v+' '+item.unit.replace('/hari','/kg/hari');box.append(per);}result.append(box);}note.textContent=r.note;
+  }catch(e){note.textContent=e.message;}
+ }
+ window.sipapiRefreshPediatricMonitoring=()=>{
+  if(typeof growthPoints!=='function')return;
+  const f=ptData(),key=[f.rm,f.bk,f.nm,f.dob,f.sex,f.gw,f.gd,f.route,f.bw0].join('|');
+  if(key!==previousKey){resetChoices();previousDate='';previousKey=key;E('growthNutritionDate').value='';}
+  const points=growthPoints().filter(p=>p.m.w>0).sort((a,b)=>b.d.localeCompare(a.d)),date=E('growthNutritionDate'),selected=date.value;
+  const id=p=>p.birth?'birth:'+p.d:p.d;
+  options(date,points.map(p=>[id(p),p.d+' · '+p.m.w+' g'+(p.birth?' · BB lahir (pilih eksplisit)':'')]),'Pilih pengukuran');
+  const latest=points.find(p=>!p.birth);if(!selected&&latest)date.value=id(latest);
+  const p=points.find(p=>id(p)===date.value),age=p?window.SIPAPI_PEDIATRIC.pediatricAge(f.dob,p.d):null;
+  const dateKey=p?[id(p),p.m.w,p.m.l].join('|'):'';
+  if(dateKey!==previousDate){resetChoices();previousDate=dateKey;}
+  current=p&&age?{...age,sex:f.sex,kg:p.m.w/1000,cm:p.m.l||null,ga:p.ga,pma:p.pma,route:f.route,birthGrams:Number(f.bw0)}:null;
+  E('growthNutritionContext').textContent=p?((p.birth?'BB lahir (pilihan eksplisit) ':'BB ')+(p.m.w/1000).toLocaleString('id-ID')+' kg · '+(p.m.l||'—')+' cm · Usia '+p.age+' hari · PMA '+wd(p.pma)+(p.pre?' · Koreksi '+p.corr+' hari':'')+' · '+f.route):'Pilih atau tambahkan pengukuran dengan BB.';
+  options(E('growthNutritionMethod'),window.SIPAPI_PEDIATRIC.pediatricMethods(current?{...current,healthy:E('growthNutritionHealthy').checked}:null),'Pilih metode');
+  render();
+ };
+ E('growthNutritionDate').addEventListener('change',window.sipapiRefreshPediatricMonitoring);
+ E('growthNutritionHealthy').addEventListener('change',window.sipapiRefreshPediatricMonitoring);
+ E('growthNutritionMethod').addEventListener('change',()=>{E('growthNutritionConfirm').checked=false;E('growthNutritionPhase').value='';E('growthNutritionPal').value='';render();});
+ for(const id of ['growthNutritionConfirm','growthNutritionPhase','growthNutritionPal',...Array.from({length:5},(_,i)=>'growthManual'+i)])E(id).addEventListener('input',render);
+ document.addEventListener('DOMContentLoaded',window.sipapiRefreshPediatricMonitoring);
+})();
+</script>

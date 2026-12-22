@@ -1,3 +1,7 @@
+import {childAnthro,childAnthroText} from '../pediatric-anthro.js';
+import {rekapSheets,rekapSerialDate} from './adime-rekap.js';
+import {CHILD_SHEET,CHILD_HEADER} from '../pediatric-adime.js';
+import {pediatricAge,schofield} from '../pediatric-preview.js';
 import {isCustomEnergy,normalizeEnergySource,calculateEnergySource} from './energy-custom.js';
 import {MACRO_HEADER,normalizeMacro,createEstimate,readEstimate} from './macronutrients.js';
 import {adultEnergyNutrition,BMI_KEMENKES} from './nutrition.js';
@@ -268,6 +272,198 @@ function getRiwayatDewasa() {
   } catch(e){return fail_(e);}
 }
 
+
+// Pediatrik: separate sheet and validation. Adult functions above are unchanged.
+function pediatricAllowed_(){
+ if(prop_('PEDIATRIC_ADIME_ENABLED','false')!=='true')throw new Error('Akses ditolak. Asuhan pediatrik belum diaktifkan.');
+ return authorize_('asuhan');
+}
+function childSheet_(ss,create=false){
+ let sheet=ss.getSheetByName(CHILD_SHEET);
+ if(!sheet&&create){runtime.assertWrite();sheet=ss.insertSheet(CHILD_SHEET);sheet.appendRow([...CHILD_HEADER]);}
+ if(!sheet)return null;
+ if(sheet.getLastColumn()!==CHILD_HEADER.length||sheet.getLastRow()<1||
+    sheet.getRange(1,1,1,CHILD_HEADER.length).getValues()[0].some((v,i)=>v!==CHILD_HEADER[i]))
+  throw new Error('Header atau kolom ADIME anak tidak sesuai. Tidak ada data diubah.');
+ return sheet;
+}
+function childMode_(){
+ const origin=prop_('APP_ORIGIN',''),project=prop_('FIREBASE_PROJECT_ID','');
+ if(origin==='https://si-papigizi.web.id'&&project==='si-papigizi')return 'clinical';
+ if(origin==='https://si-papi-gizi-staging.agusmanik25.workers.dev'&&project==='si-papi-gizi-staging')return 'uat';
+ throw new Error('Lingkungan ADIME anak tidak dikenal.');
+}
+function childEstimate_(data,age,sex,bb,tb){
+ const method=text_(data.method,'Metode energi anak',true,24);
+ if(!['manual','schofield-w','schofield-wh'].includes(method))throw new Error('Metode energi anak tidak valid.');
+ const workflowMode=childMode_();
+ if(workflowMode==='uat'&&(data.uat!==true||data.clinicalConfirmed===true))throw new Error('Data uji fiktif wajib dikonfirmasi.');
+ if(workflowMode==='clinical'&&(data.uat!==false||data.clinicalConfirmed!==true))throw new Error('Konfirmasi cakupan klinis wajib; data UAT dilarang pada mode klinis.');
+ let bmr=null;
+ if(method!=='manual'){
+  if(data.eligible!==true)throw new Error('Metode Schofield memerlukan konfirmasi cakupan usia dan kondisi.');
+  try{bmr=schofield({...age,sex,kg:bb,cm:tb},method);}catch{throw new Error('Metode Schofield tidak sesuai ukuran atau usia. Gunakan catatan manual bila di luar cakupan.');}
+ }
+ const optional=(v,label,positive)=>v==null||v===''?null:num_(v,label,positive);
+ const target=optional(data.target,'Data target energi',true),fluid=optional(data.fluid,'Data target cairan',true);
+ const protein=optional(data.protein,'Data protein',false),fat=optional(data.fat,'Data lemak',false),carb=optional(data.carb,'Data karbohidrat',false);
+ const gram=[protein,fat,carb];
+ if(gram.some(x=>x!==null&&x<0)||gram.some(x=>x!==null)&&gram.some(x=>x===null))throw new Error('Data makronutrien harus lengkap dan tidak negatif.');
+ const total=protein===null?null:protein*4+fat*9+carb*4;
+ const basis=text_(data.basis,'Sumber target petugas',false,500);
+ if([target,fluid,protein].some(x=>x!==null)&&!basis)throw new Error('Data target manual memerlukan sumber atau catatan dasar dari petugas.');
+ return {version:1,workflowMode,method,bmr,eligible:method!=='manual',target,fluid,protein,fat,carb,total,delta:target!==null&&total!==null?total-target:null,basis};
+}
+function childRecord_(input,actor){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Data tidak valid.');
+ if(input.macro!==undefined||input.energySource!==undefined||input.metodeBMR!==undefined||input.aktivitas!==undefined||input.faktorStres!==undefined)throw new Error('Metode energi dewasa tidak berlaku pada asesmen anak.');
+ const d={kelompok:'anak'};
+ for(const [key,label,required,max] of [['ruangan','Ruangan',true,150],['noRM','No. RM',true,100],['nama','Nama pasien',true,200],['biokimia','Biokimia',false,2000],['fisikKlinis','Fisik klinis',false,2000],['diet','Diet',false,2000],['statusGizi','Status gizi',false,500],['statusSource','Referensi status gizi',false,500],['measure','Data jenis pengukuran',true,10],['requestId','Data ID permintaan',true,36]])d[key]=text_(input[key],label,required,max);
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(d.requestId))throw new Error('Data ID permintaan tidak valid.');
+ d.requestId=d.requestId.toLowerCase();
+ if(!['PB','TB'].includes(d.measure))throw new Error('Data jenis pengukuran harus PB atau TB.');
+ if(d.statusGizi&&!d.statusSource||!d.statusGizi&&d.statusSource)throw new Error('Referensi dan status gizi terdokumentasi harus diisi bersama atau dikosongkan.');
+ d.jenisKelamin=text_(input.jenisKelamin,'Jenis kelamin',true,20);
+ if(!['Laki - Laki','Perempuan'].includes(d.jenisKelamin))throw new Error('Jenis kelamin tidak valid.');
+ d.tglLahir=isoDate_(input.tglLahir,'Tgl lahir');d.tglMasukRS=isoDate_(input.tglMasukRS,'Tanggal masuk RS');d.tglAssesment=isoDate_(input.tglAssesment,'Tanggal asesmen');
+ const age=pediatricAge(d.tglLahir,d.tglAssesment);
+ if(!age||age.months>=216)throw new Error('Usia pasien bukan kelompok anak pada tanggal asesmen.');
+ if(d.tglMasukRS<d.tglLahir||d.tglMasukRS>d.tglAssesment||d.tglAssesment>runtime.formatDate(new Date(),'yyyy-MM-dd'))throw new Error('Tanggal asesmen atau masuk RS tidak valid.');
+ const ss=spreadsheet_('asuhan');
+ if(!activeMaster(ss,'asuhan','room',true).includes(d.ruangan))throw new Error('Ruangan tidak tersedia pada daftar referensi.');
+ d.bb=num_(input.bb,'BB (kg)',true);d.tb=num_(input.tb,'TB (cm)',true);
+ if(d.bb<.1||d.bb>1000||d.tb<.5||d.tb>300)throw new Error('BB atau TB di luar rentang input.');
+ const diagnosis=Array.isArray(input.diagnosisGizi)?input.diagnosisGizi.map(v=>text_(v,'Diagnosis gizi',false,2000)).filter(Boolean):[text_(input.diagnosisGizi,'Diagnosis gizi',false,2000)].filter(Boolean);
+ if(!diagnosis.length||diagnosis.join(' | ').length>45000)throw new Error('Diagnosis gizi wajib terisi dan tidak melebihi kapasitas penyimpanan.');
+ d.diagnosisGizi=diagnosis.join(' | ');
+ d.nutrisionis=recorderName_(actor,'Nutrisionis');d.usia=Math.floor(age.months/12);d.usiaBulan=age.months;d.usiaHari=age.days;
+ d.pediatricEstimate=childEstimate_(input.pediatric||{},age,d.jenisKelamin==='Laki - Laki'?'M':'F',d.bb,d.tb);
+ d.pediatricEstimate.anthro=childAnthro({age,sex:d.jenisKelamin==='Laki - Laki'?'M':'F',kg:d.bb,cm:d.tb,measure:d.measure,eligible:input.anthroEligible===true});
+ // Persist manual documentation separately so the report/export retains its original semantics.
+ // N/O are a readable projection of this pair and the server-computed snapshot, never a second calculation.
+ d.pediatricEstimate.documentation={manualStatus:d.statusGizi,manualSource:d.statusSource};
+ d.jk=d.jenisKelamin;d.imt=null;d.bbi=null;d.estimasi=null;d.workflowMode=d.pediatricEstimate.workflowMode;d.uat=d.workflowMode==='uat';
+ return d;
+}
+function previewAsuhanPediatrik(input){
+ const actor=pediatricAllowed_();
+ try{return {success:true,data:childRecord_(input,actor)};}catch(e){return fail_(e);}
+}
+function childSheetStatus_(d){
+ const a=d.pediatricEstimate.anthro,manual=d.pediatricEstimate.documentation;
+ const hasValue=a.indices.some(i=>Number.isFinite(i.z)&&!i.flag);
+ const summary=childAnthroText(a);
+ if(hasValue){
+  return [
+   (manual.manualStatus?'Manual: '+manual.manualStatus+' | ':'')+'Otomatis: '+summary,
+   (manual.manualSource?'Manual: '+manual.manualSource+' | ':'')+'Otomatis: '+a.reference+' — '+a.note
+  ];
+ }
+ // Keep valid manual documentation even when automatic assessment is unavailable.
+ if(manual.manualStatus){
+  return [manual.manualStatus,manual.manualSource];
+ }
+ return ['Belum tersedia — '+[summary,a.note].filter(Boolean).join(' | '),
+         a.indices.length?'Acuan tanpa hasil yang dapat ditafsirkan: '+a.reference:'Belum tersedia'];
+}
+function saveAsuhanPediatrik(input){
+ const actor=pediatricAllowed_();if(actor.readOnlyAsuhan===true)throw new Error('Akses ditolak.');
+ try{
+  const d=childRecord_(input,actor),ss=spreadsheet_('asuhan'),existing=childSheet_(ss);
+  if(existing&&existing.getLastRow()>1){
+   const ids=existing.getRange(2,22,existing.getLastRow()-1,1).getValues();
+   if(ids.some(r=>String(r[0]).toLowerCase()===d.requestId))throw new Error('Data dengan ID permintaan ini sudah tersimpan. Muat ulang riwayat.');
+   if(rows_(ss,CHILD_SHEET,CHILD_HEADER.length,3).some(r=>String(r[3]).trim()===d.noRM&&(dateString_(r[4])!==d.tglLahir||r[5]!==d.jenisKelamin)))throw new Error('Data identitas No. RM berbeda dari rekam anak. Periksa riwayat.');
+  }
+  if(ss.getSheetByName('Input_Dewasa')&&rows_(ss,'Input_Dewasa',20,3).some(r=>String(r[3]).trim()===d.noRM&&(dateString_(r[4])!==d.tglLahir||r[5]!==d.jenisKelamin)))throw new Error('Data identitas No. RM berbeda dari rekam dewasa. Periksa riwayat.');
+  const sheet=existing||childSheet_(ss,true);
+  const [sheetStatus,sheetSource]=childSheetStatus_(d);
+  appendRecord_(sheet,[0,d.ruangan,d.nama,d.noRM,d.tglLahir,d.jenisKelamin,d.tglMasukRS,d.tglAssesment,d.bb,d.tb,d.measure,d.usiaBulan,d.usiaHari,sheetStatus,sheetSource,d.biokimia,d.fisikKlinis,d.diagnosisGizi,d.diet,d.nutrisionis,JSON.stringify(d.pediatricEstimate),d.requestId,1],3);
+  recordEvent_(d.uat?'asuhan_anak_uat_simpan':'asuhan_anak_simpan',actor);
+  return {success:true,data:d};
+ }catch(e){return fail_(e);}
+}
+function readChildEstimate_(raw){
+ try{const d=JSON.parse(raw),numeric=k=>d[k]===null||typeof d[k]==='number'&&Number.isFinite(d[k]);
+  if(d?.version!==1||!['manual','schofield-w','schofield-wh'].includes(d.method)||!['bmr','target','fluid','protein','fat','carb','total','delta'].every(numeric)||typeof d.basis!=='string')throw Error();
+  const out=Object.fromEntries(['version','method','bmr','eligible','target','fluid','protein','fat','carb','total','delta','basis'].map(k=>[k,d[k]]));
+  if(d.workflowMode!==undefined&&!['clinical','uat'].includes(d.workflowMode))throw Error();
+  out.workflowMode=d.workflowMode??'uat';
+  if(d.anthro!==undefined){
+   const a=d.anthro,valid=a?.version===1&&a.reference==='WHO-2006-2007-PMK2-2020-v1'&&a.inputs&&Array.isArray(a.indices)&&a.indices.length<=4&&typeof a.note==='string'&&a.indices.every(i=>['BB/U','PB/U','TB/U','BB/PB','BB/TB','IMT/U'].includes(i.index)&&(i.z===null||typeof i.z==='number'&&Number.isFinite(i.z))&&typeof i.category==='string'&&typeof i.flag==='boolean');
+   if(!valid)throw Error();out.anthro=a;
+  }
+  if(d.documentation!==undefined){
+   const doc=d.documentation;
+   if(!doc||typeof doc.manualStatus!=='string'||typeof doc.manualSource!=='string'||doc.manualStatus.length>500||doc.manualSource.length>500||Boolean(doc.manualStatus)!==Boolean(doc.manualSource))throw Error();
+   out.documentation={manualStatus:doc.manualStatus,manualSource:doc.manualSource};
+  }
+  return out;
+ }catch{throw new Error('Data estimasi pediatrik tersimpan tidak dapat dibaca. Hubungi administrator.');}
+}
+function childHistory_(ss){
+ const sh=childSheet_(ss);if(!sh)return [];
+ return rows_(ss,CHILD_SHEET,CHILD_HEADER.length,3).filter(r=>r[2]).map(r=>{
+  if(r[22]!==1)throw new Error('Data versi ADIME anak belum didukung.');
+  const estimate=readChildEstimate_(r[20]),doc=estimate.documentation;
+  return {assessmentId:'A-'+String(r[21]),kelompok:'anak',ruangan:r[1],nama:r[2],noRM:String(r[3]),tglLahir:dateString_(r[4]),jk:r[5],jenisKelamin:r[5],tglMasukRS:dateString_(r[6]),tglAssesment:dateString_(r[7]),bb:r[8],tb:r[9],measure:r[10],usiaBulan:r[11],usiaHari:r[12],usia:Math.floor(r[11]/12),statusGizi:doc?doc.manualStatus:r[13],statusSource:doc?doc.manualSource:r[14],biokimia:r[15],fisikKlinis:r[16],diagnosisGizi:r[17],diet:r[18],nutrisionis:r[19],pediatricEstimate:estimate,imt:null,bbi:null,estimasi:null,workflowMode:estimate.workflowMode,uat:estimate.workflowMode==='uat'};
+ });
+}
+function getRiwayatTerpadu(){
+ pediatricAllowed_();
+ try{const a=getRiwayatDewasa();if(!a.success)return a;
+  const ss=spreadsheet_('asuhan'),source=ss.getSheetByName('Input_Dewasa')?rows_(ss,'Input_Dewasa',20,3).filter(r=>r[2]).sort((x,y)=>(dateString_(y[7])||'-').localeCompare(dateString_(x[7])||'-')):[];
+  const ids=source.map(r=>String(r[0]??'').trim()),counts=new Map();for(const id of ids)counts.set(id,(counts.get(id)||0)+1);
+  return {success:true,data:[...a.data.map((r,i)=>({...r,kelompok:'dewasa',assessmentId:/^[1-9]\d*$/.test(ids[i]||'')&&counts.get(ids[i])===1?'D-'+ids[i]:null})),...childHistory_(ss)].sort((x,y)=>y.tglAssesment.localeCompare(x.tglAssesment))};
+ }catch(e){return fail_(e);}
+}
+// Dedicated admin reconciliation, intentionally separate from the source-record save.
+function syncRekapADIME(confirm){
+ const actor=pediatricAllowed_();
+ if(childMode_()!=='uat'||actor.admin!==true||actor.readOnlyAsuhan===true||confirm!==true)throw new Error('Akses ditolak atau konfirmasi rekap ditolak.');
+ try{
+  runtime.assertWrite();
+  const h=getRiwayatTerpadu();if(!h.success)return h;
+  if(h.data.some(r=>!r.assessmentId)||new Set(h.data.map(r=>r.assessmentId)).size!==h.data.length)throw Error('Data identitas asesmen sumber tidak unik. Rekap tidak diubah.');
+  const ss=spreadsheet_('asuhan'),sheets=rekapSheets(h.data,{database:true});
+  let added=0,created=0;
+  const jobs=sheets.map(d=>{
+   const sh=ss.getSheetByName(d.name),head=d.rows[0],rows=d.rows.slice(1);
+   let existing=new Map();
+   if(sh){
+    if(sh.getLastRow()<1||sh.getLastColumn()!==head.length||sh.getRange(1,1,1,head.length).getValues()[0].some((v,i)=>v!==head[i]))throw Error('Header rekap sudah ada dan berbeda; tidak ditimpa.');
+    const prev=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,head.length).getValues():[];
+    for(const row of prev){if(!row[0]||existing.has(String(row[0])))throw Error('Data ID rekap tidak unik. Tidak ada data ditimpa.');existing.set(String(row[0]),row);}
+   }
+   const keySet=new Set(rows.map(r=>String(r[0])));
+   for(const k of existing.keys())if(!keySet.has(k))throw Error('Data rekap memiliki ID yang tidak ada di sumber. Perlu pemeriksaan manual.');
+   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>typeof v==='number'&&typeof b[i]==='number'?Math.abs(v-b[i])<=Math.max(1,Math.abs(b[i]))*1e-12:String(v??'')===String(b[i]??''));
+   for(const row of rows){const old=existing.get(String(row[0]));if(old&&!same(old,row))throw Error('Data rekap berbeda dari sumber; tidak ditimpa. Perlu pemeriksaan manual.');}
+   return {d,sh,missing:rows.filter(r=>!existing.has(String(r[0])))};
+  });
+  if(jobs.reduce((sum,j)=>sum+j.missing.length,0)>500)throw Error('Data rekap lebih dari 500 baris baru; perlu proses bertahap terkontrol.');
+  for(const j of jobs){
+   let sh=j.sh;
+   if(!sh){sh=ss.insertSheet(j.d.name,{columnCount:j.d.rows[0].length,rekap:true});sh.appendRow(j.d.rows[0]);sh.formatRekap(j.d.dates||[]);created++;}
+   for(const row of j.missing){sh.appendRow(row.map((v,i)=>j.d.dates?.includes(i)&&v?rekapSerialDate(v):v));added++;}
+  }
+  if(!added&&!created)return {success:true,noop:true,added:0,created:0};
+  recordEvent_('asuhan_rekap_sinkron_staging',actor);
+  return {success:true,added,created};
+ }catch(e){return fail_(e);}
+}
+function cariPasienTerpaduByRM(noRM){
+ pediatricAllowed_();
+ try{
+  noRM=text_(noRM,'No. RM',true,100);
+  const h=getRiwayatTerpadu();if(!h.success)return {found:false,error:h.error};
+  const matches=h.data.filter(x=>String(x.noRM).trim()===noRM);
+  if(!matches.length)return {found:false};
+  const r=matches[0];
+  if(matches.some(x=>x.tglLahir!==r.tglLahir||x.jk!==r.jk))return {found:false,error:'Data identitas No. RM berbeda antar rekam. Periksa riwayat sebelum menggunakan pencarian.'};
+  return {found:true,ruangan:r.ruangan,nama:r.nama,tglLahir:r.tglLahir,jenisKelamin:r.jk};
+ }catch(e){return {found:false,error:err_(e)};}
+}
 
 // Dua format penyimpanan yang ditemukan dalam sumber awal. Pilih satu format; tidak ada migrasi otomatis.
 function tempMode_() {
@@ -633,5 +829,5 @@ function getSessionInfo() {
   return {name:a.name, asuhan:a.asuhan, suhu:a.suhu, admin:a.admin,...(a.readOnlyAsuhan?{readOnlyAsuhan:true}:{}),...(a.readOnlySuhu?{readOnlySuhu:true}:{}), today:runtime.formatDate(current,'yyyy-MM-dd'), now:runtime.formatDate(current,'HH:mm'), timezone:tz_()};
 }
 
-return Object.freeze({getSessionInfo,getAdultReferences,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,previewGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,setTemperatureSchedule,getAuditHistory,getAnthroCatalog,getAnthroFormulaCatalog,getAnthroFormulaDetail,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,previewAnthroPublication,publishAnthroBatch,publishAnthro,deactivateAnthro});
+return Object.freeze({syncRekapADIME,previewAsuhanPediatrik,saveAsuhanPediatrik,getRiwayatTerpadu,cariPasienTerpaduByRM,getSessionInfo,getAdultReferences,getDashboardData,getConfigurationStatus,getDaftarRuangan,getDaftarNutrisionis,getDaftarNCPT,getDaftarReferensiPESDewasa,cariPasienDewasaByRM,hitungGiziDewasa,previewGiziDewasa,getRiwayatDewasa,getAppData,getSuhuData,saveTemperatureRecord,getMasterAdmin,setMasterAdmin,previewMasterRename,renameMasterAdmin,setTemperatureLimit,setTemperatureSchedule,getAuditHistory,getAnthroCatalog,getAnthroFormulaCatalog,getAnthroFormulaDetail,getAnthroSimulationCatalog,runAnthroSimulationCase,runAnthroSimulationInput,calculateAnthro,getAnthroAdmin,getAnthroVersion,previewAnthroImport,importAnthroDrafts,simulateAnthro,saveAnthroDraft,previewAnthroPublication,publishAnthroBatch,publishAnthro,deactivateAnthro});
 }
