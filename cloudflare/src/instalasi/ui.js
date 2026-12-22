@@ -12,9 +12,12 @@ export function renderPage(page,actor,nonce){
   if(actor?.pediatricAdime===true&&(page==='asuhan'||page==='home')){
    html=html.replace('Asuhan Gizi Dewasa – SI-PAPI GIZI','Asuhan Gizi – SI-PAPI GIZI').replace('>Asuhan Gizi Dewasa</h1>','>Asuhan Gizi</h1>').replace('>Asuhan Gizi Dewasa</a>','>Asuhan Gizi</a>').replace('>Form Assesment & Status Gizi Dewasa<','>Form Asesmen Gizi<');
   }
+  if(page==='home'&&actor?.app2===true&&actor?.anakRemaja===true&&actor?.menus?.app2!==false){
+   html=html.replace('<a class="btn" href="/apps/status-gizi">Neonatus &amp; Balita</a>','<a class="btn" href="/apps/status-gizi">Neonatus, Bayi &amp; Balita</a><a class="btn" href="/apps/status-gizi-anak-remaja">Anak &amp; Remaja</a>');
+  }
   const clinical=actor?.pediatricMode==='clinical';
   if(clinical&&page==='asuhan'){
-   html=html.replace('Perhitungan energi anak — staging','Perhitungan energi anak — klinis').replace('Data fiktif saja. BMR','Penilaian oleh nutrisionis berwenang. BMR').replace('Saya menggunakan data fiktif untuk pengujian staging.','Saya mengonfirmasi cakupan klinis, menilai kondisi pasien dan bertanggung jawab atas dokumentasi ini.').replace('Skenario fiktif sesuai acuan','Kondisi pasien sesuai acuan');
+   html=html.replace('Perhitungan kebutuhan gizi anak — staging','Perhitungan kebutuhan gizi anak — klinis').replace('Khusus data fiktif staging. BMR','Penilaian oleh nutrisionis berwenang. BMR').replace('Saya menggunakan data fiktif untuk pengujian staging.','Saya mengonfirmasi cakupan klinis, menilai kondisi pasien dan bertanggung jawab atas dokumentasi ini.').replace('Skenario fiktif sesuai acuan','Kondisi pasien sesuai acuan');
   }
   if(page==='cms')html=html.replace('Foundation staging','CMS Foundation');
   if(page==='database_admin'&&actor?.databaseInspection===true){

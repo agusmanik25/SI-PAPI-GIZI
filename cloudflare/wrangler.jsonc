@@ -24,7 +24,10 @@
     "INSTALASI_PES_FROM_HISTORY": "true",
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
     "MEALPLAN_BETA": "true",
-    "PWA_ENABLED": "true"
+    "PWA_ENABLED": "true",
+    "DIAGNOSIS_HISTORY_ENABLED": "false",
+    "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED": "false",
+    "ANAK_REMAJA_PRODUCTION_ENABLED": "false"
   },
   "durable_objects": {
     "bindings": [
@@ -61,6 +64,11 @@
       "binding": "MEALPLAN_DB",
       "database_name": "si-papi-mealplan-prod",
       "database_id": "4ff0cdc8-b862-4183-a9c6-2d240b562681"
+    },
+    {
+      "binding": "DIAGNOSIS_DB",
+      "database_name": "si-papi-diagnosis-prod",
+      "database_id": "49211c0e-6231-4f5f-a6fa-b52607d62345"
     }
   ]
 }

@@ -1,22 +1,31 @@
 <!--INCLUDE:PediatricEngine-->
 <style>
-#pediatricAdimePreview[hidden],#adultEnergyOriginal[hidden],#pediatricAssessmentFields[hidden],.adult-anthro-preview[hidden]{display:none!important}
+#pediatricClinicalConfirmRow[hidden],#pediatricAdimePreview[hidden],#adultEnergyOriginal[hidden],#pediatricAssessmentFields[hidden],.adult-anthro-preview[hidden]{display:none!important}
 .pediatric-mode .adult-lab-grid>label:not(:first-child),.pediatric-mode .lab-check,.pediatric-mode #labApplyRef,.pediatric-mode label:has(#labApplyRef){display:none}
 .pediatric-mode .adult-lab-grid>label:first-child{grid-column:1/-1}
 </style>
 <section id="pediatricAdimePreview" class="adult-clinical-panel mb-3" hidden>
  <div class="adult-clinical-content">
-  <h3 class="h6 fw-semibold">Perhitungan energi anak — staging</h3>
-  <p class="small">Data fiktif saja. BMR bukan target terapi. Target manual adalah catatan petugas, bukan rekomendasi aplikasi.</p>
+  <h3 class="h6 fw-semibold">Perhitungan kebutuhan gizi anak — staging</h3>
+  <p class="small">Khusus data fiktif staging. BMR bukan target terapi. Simulasi aritmetis menggunakan target dan angka yang ditentukan petugas.</p>
   <label for="pediatricAdimeMethod">Metode perhitungan energi</label>
   <select id="pediatricAdimeMethod" class="form-select"><option value="">Pilih metode</option><option value="manual">Manual / belum dinilai</option><option value="schofield-w">Schofield (BB)</option><option value="schofield-wh">Schofield (BB + TB)</option></select>
-  <div class="pagt-grid mt-2"><div><small>BMR (kkal/hari)</small><strong class="d-block" id="pediatricAdimeBmr">—</strong></div><div><label for="pediatricAdimeTarget">Target energi (kkal/hari)</label><input type="number" class="form-control" id="pediatricAdimeTarget" min="0" step="any" placeholder="Opsional, manual"></div></div>
-  <div class="pagt-grid mt-2"><div><label for="pediatricAdimeProtein">Protein (g/hari)</label><input id="pediatricAdimeProtein" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeFat">Lemak (g/hari)</label><input id="pediatricAdimeFat" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeCarb">Karbohidrat (g/hari)</label><input id="pediatricAdimeCarb" class="form-control" type="number" min="0" step="any"></div><div><label for="pediatricAdimeFluid">Cairan (mL/hari)</label><input id="pediatricAdimeFluid" class="form-control" type="number" min="0" step="any"></div></div>
+  <div class="pagt-grid mt-2"><div><small>BMR (kkal/hari)</small><strong class="d-block" id="pediatricAdimeBmr">—</strong></div><div><label for="pediatricAdimeTarget">Target energi (kkal/hari)</label><input type="number" class="form-control" id="pediatricAdimeTarget" min="0" max="1000000" step="any" placeholder="Isi target petugas"></div></div>
+  <div class="pagt-grid mt-2"><div><label for="pediatricEnergyMode">Cara menetapkan target</label><select id="pediatricEnergyMode" class="form-select"><option value="manual">Total energi manual</option><option value="perkg">kkal/kg BB aktual</option></select></div><div id="pediatricEnergyFactorArea" hidden><label for="pediatricEnergyFactor">Faktor energi petugas (kkal/kg/hari)</label><input id="pediatricEnergyFactor" class="form-control" type="number" min="0" max="1000000" step="any" placeholder="Tanpa nilai bawaan"></div></div>
+  <p class="small">Pada mode per kg, target = BB aktual × faktor yang diisi petugas. Tidak ada faktor dewasa atau faktor pediatrik bawaan.</p>
+  <h4 class="h6 fw-bold mt-3">Simulasi kebutuhan makronutrien</h4>
+  <p class="small">Pilih satuan sesuai target. Tidak ada persentase atau jumlah klinis bawaan.</p>
+  <div class="macro-block"><label class="macro-label" for="pediatricAdimeProtein">Protein</label><div class="macro-pair"><input id="pediatricAdimeProtein" aria-label="Jumlah protein anak" class="form-control" type="number" min="0" max="1000000" step="any"><select id="pediatricProteinUnit" class="form-select" aria-label="Satuan protein anak"><option value="gram">gram</option><option value="persen">%</option><option value="kkal">kkal</option><option value="gkg_bb">g/kg BB</option></select></div><div class="macro-triplet"><div><small>Berat</small><strong id="pediatricProteinGrams">—</strong></div><div><small>Energi</small><strong id="pediatricProteinKcal">—</strong></div><div><small>Persentase</small><strong id="pediatricProteinPercent">—</strong></div></div></div>
+  <div class="macro-block"><label class="macro-label" for="pediatricAdimeFat">Lemak</label><div class="macro-pair"><input id="pediatricAdimeFat" aria-label="Jumlah lemak anak" class="form-control" type="number" min="0" max="1000000" step="any"><select id="pediatricFatUnit" class="form-select" aria-label="Satuan lemak anak"><option value="gram">gram</option><option value="persen">%</option><option value="kkal">kkal</option></select></div><div class="macro-triplet"><div><small>Berat</small><strong id="pediatricFatGrams">—</strong></div><div><small>Energi</small><strong id="pediatricFatKcal">—</strong></div><div><small>Persentase</small><strong id="pediatricFatPercent">—</strong></div></div></div>
+  <div class="macro-block"><label class="macro-label" for="pediatricAdimeCarb">Karbohidrat</label><div class="macro-pair"><input id="pediatricAdimeCarb" aria-label="Jumlah karbohidrat anak" class="form-control" type="number" min="0" max="1000000" step="any"><select id="pediatricCarbUnit" class="form-select" aria-label="Satuan karbohidrat anak"><option value="gram">gram</option><option value="persen">%</option><option value="kkal">kkal</option></select></div><div class="macro-triplet"><div><small>Berat</small><strong id="pediatricCarbGrams">—</strong></div><div><small>Energi</small><strong id="pediatricCarbKcal">—</strong></div><div><small>Persentase</small><strong id="pediatricCarbPercent">—</strong></div></div></div>
+  <label class="macro-auto"><input type="checkbox" id="pediatricAutoCarb"> Karbohidrat otomatis menyesuaikan sisa energi</label>
   <p class="small" id="pediatricAdimeMacro" role="status">Target dan makro boleh kosong jika belum dinilai.</p>
-  <label for="pediatricAdimeBasis">Dasar target manual (wajib jika target diisi)</label><textarea id="pediatricAdimeBasis" class="form-control" maxlength="500" rows="2"></textarea>
+  <div class="pagt-grid mt-2"><div><label for="pediatricAdimeFluid">Cairan (mL/hari)</label><input id="pediatricAdimeFluid" class="form-control" type="number" min="0" max="1000000" step="any"></div></div>
+  <button type="button" id="pediatricResetMacro" class="btn btn-outline-secondary btn-sm my-2">Reset simulasi makronutrien</button>
+  <label for="pediatricAdimeBasis">Dasar target petugas (wajib jika target atau makro diisi)</label><textarea id="pediatricAdimeBasis" class="form-control" maxlength="500" rows="2"></textarea>
   <label class="small"><input type="checkbox" id="pediatricAdimeEligible"> Untuk Schofield: skenario anak di luar masa neonatal, tanpa prematuritas/kondisi yang memerlukan acuan khusus.</label>
+  <label class="small" id="pediatricClinicalConfirmRow" hidden><input type="checkbox" id="pediatricClinicalConfirm"> Saya mengonfirmasi cakupan klinis, kondisi pasien dan tanggung jawab dokumentasi.</label>
   <p class="small" id="pediatricAdimeMessage" role="status"></p>
-  <label><input type="checkbox" id="pediatricUAT"> Saya menggunakan data fiktif untuk pengujian staging.</label>
   <details><summary>Rujukan Schofield (1985)</summary><p class="small">BB dalam kg, PB/TB dalam cm. BMR dibedakan usia 0–&lt;3, 3–&lt;10, 10–&lt;18, minimum 28 hari. Tanpa faktor aktivitas/stres dewasa.</p></details>
  </div>
 </section>
@@ -24,17 +33,64 @@
 window.sipapiPediatricClinical=()=>location.hostname==='si-papigizi.web.id'&&document.querySelector('meta[name="sipapi-pediatric-mode"]')?.content==='clinical';
 window.sipapiPediatricEnabled=()=> (location.hostname==='si-papi-gizi-staging.agusmanik25.workers.dev'||window.sipapiPediatricClinical())&&document.querySelector('meta[name="sipapi-pediatric-adime"]')?.content==='true';
 window.sipapiChildMode=()=>{if(!window.sipapiPediatricEnabled())return false;const get=id=>document.getElementById(id).value;const age=window.SIPAPI_PEDIATRIC.pediatricAge(get('tglLahirDewasa'),get('tglAssesment'));return age!==null&&age.months<216;};
+const pediatricMacroKeys={protein:'Protein',fat:'Fat',carb:'Carb'};
+const pediatricEl=id=>document.getElementById(id);
+let pediatricPreviousMacro=null;
+function pediatricResetMacro(){
+ const e=pediatricEl;
+ for(const key of Object.values(pediatricMacroKeys)){e('pediatricAdime'+key).value='';e('pediatric'+key+'Unit').value='gram';}
+ e('pediatricAutoCarb').checked=false;pediatricPreviousMacro=null;
+}
+function pediatricMacroInput(){
+ const e=pediatricEl,v=id=>{if(e(id).validity?.badInput)throw Error('Periksa format angka pediatrik.');return e(id).value;};
+ const mode=v('pediatricEnergyMode')||'manual',factor=v('pediatricEnergyFactor'),bb=Number(v('bbDewasa'));
+ let target=v('pediatricAdimeTarget');
+ if(mode==='perkg'){
+  const n=Number(factor)*bb;
+  if(!factor||!Number.isFinite(n)||bb<=0||Number(factor)<=0||n>1000000)throw Error('Isi BB dan faktor energi petugas yang valid.');
+  target=n;
+ }
+ const auto=e('pediatricAutoCarb').checked, values=Object.fromEntries(Object.entries(pediatricMacroKeys).map(([k,n])=>[k,{mode:v('pediatric'+n+'Unit')||'gram',value:v('pediatricAdime'+n)}]));
+ const active=auto||Object.values(values).some(x=>x.value!=='');
+ if(!active)return {target,mode,factor,protein:'',fat:'',carb:'',result:null};
+ if(target===''){
+  if(auto||Object.values(values).some(x=>x.mode!=='gram'||x.value===''))throw Error('Isi target energi dan jumlah makro; tanpa target gunakan tiga nilai gram.');
+  return {target,mode,factor,...Object.fromEntries(Object.entries(values).map(([k,x])=>[k,x.value])),result:null};
+ }
+ const config={energyMode:'estimate',balance:auto?'carb':'manual',protein:values.protein,fat:values.fat,...(auto?{}:{carb:values.carb})};
+ const result=window.SIPAPI_MACRO.calculateMacro(target,config,{bb});
+ return {target,mode,factor,protein:'',fat:'',carb:'',config,result};
+}
+function pediatricRenderMacro(){
+ const e=pediatricEl,perkg=e('pediatricEnergyMode').value==='perkg',auto=e('pediatricAutoCarb').checked,fmt=n=>n.toLocaleString('id-ID',{maximumFractionDigits:2});
+ e('pediatricEnergyFactorArea').hidden=!perkg;e('pediatricAdimeTarget').readOnly=perkg;
+ e('pediatricAdimeCarb').readOnly=auto;
+ for(const key of Object.values(pediatricMacroKeys))for(const unit of ['Grams','Kcal','Percent'])e('pediatric'+key+unit).textContent='—';
+ pediatricPreviousMacro=null;
+ try{
+  if(perkg){const bb=Number(e('bbDewasa').value),factor=Number(e('pediatricEnergyFactor').value),n=bb*factor;e('pediatricAdimeTarget').value=bb>0&&factor>0&&Number.isFinite(n)&&n<=1000000?String(n):'';}
+  const x=pediatricMacroInput(),m=x.result;
+  if(!m){e('pediatricAdimeMacro').textContent=x.protein!==''?'Jumlah makro dicatat manual dalam gram; target belum dinilai.':'Target dan makro boleh kosong jika belum dinilai.';return;}
+  pediatricPreviousMacro=m;
+  for(const [k,name] of Object.entries(pediatricMacroKeys)){e('pediatric'+name+'Grams').textContent=fmt(m[k].gram)+' g';e('pediatric'+name+'Kcal').textContent=fmt(m[k].kcal)+' kkal';e('pediatric'+name+'Percent').textContent=fmt(m[k].percent)+' %';}
+  e('pediatricAdimeMacro').textContent='Total makro '+fmt(m.total.kcal)+' kkal · '+fmt(m.total.percent)+'% · Selisih (total − target) '+fmt(-m.delta)+' kkal.'+(m.balanced?'':' Sesuaikan distribusi hingga seimbang sebelum menyimpan.');
+ }catch(error){e('pediatricAdimeMacro').textContent=error.message;}
+}
 window.sipapiChildPayload=()=>{
- const el=id=>document.getElementById(id),v=id=>{if(el(id).validity?.badInput)throw Error('Periksa format angka pediatrik.');return el(id).value;};
- if(!window.sipapiPediatricEnabled())throw Error('ADIME anak tidak aktif.');
+ const el=pediatricEl,v=id=>{if(el(id).validity?.badInput)throw Error('Periksa format angka pediatrik.');return el(id).value;};
+ if(!window.sipapiChildMode())throw Error('Asuhan anak belum aktif.');
  const clinical=window.sipapiPediatricClinical();
- if(!el('pediatricUAT').checked)throw Error(clinical?'Konfirmasi cakupan klinis wajib.':'Konfirmasi penggunaan data fiktif staging.');
- return {anthroEligible:el('pediatricAnthroEligible').checked,measure:v('pediatricMeasure'),statusGizi:v('pediatricStatus'),statusSource:v('pediatricStatusSource'),pediatric:{method:v('pediatricAdimeMethod'),eligible:el('pediatricAdimeEligible').checked,uat:!clinical,...(clinical?{clinicalConfirmed:true}:{}),target:v('pediatricAdimeTarget'),protein:v('pediatricAdimeProtein'),fat:v('pediatricAdimeFat'),carb:v('pediatricAdimeCarb'),fluid:v('pediatricAdimeFluid'),basis:v('pediatricAdimeBasis')}};
+ if(clinical&&!el('pediatricClinicalConfirm').checked)throw Error('Konfirmasi cakupan klinis wajib.');
+ const m=pediatricMacroInput();
+ if(m.result&&!m.result.balanced)throw Error('Distribusi makronutrien belum seimbang dengan target energi.');
+ // uat is an internal staging marker, not a patient or clinical confirmation.
+ return {anthroEligible:el('pediatricAnthroEligible').checked,measure:v('pediatricMeasure'),statusGizi:v('pediatricStatus'),statusSource:v('pediatricStatusSource'),pediatric:{method:v('pediatricAdimeMethod'),eligible:el('pediatricAdimeEligible').checked,uat:!clinical,...(clinical?{clinicalConfirmed:true}:{}),target:m.mode==='perkg'?'':m.target,protein:m.protein,fat:m.fat,carb:m.carb,fluid:v('pediatricAdimeFluid'),basis:v('pediatricAdimeBasis'),...(m.mode==='perkg'?{energyPerKg:m.factor}:{}),...(m.config?{macroConfig:m.config}:{})}};
 };
 window.sipapiRefreshPediatricAdime=()=>{
  const el=id=>document.getElementById(id),panel=el('pediatricAdimePreview'),adult=el('adultEnergyOriginal');
  if(!panel||!adult||!window.sipapiPediatricEnabled())return false;
  const age=window.SIPAPI_PEDIATRIC.pediatricAge(el('tglLahirDewasa').value,el('tglAssesment').value);
+ el('pediatricClinicalConfirmRow').hidden=!window.sipapiPediatricClinical();
  const child=window.sipapiChildMode(),was=el('formDewasa').classList.contains('pediatric-mode');panel.hidden=!child;adult.hidden=child;
  el('formDewasa').classList.toggle('pediatric-mode',child);
  document.querySelector('.adult-anthro-preview').hidden=child;el('pediatricAssessmentFields').hidden=!child;
@@ -53,15 +109,11 @@ window.sipapiRefreshPediatricAdime=()=>{
  }
  if(was!==child&&typeof refreshLabStatuses==='function')refreshLabStatuses();
  const ids=['pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb','pediatricAdimeFluid','pediatricAdimeBasis','pediatricMeasure','pediatricStatus','pediatricStatusSource','pediatricAdimeMethod'];
- const reset=()=>{for(const id of ids)el(id).value='';el('pediatricAdimeEligible').checked=false;el('pediatricUAT').checked=false;el('pediatricAnthroEligible').checked=false;};
+ const reset=()=>{for(const id of ids)el(id).value='';el('pediatricAdimeEligible').checked=false;el('pediatricAnthroEligible').checked=false;el('pediatricClinicalConfirm').checked=false;el('pediatricEnergyMode').value='manual';el('pediatricEnergyFactor').value='';pediatricResetMacro();};
  if(!child){if(was)reset();window.sipapiPediatricAdimeContext='';return false;}
  const key=[el('tglLahirDewasa').value,el('tglAssesment').value,el('noRMDewasa').value,el('namaDewasa').value].join('|');
  if(window.sipapiPediatricAdimeContext!==key){reset();window.sipapiPediatricAdimeContext=key;}
- const fields=['pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb'].map(id=>el(id).value),numbers=fields.map(Number),mac=el('pediatricAdimeMacro');
- if(fields.every(x=>x!=='')&&numbers.every(Number.isFinite)&&numbers[0]>0&&numbers.slice(1).every(n=>n>=0)){
-  const [target,p,f,c]=numbers,energy=4*p+9*f+4*c,fmt=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
-  mac.textContent='Total makro '+fmt(energy)+' kkal · Selisih dari target '+fmt(energy-target)+' kkal.';
- }else mac.textContent='Target dan makro boleh kosong jika belum dinilai.';
+ pediatricRenderMacro();
  const method=el('pediatricAdimeMethod').value,sex=el('jkDewasa').value==='Laki - Laki'?'M':el('jkDewasa').value==='Perempuan'?'F':'';
  const result=window.SIPAPI_CHILD_ANTHRO.childAnthro({age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value),measure:el('pediatricMeasure').value,eligible:el('pediatricAnthroEligible').checked,workflowMode:window.sipapiPediatricClinical()?'clinical':'uat'});
  const area=el('pediatricAnthroResult');area.replaceChildren();
@@ -71,5 +123,17 @@ window.sipapiRefreshPediatricAdime=()=>{
  try{if(!method)throw Error('Pilih salah satu metode.');if(method==='manual'){msg.textContent='Target dicatat manual; tidak ada BMR otomatis.';}else{if(!el('pediatricAdimeEligible').checked)throw Error('Konfirmasi skenario usia dan kelahiran sesuai cakupan.');const v=window.SIPAPI_PEDIATRIC.schofield({...age,sex,kg:Number(el('bbDewasa').value),cm:Number(el('tbDewasa').value)},method);el('pediatricAdimeBmr').textContent=v.toLocaleString('id-ID',{maximumFractionDigits:1});msg.textContent='Estimasi BMR dihitung kembali oleh server saat pratinjau dan simpan.';}}catch(e){msg.textContent=e.message;}
  return true;
 };
-document.addEventListener('DOMContentLoaded',()=>{const refresh=window.sipapiRefreshPediatricAdime;for(const id of ['pediatricAdimeMethod','pediatricAdimeEligible','pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb','pediatricAdimeFluid','pediatricAnthroEligible','pediatricMeasure'])document.getElementById(id).addEventListener('input',refresh);refresh();});
+document.addEventListener('DOMContentLoaded',()=>{const refresh=window.sipapiRefreshPediatricAdime;for(const id of ['pediatricAdimeMethod','pediatricAdimeEligible','pediatricAdimeTarget','pediatricAdimeProtein','pediatricAdimeFat','pediatricAdimeCarb','pediatricAdimeFluid','pediatricAnthroEligible','pediatricMeasure','pediatricEnergyMode','pediatricEnergyFactor'])document.getElementById(id).addEventListener('input',refresh);
+ for(const [key,name] of Object.entries(pediatricMacroKeys))pediatricEl('pediatric'+name+'Unit').addEventListener('change',()=>{
+  const previous=pediatricPreviousMacro,mode=pediatricEl('pediatric'+name+'Unit').value,field=pediatricEl('pediatricAdime'+name);
+  if(previous){const r=previous[key];try{field.value=String(Number(window.SIPAPI_MACRO.convertMacroUnit(r.gram,r.kcal,r.percent,mode,{bb:Number(pediatricEl('bbDewasa').value)}).toFixed(8)));}catch{field.value='';}}
+  else field.value='';refresh();
+ });
+ pediatricEl('pediatricAutoCarb').addEventListener('change',()=>{
+  const m=pediatricPreviousMacro,auto=pediatricEl('pediatricAutoCarb').checked,mode=pediatricEl('pediatricCarbUnit').value;
+  if(!auto&&m){const c=m.carb;try{pediatricEl('pediatricAdimeCarb').value=String(Number(window.SIPAPI_MACRO.convertMacroUnit(c.gram,c.kcal,c.percent,mode).toFixed(8)));}catch{pediatricEl('pediatricAdimeCarb').value='';}}
+  refresh();
+ });
+ pediatricEl('pediatricResetMacro').addEventListener('click',()=>{pediatricResetMacro();refresh();});
+ refresh();});
 </script>

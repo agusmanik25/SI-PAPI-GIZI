@@ -6,6 +6,7 @@ import {makeWorker,InstalasiWriteLock} from '../src/worker.js';
 import {pediatricAdimeEnabled} from '../src/pediatric-adime.js';
 import {childAnthro} from '../src/pediatric-anthro.js';
 import * as ped from '../src/pediatric-preview.js';
+import * as macro from '../src/instalasi/macronutrients.js';
 import {renderPage} from '../src/instalasi/ui.js';
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const origin='https://si-papi-gizi-staging.agusmanik25.workers.dev';
@@ -49,11 +50,14 @@ test('ADIME actual stored child renderer displays original notes and targets wit
 test('age switch enables child only in exact gated page; adult controls restored at age 18',()=>{
  const s=source('web/instalasi/PediatricADIME.html').split('<script>')[1].split('</script>')[0],nodes=new Map(),classes=new Set();
  function el(id){if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,required:true,disabled:false,textContent:'',replaceChildren(){},append(){},querySelectorAll:()=>[],classList:{contains:k=>classes.has(k),toggle(k,v){v?classes.add(k):classes.delete(k)}}});return nodes.get(id);}
- const window={SIPAPI_PEDIATRIC:ped,SIPAPI_CHILD_ANTHRO:{childAnthro}},meta={content:'true'},document={createElement:()=>({append(){}}),getElementById:el,querySelector:q=>q.startsWith('meta')?meta:el('adult-anthro-preview'),querySelectorAll:()=>[],addEventListener(){}};
+ const window={SIPAPI_PEDIATRIC:ped,SIPAPI_CHILD_ANTHRO:{childAnthro},SIPAPI_MACRO:macro},meta={content:'true'},document={createElement:()=>({append(){}}),getElementById:el,querySelector:q=>q.startsWith('meta')?meta:el('adult-anthro-preview'),querySelectorAll:()=>[],addEventListener(){}};
  runInNewContext(s,{window,document,location:{hostname:'si-papi-gizi-staging.agusmanik25.workers.dev'}});
  el('tglLahirDewasa').value='2008-12-18';el('tglAssesment').value='2026-12-17';assert.equal(window.sipapiRefreshPediatricAdime(),true);
  assert.equal(el('pediatricAdimePreview').hidden,false);assert.equal(el('adultEnergyOriginal').hidden,true);assert.equal(el('metodeBMR').required,false);assert.equal(el('adult-anthro-preview').hidden,true);
- el('pediatricUAT').checked=true;el('pediatricAdimeMethod').value='manual';el('pediatricMeasure').value='TB';assert.equal(window.sipapiChildPayload().pediatric.uat,true);
- el('tglAssesment').value='2026-12-18';assert.equal(window.sipapiRefreshPediatricAdime(),false);assert.equal(el('adultEnergyOriginal').hidden,false);assert.equal(el('metodeBMR').required,true);assert.equal(el('pediatricUAT').checked,false);
+ assert.doesNotMatch(source('web/instalasi/PediatricADIME.html'),/id="pediatricUAT"/);el('pediatricAdimeMethod').value='manual';el('pediatricMeasure').value='TB';assert.equal(window.sipapiChildPayload().pediatric.uat,true);
+ el('bbDewasa').value='20';el('pediatricEnergyMode').value='perkg';el('pediatricEnergyFactor').value='10';el('pediatricAdimeProtein').value='20';el('pediatricProteinUnit').value='persen';el('pediatricAdimeFat').value='60';el('pediatricFatUnit').value='kkal';el('pediatricAutoCarb').checked=true;
+ assert.equal(window.sipapiRefreshPediatricAdime(),true);assert.equal(el('pediatricAdimeTarget').value,'200');assert.match(el('pediatricCarbGrams').textContent,/25 g/);
+ const payload=window.sipapiChildPayload().pediatric;assert.equal(payload.uat,true);assert.equal(payload.energyPerKg,'10');assert.equal(payload.target,'');assert.equal(payload.macroConfig.balance,'carb');
+ el('tglAssesment').value='2026-12-18';assert.equal(window.sipapiRefreshPediatricAdime(),false);assert.equal(el('adultEnergyOriginal').hidden,false);assert.equal(el('metodeBMR').required,true);assert.equal(el('pediatricEnergyMode').value,'manual');assert.equal(el('pediatricAdimeProtein').value,'');assert.throws(()=>window.sipapiChildPayload(),/belum aktif/);
  meta.content='false';el('tglAssesment').value='2026-12-17';assert.equal(window.sipapiChildMode(),false);
 });

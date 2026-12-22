@@ -64,13 +64,13 @@ export class GoogleSheetsClient {
     const query=new URLSearchParams({fields:'properties(timeZone),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount),sheetType))'});
     return this.request(this.validId(id)+'?'+query);
   }
-  async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false,interventionHistory=false}={}){
+  async readSheets(id,names,{headerOnly=false,headerRow=false,diagnosisOnly=false,interventionHistory=false,interventionOnly=false}={}){
     if(!names.length)return [];
     const all=[];let bytes=0,cells=0;
     // Metadata and data fetched by exact user-independent sheet names. No direct arbitrary range RPC.
     for(let i=0;i<names.length;i+=12){
       const query=new URLSearchParams({fields:'sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue,formattedValue,effectiveFormat(numberFormat(type))))))'});
-      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'"+(headerRow?"!1:1":headerOnly?"!A1:E1":diagnosisOnly?(interventionHistory?"!R:S":"!R:R"):""));
+      for(const n of names.slice(i,i+12))query.append('ranges',"'"+n.replace(/'/g,"''")+"'"+(headerRow?"!1:1":headerOnly?"!A1:E1":interventionOnly?"!S:S":diagnosisOnly?(interventionHistory?"!R:S":"!R:R"):""));
       const res=await this.request(this.validId(id)+'?'+query,{onBytes:n=>{bytes+=n;if(bytes>MAX_SHEETS_BYTES)throw tooLarge();}});
       for(const sh of res.sheets||[])for(const block of sh.data||[])for(const row of block.rowData||[]){
         cells+=(row.values||[]).length;

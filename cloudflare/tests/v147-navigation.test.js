@@ -195,3 +195,36 @@ test('portal Logout confirms server revocation before announcing success, preser
  const changed=nodes.logout.onclick();ctx.auth.currentUser={uid:'other-user'};release();await changed;
  assert.equal(signOutCalls,4);assert.equal(ctx.auth.currentUser.uid,'other-user');assert.match(nodes.dashboardMessage.textContent,/Akun yang baru aktif tidak diakhiri/);
 });
+test('staging monitoring menu groups under-five and school-age routes, keeps ACL, exact active page and NCP legacy navigation',()=>{
+ const actor={...navigationActor(full),anakRemaja:true};
+ const name='Pemantauan Status Gizi Bayi, Anak &amp; Remaja';
+ for(const current of ['home','status-gizi','status-gizi-anak-remaja']){
+  const h=nav(renderNavigation(actor,current));
+  assert.equal(h.split(name).length-1,1);
+  assert.match(h,/Neonatus, Bayi &amp; Balita \(usia &lt; 5 tahun\)/);
+  assert.match(h,/Anak &amp; Remaja \(usia 5–17 tahun\)/);
+  assert.doesNotMatch(h,/Anak &amp; Remaja \(UAT\)/);
+  if(current!=='home')assert.match(h,new RegExp('href="/apps/'+current+'"[^>]*aria-current="page"'));
+ }
+ const legacy=nav(renderNavigation({...actor,anakRemaja:false},'home'));
+ assert.ok(!legacy.includes(name));assert.ok(!legacy.includes('/apps/status-gizi-anak-remaja'));assert.match(legacy,/Neonatus &amp; Balita/);
+ const ncp=nav(renderNavigation(actor,'ncp'));assert.ok(!ncp.includes(name));assert.ok(!ncp.includes('/apps/status-gizi-anak-remaja'));assert.match(ncp,/Neonatus &amp; Balita/);
+ for(const a of [{...actor,app2:false},{...actor,menus:{app2:false}}]){
+  const h=nav(renderNavigation(a,'home'));assert.ok(!h.includes('/apps/status-gizi'));assert.ok(!h.includes(name));
+ }
+ const home=renderPage('home',actor,'n');assert.match(home,/class="btn" href="\/apps\/status-gizi">Neonatus, Bayi &amp; Balita/);assert.match(home,/class="btn" href="\/apps\/status-gizi-anak-remaja">Anak &amp; Remaja/);
+ assert.match(home,/<h2>Pemantauan Status Gizi Neonatus dan Balita<\/h2>/);
+ assert.doesNotMatch(renderPage('home',{...actor,anakRemaja:false},'n'),/\/apps\/status-gizi-anak-remaja/);
+});
+test('portal monitoring card only expands for verified staging access, respects disabled menus and clears on loss of access',async()=>{
+ const s=read('assets/index.html'),nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,textContent:''});return nodes.get(id);};
+ const user={uid:'fixture'},ctx={get,profile:{active:true,accessApp2:true},menuConfig:{menus:{}},auth:{currentUser:user},backend:async()=>({enabled:true,allowed:true})};
+ runInNewContext(s.slice(s.indexOf('const monitoringMenuTitle='),s.indexOf('function resetDashboard()'))+s.slice(s.indexOf('async function refreshAnakAccess(user)'),s.indexOf('async function refreshMealplanAccess')),ctx);
+ await ctx.refreshAnakAccess(user);
+ assert.equal(get('anakRemajaLink').hidden,false);assert.equal(get('monitoringTitle').textContent,'Pemantauan Status Gizi Bayi, Anak & Remaja');assert.match(get('app2Btn').textContent,/Balita/);
+ ctx.menuConfig.menus.app2=false;ctx.renderMonitoringMenu();assert.equal(get('anakRemajaLink').hidden,true);
+ ctx.menuConfig.menus.app2=true;ctx.renderMonitoringMenu();assert.equal(get('anakRemajaLink').hidden,false);
+ ctx.backend=async()=>({enabled:false,allowed:true});await ctx.refreshAnakAccess(user);assert.equal(get('anakRemajaLink').hidden,true);assert.equal(get('monitoringTitle').textContent,'Pemantauan Status Gizi Neonatus dan Balita');
+ ctx.backend=async()=>({enabled:true,allowed:true});ctx.profile={active:true,accessApp2:false};await ctx.refreshAnakAccess(user);assert.equal(get('anakRemajaLink').hidden,true);
+ ctx.profile={active:true,accessApp2:true};ctx.backend=async()=>{throw Error('unavailable');};await ctx.refreshAnakAccess(user);assert.equal(get('anakRemajaLink').hidden,true);
+});

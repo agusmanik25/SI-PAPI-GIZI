@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Conservative, read-only guard for code-only PRs into SI-PAPI GIZI main."""
-import argparse, json, re, subprocess, sys
+import argparse, copy, hashlib, json, pathlib, re, subprocess, sys
 
 PROTECTED = (
     "cloudflare/wrangler.jsonc",
@@ -10,7 +10,21 @@ PROTECTED = (
     "cloudflare/assets/session-renew.html",
     "cloudflare/assets/private/ncp.html",
 )
+WRANGLER = PROTECTED[0]
 PORTAL = "cloudflare/assets/index.html"
+# One-way, exact-base approval for the verified v1.4.7 D1 provisioning.
+# Not a generic exception for D1 additions or future flag activation.
+APPROVED_BASE_SHA256 = "4d4d96c81b544337da8f15e9e24cba20057ee58286e0cb1e69a6e1ae33213bc7"
+APPROVED_DIAGNOSIS = {
+    "binding": "DIAGNOSIS_DB",
+    "database_name": "si-papi-diagnosis-prod",
+    "database_id": "49211c0e-6231-4f5f-a6fa-b52607d62345",
+}
+HELD_FLAGS = (
+    "DIAGNOSIS_HISTORY_ENABLED",
+    "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED",
+    "ANAK_REMAJA_PRODUCTION_ENABLED",
+)
 FIREBASE_BLOCK = rb"(?ms)^const firebaseConfig\s*=\s*\{.*?^\};"
 PROD_PROJECT = "si-papigizi"
 PROD_WORKER = "si-papi-gizi"
@@ -25,6 +39,60 @@ def committed(ref, path):
     require(p.returncode == 0, f"File wajib tidak tersedia: {path}")
     return p.stdout
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "Kunci konfigurasi duplikat; perlu review manual.")
+        result[key] = value
+    return result
+
+def reject_constant(_):
+    raise ValueError("Nilai numerik konfigurasi tidak valid.")
+
+def parse_config(raw):
+    try:
+        cfg = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+    except (ValueError, UnicodeDecodeError):
+        raise ValueError("Konfigurasi JSON tidak valid atau ambigu; perlu review manual.") from None
+    require(isinstance(cfg, dict), "Konfigurasi bukan objek JSON.")
+    return cfg
+
+def canonical_config(cfg):
+    # Unlike Python dict equality, JSON serialization distinguishes true from 1,
+    # false from 0, and integer from floating-point input.
+    return json.dumps(cfg, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+def verify_config_boundary(before, after):
+    if before == after:
+        return
+    require(hashlib.sha256(before).hexdigest() == APPROVED_BASE_SHA256,
+            "File dilindungi berubah: " + WRANGLER + " (basis pengecualian tidak cocok).")
+    expected = copy.deepcopy(parse_config(before))
+    bindings = expected.get("d1_databases")
+    variables = expected.get("vars")
+    require(isinstance(bindings, list) and isinstance(variables, dict),
+            "Basis binding atau variabel tidak valid.")
+    require(not any(b.get("binding") == "DIAGNOSIS_DB" or
+                    b.get("database_id") == APPROVED_DIAGNOSIS["database_id"] or
+                    b.get("database_name") == APPROVED_DIAGNOSIS["database_name"]
+                    for b in bindings), "Binding baru bertabrakan dengan basis.")
+    require(not any(flag in variables for flag in HELD_FLAGS), "Flag baru sudah ada pada basis.")
+    bindings.append(dict(APPROVED_DIAGNOSIS))
+    variables.update({flag: "false" for flag in HELD_FLAGS})
+    require(canonical_config(parse_config(after)) == canonical_config(expected),
+            "File dilindungi berubah: " + WRANGLER + " (di luar penambahan D1 dan tiga flag nonaktif yang disetujui).")
+
+def verify_boundaries(read_base, read_candidate):
+    # Never print file values/diffs: only report the protected path.
+    for path in PROTECTED:
+        before, after = read_base(path), read_candidate(path)
+        if path == WRANGLER:
+            verify_config_boundary(before, after)
+        else:
+            require(before == after, "File dilindungi berubah: " + path)
+    require(sdk_block(read_base(PORTAL)) == sdk_block(read_candidate(PORTAL)),
+            "Blok Firebase portal berubah.")
+
 def sdk_block(data):
     blocks = re.findall(FIREBASE_BLOCK, data)
     require(len(blocks) == 1, "Blok Firebase portal tidak dikenali; periksa manual.")
@@ -35,44 +103,56 @@ def sdk_value(block, key):
     require(len(vals) == 1, "Identitas Firebase portal tidak dikenali: "+key)
     return vals[0].decode()
 
-def verify_production_identity(ref="HEAD"):
-    raw = committed(ref, PROTECTED[0])
-    try:
-        cfg = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
-        raise ValueError("Konfigurasi bukan JSON murni; perlu review manual.") from None
+def verify_production_identity(ref="HEAD", read_file=committed):
+    cfg = parse_config(read_file(ref, WRANGLER))
+    diagnosis = [b for b in cfg.get("d1_databases", []) if
+                 b.get("binding") == "DIAGNOSIS_DB" or
+                 b.get("database_name") == APPROVED_DIAGNOSIS["database_name"] or
+                 b.get("database_id") == APPROVED_DIAGNOSIS["database_id"]]
+    require(not diagnosis or canonical_config(diagnosis) == canonical_config([APPROVED_DIAGNOSIS]),
+            "Binding DIAGNOSIS_DB produksi tidak sesuai atau duplikat.")
     vars = cfg.get("vars", {})
     require(cfg.get("name") == PROD_WORKER and cfg.get("main") == "src/worker.js", "Worker bukan identitas produksi yang diharapkan.")
     require(vars.get("APP_ORIGIN") == PROD_ORIGIN and vars.get("FIREBASE_PROJECT_ID") == PROD_PROJECT, "Origin atau Firebase bukan produksi.")
     require(not any("staging" in str(x.get("database_name", "")).lower() for x in cfg.get("d1_databases", [])), "Binding D1 staging ditemukan.")
     require(not any("staging" in str(x.get("script_name", "")).lower() or "staging" in str(x.get("environment", "")).lower() for x in cfg.get("durable_objects", {}).get("bindings", [])), "Binding lintas staging ditemukan.")
     require(vars.get("UAT_OFFLINE_ENABLED", "false") != "true" and vars.get("UAT_UI_SETTINGS", "false") != "true", "Flag UAT produksi tidak boleh aktif.")
-    block = sdk_block(committed(ref, PORTAL))
+    block = sdk_block(read_file(ref, PORTAL))
     require(sdk_value(block, "projectId") == PROD_PROJECT and sdk_value(block, "authDomain") == PROD_PROJECT+".firebaseapp.com", "SDK portal bukan produksi.")
     require(sdk_value(block, "apiKey") == vars.get("FIREBASE_WEB_API_KEY"), "API key SDK dan konfigurasi tidak sesuai.")
     return block
+
+def worktree_reader():
+    root = pathlib.Path(subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel"], text=True).strip()).resolve()
+    def read_file(_ref, path):
+        file = root / path
+        require(file.is_file() and not file.is_symlink() and
+                file.resolve().is_relative_to(root), "File worktree tidak aman/hilang: " + path)
+        return file.read_bytes()
+    return read_file
 
 def main():
     arg = argparse.ArgumentParser(description=__doc__)
     group = arg.add_mutually_exclusive_group(required=True)
     group.add_argument("--base")
     group.add_argument("--identity-only", action="store_true")
+    group.add_argument("--worktree-base", help="Preflight lokal hanya-baca; tidak menggantikan pemeriksaan commit di CI.")
     opt = arg.parse_args()
-    if opt.base:
-        require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", opt.base) and int(opt.base, 16) != 0, "Base commit tidak valid; jangan lewati review.")
-        result = subprocess.run(["git", "merge-base", "--is-ancestor", opt.base, "HEAD"], capture_output=True)
+    base = opt.base or opt.worktree_base
+    reader = worktree_reader() if opt.worktree_base else committed
+    if base:
+        require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base) and int(base, 16) != 0, "Base commit tidak valid; jangan lewati review.")
+        result = subprocess.run(["git", "merge-base", "--is-ancestor", base, "HEAD"], capture_output=True)
         require(result.returncode == 0, "Base bukan leluhur kandidat; perbarui branch/PR.")
-        # Never print file values/diffs: only report the protected path.
-        for path in PROTECTED:
-            require(committed(opt.base, path) == committed("HEAD", path), "File dilindungi berubah: "+path)
-        require(sdk_block(committed(opt.base, PORTAL)) == sdk_block(committed("HEAD", PORTAL)), "Blok Firebase portal berubah.")
-        verify_production_identity(opt.base)
-    verify_production_identity()
+        verify_boundaries(lambda path: committed(base, path), lambda path: reader("HEAD", path))
+        verify_production_identity(base)
+    verify_production_identity(read_file=reader)
     print("LULUS: identitas produksi sesuai; batas perubahan kode diperiksa, tanpa deploy.")
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, TypeError, AttributeError, UnicodeDecodeError) as exc:
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeDecodeError, OSError, subprocess.CalledProcessError) as exc:
         print("BERHENTI:", exc, file=sys.stderr)
         sys.exit(2)
