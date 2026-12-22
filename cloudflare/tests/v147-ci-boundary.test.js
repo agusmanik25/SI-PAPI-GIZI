@@ -13,6 +13,6 @@ test('CI boundary: exact D1 provisioning only; negative security cases', () => {
   assert.ifError(result.error);
   const output = stripVTControlCharacters(result.stderr + result.stdout);
   assert.equal(result.status, 0, output);
-  assert.match(output, /^Ran 20 tests\b/m);
+  assert.match(output, /^Ran 21 tests\b/m);
   assert.match(output, /^OK\r?$/m);
 });
