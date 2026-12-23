@@ -25,9 +25,9 @@
     "FIREBASE_WEB_API_KEY": "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
     "MEALPLAN_BETA": "true",
     "PWA_ENABLED": "true",
-    "DIAGNOSIS_HISTORY_ENABLED": "false",
-    "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED": "false",
-    "ANAK_REMAJA_PRODUCTION_ENABLED": "false"
+    "DIAGNOSIS_HISTORY_ENABLED": "true",
+    "DIAGNOSIS_HISTORY_PRODUCTION_ENABLED": "true",
+    "ANAK_REMAJA_PRODUCTION_ENABLED": "true"
   },
   "durable_objects": {
     "bindings": [
