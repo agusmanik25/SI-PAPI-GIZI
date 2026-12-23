@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {settingsEnabled,fetchSettings,settingsInternal,MENU_KEYS} from '../src/uat-settings.js';
+const prod={APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi'};
+test('production UI flag is opt-in and fenced to exact production identity',()=>{
+ assert.equal(settingsEnabled(prod),false);
+ assert.equal(settingsEnabled({...prod,UAT_UI_SETTINGS:'true'}),false);
+ assert.equal(settingsEnabled({...prod,PRODUCTION_UI_SETTINGS:'true'}),true);
+ for(const x of [{APP_ORIGIN:'https://other.invalid'},{FIREBASE_PROJECT_ID:'si-papi-gizi-staging'},{PRODUCTION_UI_SETTINGS:true}])assert.equal(settingsEnabled({...prod,PRODUCTION_UI_SETTINGS:'true',...x}),false);
+});
+test('verified actor overrides supplied actor; admin changes are audited atomically',async()=>{
+ const m=new Map(),storage={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),transaction:async fn=>fn(storage)};
+ const lock={idFromName:n=>n,get:()=>({fetch:(url,opts)=>settingsInternal(storage,new Request(url,opts))})};
+ const env={...prod,PRODUCTION_UI_SETTINGS:'true',INSTALASI_WRITE_LOCK:lock};
+ const menus=Object.fromEntries(MENU_KEYS.map(k=>[k,false]));
+ const body={action:'save',menus,revision:0,actor:{uid:'forged',admin:true}};
+ const denied=await fetchSettings(env,{uid:'user',p:{role:'user'}},body);
+ assert.equal(denied.status,403);
+ assert.equal((await denied.json()).error,'Hanya administrator.');
+ const deniedRead=await fetchSettings(env,{uid:'user',p:{role:'user'}},{action:'admin-read',actor:{uid:'forged',admin:true}});
+ assert.equal(deniedRead.status,403);
+ assert.equal((await deniedRead.json()).error,'Hanya administrator.');
+ assert.equal(m.size,0);
+ const r=await fetchSettings(env,{uid:'admin',p:{role:'admin'}},body);
+ assert.equal(r.status,200);
+ assert.equal((await r.json()).revision,1);
+ assert.equal(m.get('ui-settings-audit:1').uid,'admin');
+ const snapshot=structuredClone([...m]);
+ const conflict=await fetchSettings(env,{uid:'admin',p:{role:'admin'}},body);
+ assert.equal(conflict.status,409);
+ assert.equal((await conflict.json()).error,'Pengaturan berubah. Muat ulang.');
+ assert.deepEqual([...m],snapshot);
+ const invalid=await fetchSettings(env,{uid:'admin',p:{role:'admin'}},{action:'save',menus:{},revision:1});
+ assert.equal(invalid.status,400);
+ assert.equal((await invalid.json()).error,'Pilihan menu tidak valid.');
+ assert.deepEqual([...m],snapshot);
+ assert.equal(m.size,2);
+});

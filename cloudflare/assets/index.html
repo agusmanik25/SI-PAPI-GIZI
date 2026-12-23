@@ -362,7 +362,36 @@ html:root #sipapiTheme{font-size:1.2rem!important;min-width:44px;min-height:44px
 <div class="stats"><div class="stat"><strong id="statAll">–</strong><span>Total pengguna</span></div><div class="stat"><strong id="statActive">–</strong><span>Aktif</span></div><div class="stat"><strong id="statInactive">–</strong><span>Nonaktif</span></div></div>
 <div id="manageInstalasi" hidden class="manage-head"><div><h3>Pengaturan Instalasi Gizi</h3><p>Master ruangan, standar suhu, referensi klinis, dan riwayat aktivitas.</p></div><a class="btn" href="/apps/instalasi?page=admin">Kelola master dan batas suhu</a><a class="btn" id="manageAnthro" hidden href="/apps/instalasi?page=antropometri_admin">Kelola antropometri</a><a class="btn" id="manageClinicalReferences" hidden href="/apps/clinical-references">Manajemen eNCPT</a><a class="btn" id="manageLaboratory" hidden href="/apps/instalasi?page=lab_admin">Manajemen Pemeriksaan Laboratorium</a></div>
 <div id="mealplanAdmin" class="manage-head" hidden><div><h3>Hak akses Meal Plan</h3><p>Izin individual untuk setiap pengguna.</p></div><a class="btn" href="/apps/mealplan-access">Atur izin Meal Plan</a></div>
-<div class="admin-box"><h3>Manajemen Tampilan Menu</h3><p>Visibilitas menu saja; hak akses API tetap berlaku.</p><div id="uiMenuFields" class="field-grid"></div><button type="button" class="table-btn" id="uiMenuLoad">Muat pengaturan</button> <button type="button" class="btn" id="uiMenuSave" disabled>Simpan tampilan</button><p id="uiMenuStatus" role="status"></p></div><div id="adminBanner" class="admin-banner" hidden></div>
+<div class="admin-box"><h3>Manajemen Tampilan Menu</h3><p>Visibilitas menu saja; hak akses API tetap berlaku.</p><div id="uiMenuFields" class="field-grid"></div><button type="button" class="table-btn" id="uiMenuLoad">Muat pengaturan</button> <button type="button" class="btn" id="uiMenuSave" disabled>Simpan tampilan</button><p id="uiMenuStatus" role="status"></p>
+<div id="uiAuditPanel" hidden>
+ <hr>
+ <h3>Audit Log Pengaturan</h3>
+ <p>Riwayat perubahan menu dan izin katalog. Read-only.</p>
+ <button type="button" class="table-btn" id="uiAuditOpen">
+  Buka Audit Log
+ </button>
+</div>
+<dialog id="uiAuditDialog" class="dialog">
+ <h2>Audit Log Pengaturan</h2>
+ <p>Waktu ditampilkan dalam WITA (Asia/Makassar).</p>
+ <label for="uiAuditFilter">Jenis aktivitas</label>
+ <select id="uiAuditFilter">
+  <option value="all">Semua aktivitas</option>
+  <option value="save">Hide Menu</option>
+  <option value="catalog">Izin katalog</option>
+ </select>
+ <button type="button" class="table-btn" id="uiAuditRefresh">
+  Muat ulang
+ </button>
+ <p id="uiAuditStatus" role="status"></p>
+ <div id="uiAuditRows" style="max-height:55vh;overflow:auto"></div>
+ <button type="button" class="table-btn" id="uiAuditNext" disabled>
+  Halaman berikutnya
+ </button>
+ <form method="dialog">
+  <button class="btn logout">Tutup</button>
+ </form>
+</dialog></div><div id="adminBanner" class="admin-banner" hidden></div>
 <div class="admin-box"><div class="filters"><input id="userSearch" type="search" placeholder="Cari nama, username, email, atau unit..." aria-label="Cari pengguna"><select id="userFilter" aria-label="Filter status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select><button type="button" class="table-btn" id="refreshUsers">Muat ulang</button></div>
 <div class="table-wrap"><table class="users-table"><thead><tr><th>Pengguna</th><th>Unit kerja</th><th>Role</th><th>Status</th><th>Akses aplikasi</th><th>Tindakan</th></tr></thead><tbody id="userRows"></tbody></table></div><p class="admin-status" id="adminStatus" role="status">Memuat pengguna…</p></div>
 <div class="admin-box"><h3>Riwayat login berhasil</h3><button type="button" class="table-btn" id="loginHistoryBtn">Muat riwayat login</button><p id="loginHistoryStatus" role="status"></p><div class="table-wrap"><table class="users-table"><thead><tr><th>Nama</th><th>Waktu WITA</th><th>Metode</th><th>Status</th></tr></thead><tbody id="loginHistoryRows"></tbody></table></div></div><p class="admin-note">Nonaktifkan akun untuk memblokir akses ke portal. Untuk menonaktifkan Firebase Authentication sepenuhnya atau mengubah email login, gunakan Firebase Console. Hak akses diperiksa ulang oleh server pada setiap permintaan aplikasi. Setelah membuat pengguna, pilih Username untuk menetapkan nama login. Email Firebase tetap diperlukan untuk pemulihan password.</p>
@@ -525,7 +554,7 @@ function renderMonitoringMenu(){
  get('monitoringIntro').textContent=combined?'Pencatatan dan laporan terpisah menurut usia.':'Pencatatan dan pemantauan pertumbuhan.';
  get('app2Btn').textContent=profile?.accessApp2===true?(combined?'Neonatus, Bayi & Balita (usia < 5 tahun)':'Buka aplikasi'):'Akses tidak tersedia';
 }
-function resetDashboard() { anakAccessAllowed=false; get('anakRemajaLink').hidden=true; get('monitoringTitle').textContent='Pemantauan Status Gizi Neonatus dan Balita';get('monitoringIntro').textContent='Pencatatan dan pemantauan pertumbuhan.'; menuConfig={menus:{},catalog:false};get('catalogCard').hidden=true; get("mealplanCard").hidden=true;get("mealplanAdmin").hidden=true; showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
+function resetDashboard() { resetAuditViewer(); anakAccessAllowed=false; get('anakRemajaLink').hidden=true; get('monitoringTitle').textContent='Pemantauan Status Gizi Neonatus dan Balita';get('monitoringIntro').textContent='Pencatatan dan pemantauan pertumbuhan.'; menuConfig={menus:{},catalog:false};get('catalogCard').hidden=true; get("mealplanCard").hidden=true;get("mealplanAdmin").hidden=true; showNewApps(null); window.portalAdminReset?.(); profile=null; get('userName').textContent=''; get('userUnit').textContent=''; get('role').textContent=''; get('app2Btn').disabled=true; get('dashboardMessage').textContent=''; }
 const menuLabels={home:'Dashboard',ncp:'NCP Care Pro',app2:'Neonatus & Balita',asuhan:'Asuhan Gizi Dewasa',antropometri:'Antropometri',suhu:'Suhu',mealplan:'Meal Plan',katalog:'Katalog & Referensi'};
 let menuConfig={menus:{},catalog:false};
 function applyMenuSettings(){
@@ -542,6 +571,139 @@ get('uiMenuLoad').addEventListener('click',loadMenuEditor);
 get('uiMenuSave').addEventListener('click',async()=>{get('uiMenuSave').disabled=true;try{const menus=Object.fromEntries([...get('uiMenuFields').querySelectorAll('input')].map(c=>[c.dataset.menu,c.checked]));menuConfig=await backend('/api/ui-settings','POST',{action:'save',menus,revision:menuConfig.revision});get('uiMenuStatus').textContent='Tersimpan. Muat ulang untuk menerapkan seluruh menu.';applyMenuSettings();}catch(e){get('uiMenuStatus').textContent=e.message;}finally{get('uiMenuSave').disabled=false;}});
 async function catalogFor(u){try{const r=await backend('/api/ui-settings','POST',{action:'admin-read'});const dialog=get('catalogAccessDialog');get('catalogAccessName').textContent=u.name;get('catalogAccessMode').value=r.catalogOverrides?.[u.id]===false?'none':'read';get('catalogAccessSave').onclick=async()=>{try{await backend('/api/ui-settings','POST',{action:'catalog',target:u.id,allowed:get('catalogAccessMode').value==='read',revision:r.revision});dialog.close();}catch(e){get('catalogAccessStatus').textContent=e.message;}};get('catalogAccessStatus').textContent='';dialog.showModal();}catch(e){alert(e.message);}}
 
+let uiAuditCursor=null;
+let uiAuditBusy=false;
+let uiAuditRequest=0;
+
+const uiAuditStaging=
+ location.origin==='https://si-papi-gizi-staging.agusmanik25.workers.dev';
+
+get('uiAuditPanel').hidden=!uiAuditStaging;
+
+function uiAuditAuthorized(uid){
+ return uiAuditStaging&&!!uid&&
+ auth.currentUser?.uid===uid&&
+ profile?.active===true&&profile?.role==='admin';
+}
+
+function uiAuditTime(value){
+ const d=new Date(value);
+ if(!Number.isFinite(d.getTime()))return 'Waktu tidak valid';
+ return new Intl.DateTimeFormat('id-ID',{
+  timeZone:'Asia/Makassar',
+  dateStyle:'medium',
+  timeStyle:'medium'
+ }).format(d)+' WITA';
+}
+
+async function loadAuditLog(next=false){
+ const uid=auth.currentUser?.uid;
+ const dialog=get('uiAuditDialog');
+ if(!uiAuditAuthorized(uid)||uiAuditBusy||!dialog.open)return;
+
+ uiAuditBusy=true;
+ const request=++uiAuditRequest;
+ const host=get('uiAuditRows');
+ host.replaceChildren();
+ get('uiAuditNext').disabled=true;
+ get('uiAuditRefresh').disabled=true;
+ get('uiAuditFilter').disabled=true;
+ get('uiAuditStatus').textContent='Memuat audit...';
+
+ try{
+  const body={
+   action:'audit-read',
+   limit:50,
+   filter:get('uiAuditFilter').value
+  };
+
+  if(next&&uiAuditCursor!==null)body.before=uiAuditCursor;
+
+  const r=await backend('/api/ui-settings','POST',body,uid);
+
+  if(request!==uiAuditRequest||
+     !uiAuditAuthorized(uid)||!dialog.open)return;
+
+  uiAuditCursor=r.nextBefore??null;
+
+  for(const entry of r.entries||[]){
+   const box=document.createElement('div');
+   box.className='admin-box';
+
+   const heading=document.createElement('h3');
+   heading.textContent='Revision '+entry.revision+' - '+
+    (entry.action==='save'?'Hide Menu':'Izin katalog');
+
+   const time=document.createElement('p');
+   time.textContent=uiAuditTime(entry.at);
+
+   const actor=document.createElement('p');
+   actor.textContent='UID administrator: '+entry.uid;
+
+   const detail=document.createElement('pre');
+   detail.style.whiteSpace='pre-wrap';
+   detail.style.overflowWrap='anywhere';
+   detail.textContent=JSON.stringify(
+    entry.action==='save'?entry.menus:
+     {target:entry.target,allowed:entry.allowed},null,2
+   );
+
+   box.append(heading,time,actor,detail);
+   host.append(box);
+  }
+
+  get('uiAuditStatus').textContent=
+   'Revision saat ini: '+r.revision+
+   ' | Catatan halaman: '+(r.entries||[]).length;
+
+  get('uiAuditNext').disabled=uiAuditCursor===null;
+ }catch(e){
+  if(request===uiAuditRequest&&uiAuditAuthorized(uid))
+   get('uiAuditStatus').textContent=e.message;
+ }finally{
+  if(request===uiAuditRequest){
+   uiAuditBusy=false;
+   get('uiAuditRefresh').disabled=false;
+   get('uiAuditFilter').disabled=false;
+  }
+ }
+}
+
+get('uiAuditOpen').addEventListener('click',()=>{
+ if(!uiAuditAuthorized(auth.currentUser?.uid))return;
+ uiAuditCursor=null;
+ get('uiAuditDialog').showModal();
+ loadAuditLog();
+});
+
+get('uiAuditRefresh').addEventListener('click',()=>loadAuditLog());
+get('uiAuditFilter').addEventListener('change',()=>loadAuditLog());
+get('uiAuditNext').addEventListener('click',()=>loadAuditLog(true));
+
+get('uiAuditDialog').addEventListener('close',()=>{
+ ++uiAuditRequest;
+ uiAuditBusy=false;
+ uiAuditCursor=null;
+ get('uiAuditRows').replaceChildren();
+ get('uiAuditStatus').textContent='';
+ get('uiAuditNext').disabled=true;
+ get('uiAuditRefresh').disabled=false;
+ get('uiAuditFilter').disabled=false;
+});
+
+function resetAuditViewer(){
+ ++uiAuditRequest;
+ uiAuditBusy=false;
+ uiAuditCursor=null;
+ const dialog=get('uiAuditDialog');
+ if(dialog.open)dialog.close();
+ get('uiAuditRows').replaceChildren();
+ get('uiAuditStatus').textContent='';
+ get('uiAuditNext').disabled=true;
+ get('uiAuditRefresh').disabled=false;
+ get('uiAuditFilter').disabled=false;
+}
+
 async function refreshAnakAccess(user){
  anakAccessAllowed=false;renderMonitoringMenu();
  try{
@@ -552,7 +714,7 @@ async function refreshAnakAccess(user){
 }
 async function refreshMealplanAccess(user){void refreshAnakAccess(user);get('mealplanCard').hidden=true;get('mealplanAdmin').hidden=true;try{const r=await backend('/api/mealplan/access','GET',{},user.uid);if(auth.currentUser?.uid!==user.uid||!profile)return;get('mealplanCard').hidden=!(r.enabled&&r.allowed&&menuConfig.menus?.mealplan!==false);get('mealplanAdmin').hidden=!(r.enabled&&r.admin);}catch{/* Optional module fails closed without affecting portal. */}}
 function profileValid(p) { return !!p && p.active === true && ['admin','user'].includes(p.role) && typeof p.name === 'string' && p.name.trim().length>0; }
-function showDashboard(user,p) { profile=p; showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true);get('manageClinicalReferences').hidden=!(p.role==='admin'&&p.accessAsuhan===true&&p.readOnlyAsuhan!==true);get('manageLaboratory').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?(p.readOnlyApp2?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); refreshMealplanAccess(user); refreshMenuSettings(user); }
+function showDashboard(user,p) { profile=p; if(!uiAuditAuthorized(user.uid))resetAuditViewer(); showNewApps(p); get('manageInstalasi').hidden=!(p.role==='admin'&&(p.accessAsuhan===true||p.accessSuhu===true)); get('manageAnthro').hidden=!(p.role==='admin'&&p.accessAsuhan===true);get('manageClinicalReferences').hidden=!(p.role==='admin'&&p.accessAsuhan===true&&p.readOnlyAsuhan!==true);get('manageLaboratory').hidden=!(p.role==='admin'&&p.accessAsuhan===true); get('userName').textContent=p.name; get('userUnit').textContent=typeof p.unit === 'string' ? p.unit : user.email; get('role').textContent=p.role==='admin'?'Administrator':'Pengguna'; get('app2Btn').disabled=p.accessApp2!==true; get('app2Btn').textContent=p.accessApp2===true?'Buka aplikasi':'Akses tidak tersedia'; get('app2Status').textContent=p.accessApp2===true?(p.readOnlyApp2?'Akses baca-saja':'Akses diberikan'):'Hubungi administrator untuk meminta akses.'; page('dashboard'); window.portalAdminSync?.(); refreshMealplanAccess(user); refreshMenuSettings(user); }
 get('togglePassword').onclick=()=>{const p=get('password'),show=p.type==='password'; p.type=show?'text':'password'; get('togglePassword').textContent=show?'Tutup':'Lihat'; get('togglePassword').setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');};
 const configReady = ['apiKey','authDomain','projectId','appId'].every(k=>typeof firebaseConfig[k]==='string'&&firebaseConfig[k].trim()&&!firebaseConfig[k].startsWith('GANTI_'));
 if(configReady){
@@ -695,6 +857,7 @@ if(configReady){
 
     async function deny(text) { const user=auth.currentUser;generation++;if(currentListener){currentListener();currentListener=null;}resetDashboard(); page('loginPage'); setFormBusy(true);try{if(user)await revokeSession(user);}catch{} try {if(auth.currentUser?.uid===user?.uid)await A.signOut(auth);} catch {} finally {setFormBusy(false); message(text);} }
     A.onAuthStateChanged(auth,async user=>{
+      resetAuditViewer();
       const stamp=++generation;get('password').value='';
       if(currentListener){currentListener();currentListener=null;}
       resetDashboard();
@@ -710,7 +873,7 @@ if(configReady){
         if(stamp!==generation)return;
         currentListener=F.onSnapshot(reference,{includeMetadataChanges:true},next=>{
           if(stamp!==generation)return;
-          if(next.metadata.fromCache){profile=null;anakAccessAllowed=false;renderMonitoringMenu();showNewApps(null,true);window.portalAdminReset?.();get('app2Btn').disabled=true;get('manageInstalasi').hidden=true;get('manageAnthro').hidden=true;get('manageClinicalReferences').hidden=true;get('manageLaboratory').hidden=true;get('app2Status').textContent='Menunggu verifikasi server…';return;}
+          if(next.metadata.fromCache){profile=null;resetAuditViewer();anakAccessAllowed=false;renderMonitoringMenu();showNewApps(null,true);window.portalAdminReset?.();get('app2Btn').disabled=true;get('manageInstalasi').hidden=true;get('manageAnthro').hidden=true;get('manageClinicalReferences').hidden=true;get('manageLaboratory').hidden=true;get('app2Status').textContent='Menunggu verifikasi server…';return;}
           if(!next.exists()||!profileValid(next.data())){deny('Akses akun dinonaktifkan. Hubungi administrator.');return;}
           showDashboard(user,next.data());openNavigationDestination(false);
         },e=>{if(stamp!==generation)return;if(e.code==='permission-denied')deny('Akses profil tidak lagi tersedia. Masuk kembali.');else{resetDashboard();page('loginPage');setFormBusy(false);message('Profil belum dapat diverifikasi. Muat ulang saat koneksi normal.');}});
