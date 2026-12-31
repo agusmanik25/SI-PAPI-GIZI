@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha) && '-upload-only' || '' }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha) }}
 
 jobs:
   validate:
@@ -79,6 +79,18 @@ jobs:
           unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_EMAIL CF_ACCOUNT_ID
           echo 'DRY-RUN ONLY: si-papi-gizi-staging; no credentials, upload, migration or deployment.'
           ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.staging.jsonc
+
+      # Opt-in version upload only after the existing build, tests and dry-run succeed.
+      - name: Upload Only - staging version, no deployment
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha && github.run_attempt == '1' }}
+        env:
+          UPLOAD_APPROVAL: ${{ vars.SIPAPI_STAGING_UPLOAD_APPROVAL }}
+          METADATA_ONLY: ${{ vars.SIPAPI_STAGING_METADATA_ONLY }}
+          STAGING_CF_ACCOUNT_ID: ${{ secrets.SIPAPI_STAGING_CF_ACCOUNT_ID }}
+          STAGING_CF_UPLOAD_TOKEN: ${{ secrets.SIPAPI_STAGING_CF_UPLOAD_TOKEN }}
+          STAGING_FIREBASE_WEB_CONFIG: ${{ secrets.SIPAPI_STAGING_FIREBASE_WEB_CONFIG_JSON }}
+        shell: bash
+        run: python3 -I .github/scripts/staging-upload-only.py
 
   # Opt-in manual metadata mode, independent of Build & Test. No checkout or executable dependencies.
   staging_metadata:
