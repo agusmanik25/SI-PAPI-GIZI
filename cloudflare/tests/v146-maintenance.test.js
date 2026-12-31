@@ -11,9 +11,10 @@ test('v146 Google CSP fix remains on portal and renewal only; private app carrie
  let profile={role:'user',active:true,accessApp2:true,readOnlyApp2:true},calls=0;
  const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'token',verify:async()=>({uid:'test-uid',p:profile})});
  const env={APP_ORIGIN:origin,ASSETS:{fetch:async()=>new Response('<html><head></head><body>Test</body></html>')},SHEETS_DB:{idFromName:()=>1,get:()=>({fetch:async()=>{calls++;return new Response('{}')}})}};
- const get=p=>handler(new Request(origin+p,{headers:{Cookie:'test=1'}}),env);
+ const publicEnv={...env,APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaFixtureOnly'};
+ const get=(p,requestEnv=env)=>handler(new Request(requestEnv.APP_ORIGIN+p,{headers:{Cookie:'test=1'}}),requestEnv);
  for(const path of ['/','/session-renew']){
-  const r=await get(path);assert.equal(r.status,200);assert.match(r.headers.get('Content-Security-Policy'),/script-src [^;]*https:\/\/apis\.google\.com/);
+  const r=await get(path,publicEnv);assert.equal(r.status,200);assert.match(r.headers.get('Content-Security-Policy'),/script-src [^;]*https:\/\/apis\.google\.com/);
   assert.match(r.headers.get('Content-Security-Policy'),path==='/'?/frame-ancestors 'none'/:/frame-ancestors 'self'/);
  }
  const r=await get('/apps/status-gizi');assert.equal(r.status,200);assert.doesNotMatch(r.headers.get('Content-Security-Policy'),/apis\.google\.com/);

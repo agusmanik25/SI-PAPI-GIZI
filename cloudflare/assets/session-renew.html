@@ -1,14 +1,14 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><title>Pembaruan sesi</title></head><body><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-const auth=getAuth(initializeApp({
+const auth=getAuth(initializeApp(/*SIPAPI_FIREBASE_CONFIG_BEGIN*/{
   apiKey: "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
   authDomain: "si-papigizi.firebaseapp.com",
   projectId: "si-papigizi",
   storageBucket: "si-papigizi.firebasestorage.app",
   messagingSenderId: "550202621527",
   appId: "1:550202621527:web:b490d2dff3c1ec27a12d12"
-}));
+}/*SIPAPI_FIREBASE_CONFIG_END*/));
 let active=false;
 window.addEventListener('message',async e=>{
  if(e.origin!==location.origin||e.source!==parent||parent===window||e.data?.type!=='sipapi-renew'||typeof e.data.uid!=='string'||typeof e.data.requestId!=='string'||active)return;

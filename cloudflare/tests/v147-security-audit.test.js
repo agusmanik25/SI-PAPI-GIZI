@@ -44,7 +44,7 @@ function harness(){
  const a=identity('A'),b=identity('B'),c=identity('A',t-20),stale=identity('STALE',t-301);for(const x of [a,b,c,stale])sessions.set(x.token,x);
  const env={APP_ORIGIN:origin,SESSION_SECRET_V2:secret,ASSETS:{fetch:async req=>new Response('<html><head></head><body>private</body></html>')},SHEETS_DB:{idFromName:k=>k,get:k=>{if(!objects.has(k))objects.set(k,new SheetsDatabase({storage:storage()},{}));return {fetch:(url,opt)=>{ops.push([k,new URL(url).pathname]);return objects.get(k).fetch(new Request(url,opt));}}}}};
  const h=makeWorker({verify:async token=>{const x=sessions.get(token);if(!x||!x.p.active)throw new Problem(401,'inactive');return x;},resolveActor:async uid=>({uid,username:'demo.user'}),executeInstalasi:async()=>({success:true})});
- const call=(path,{method='GET',body,cookie,headers={}}={})=>h(new Request(origin+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(method==='POST'?{Origin:origin,'Content-Type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})}),env);
+ const call=(path,{method='GET',body,cookie,headers={},requestEnv=env}={})=>h(new Request(requestEnv.APP_ORIGIN+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(method==='POST'?{Origin:requestEnv.APP_ORIGIN,'Content-Type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})}),requestEnv);
  const login=(x,remember=true,cookie,intent='login')=>call('/api/session',{method:'POST',cookie,body:{idToken:x.token,expectedUid:x.uid,remember,intent}});
  const cookie=r=>r.headers.get('Set-Cookie')?.split(';')[0];
  return {t,a,b,c,stale,env,call,login,cookie,ops};
@@ -194,11 +194,12 @@ test('session fix: logout is POST only and origin-bound; an invalid event cannot
  assert.equal((await call('/api/session',{cookie:raw})).status,200);
 });
 test('session fix: protected HTML uses existing CSP nonce and public portal never receives an embedded stamp',async()=>{
- const {a,call,login,cookie}=harness(),raw=cookie(await login(a));
+ const {a,call,login,cookie,env}=harness(),raw=cookie(await login(a));
  const r=await call('/apps/instalasi?page=home',{cookie:raw}),html=await r.text();
  const nonce=r.headers.get('Content-Security-Policy').match(/script-src 'nonce-([^']+)'/)[1];
  assert.ok(html.includes('<script nonce="'+nonce+'">(function protectedSessionClient'));
  assert.ok(html.includes(JSON.stringify({uid:a.uid,authTime:a.claims.auth_time})));
  assert.equal(r.headers.get('Cache-Control'),'private, no-store, max-age=0');
- const publicHtml=await (await call('/')).text();assert.doesNotMatch(publicHtml,/function protectedSessionClient/);
+ const publicEnv={...env,APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaFixtureOnly'};
+ const publicHtml=await (await call('/',{requestEnv:publicEnv})).text();assert.doesNotMatch(publicHtml,/function protectedSessionClient/);
 });

@@ -69,8 +69,9 @@ test('CSP preserves nonce and all restrictions; injected PWA does not affect ori
 });
 test('worker exposes only public PWA allowlist, no-store and correct MIME; disable and existing private gates',async()=>{
  const w=makeWorker({read:async()=>{throw new (await import('../src/errors.js')).Problem(401,'No');}});
- const env={APP_ORIGIN:origin,ASSETS:{fetch:async req=>{const p=new URL(req.url).pathname;return new Response(file(p));}}};
- const r=async(path,opts={},override={})=>w(new Request(origin+path,opts),{...env,...override});
+ const workerOrigin='https://si-papigizi.web.id';
+ const env={APP_ORIGIN:workerOrigin,FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaFixtureOnly',ASSETS:{fetch:async req=>{const p=new URL(req.url).pathname;return new Response(file(p));}}};
+ const r=async(path,opts={},override={})=>w(new Request(workerOrigin+path,opts),{...env,...override});
  for(const [path,type] of Object.entries(PWA_ASSETS)){const response=await r(path);assert.equal(response.status,200,path);assert.equal(response.headers.get('Content-Type'),type);assert.match(response.headers.get('Cache-Control'),/no-store/);}
  assert.equal((await r('/service-worker.js')).headers.get('Service-Worker-Allowed'),'/');
  assert.equal((await r('/service-worker.js',{method:'HEAD'})).status,200);

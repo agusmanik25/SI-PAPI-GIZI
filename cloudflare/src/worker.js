@@ -2,6 +2,7 @@ import {ANAK_ROUTE,ANAK_API,anakMode,anakEnabled,canAnak,requireAnak,anakPreview
 import {decorateSessionHtml} from './session-browser.js';
 import {pediatricAdimeEnabled,pediatricMode} from './pediatric-adime.js';
 import {cmsEnabled,requireCms} from './cms-foundation.js';
+import {cmsV150Enabled} from './cms-v150.js';
 import {renderPage} from './instalasi/ui.js';
 import {encode64} from './auth.js';
 import {databaseInspectionEnabled,inspectDatabase} from './database-inspection.js';
@@ -10,6 +11,7 @@ import {PWA_ASSETS,pwaEnabled,pwaCsp,decoratePwaHtml,RETIRE_SCRIPT} from './pwa/
 import {enabled as mealplanEnabled,rights as mealplanRights,handleMealplan} from './mealplan/api.js';
 import {Problem,json,errorResponse} from './errors.js';
 import {verifyIdentity,issueCookie,readCookie,clearCookie} from './auth.js';
+import {firebaseWebConfig,projectFirebaseWebConfig} from './firebase-web-config.js';
 import {controlSession,privateSessionPolicy,sessionPolicyAlarm} from './session-policy.js';
 import {makeSheets} from './sheets.js';
 import {sheetsTransport} from './google.js';
@@ -66,6 +68,17 @@ async function asset(env,origin,path,method){
  if(r.status!==200)throw new Problem(503,'Berkas aplikasi tidak tersedia.');
  return r;
 }
+// Only the existing public Firebase bootstrap routes may project staging config.
+async function firebaseAsset(env,origin,path,method){
+ const config=firebaseWebConfig(env);
+ const response=await asset(env,origin,path,method);
+ if(config===null)return response; // canonical production: unchanged asset and policy
+ const headers=new Headers(response.headers);
+ headers.delete('Content-Length');headers.delete('Content-Encoding');
+ headers.set('Content-Type','text/html; charset=utf-8');
+ const html=method==='HEAD'?null:projectFirebaseWebConfig(await response.text(),config);
+ return new Response(html,{status:response.status,headers});
+}
 async function sessionActivity(env,body){
  if(!env.SHEETS_DB)throw new Problem(503,'Riwayat login belum tersedia.');
  const o=env.SHEETS_DB.get(env.SHEETS_DB.idFromName('sipapi-login-audit-v1'));
@@ -100,13 +113,13 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     if(path==='/service-worker.js')headers.set('Service-Worker-Allowed','/');
     return secure(new Response(req.method==='HEAD'?null:response.body,{headers}));
    }
-   if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return securePage(await asset(env,origin,'/index.html',req.method),PORTAL_CSP,env,req.method);
+   if((path==='/'||path==='/index.html')&&['GET','HEAD'].includes(req.method))return securePage(await firebaseAsset(env,origin,'/index.html',req.method),PORTAL_CSP,env,req.method);
    if(path==='/session-renew'&&req.method==='GET'){
-    const response=secure(await asset(env,origin,'/session-renew.html','GET'),PORTAL_CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));
+    const response=secure(await firebaseAsset(env,origin,'/session-renew.html','GET'),PORTAL_CSP.replace("frame-ancestors 'none'","frame-ancestors 'self'"));
     response.headers.set('X-Frame-Options','SAMEORIGIN');return response;
    }
    if(path==='/api/login/username'){
-    const b=await bodyJson(req,origin);return secure(json(await login(req,b,env)));
+    const b=await bodyJson(req,origin);firebaseWebConfig(env);return secure(json(await login(req,b,env)));
    }
    // Separate UAT-only route. Session/auth, same-origin body guard and existing no-store policy still apply.
    if(path===ANAK_API+'/access'&&req.method==='GET'){
@@ -286,7 +299,7 @@ export function makeWorker({verify=verifyIdentity,read=readCookie,issue=issueCoo
     const actor={...navigationActor(who.p),uid:who.uid,cmsFoundation:true,databaseInspection:databaseInspectionEnabled(env),mealplanAdmin:mealplanEnabled(env),mealplan:await mealplanNavigationAllowed(env,who,null)};
     const nonce=encode64(crypto.getRandomValues(new Uint8Array(18)));
     const csp=CSP.replace("script-src 'unsafe-inline'","script-src 'nonce-"+nonce+"'").replace("style-src 'unsafe-inline' https://fonts.googleapis.com","style-src 'unsafe-inline'").replace("font-src https://fonts.gstatic.com","font-src 'self'");
-    return secure(new Response(req.method==='HEAD'?null:decorateSessionHtml(renderPage('cms',actor,nonce),csp,who),{headers:{'Content-Type':'text/html; charset=utf-8'}}),csp);
+    return secure(new Response(req.method==='HEAD'?null:decorateSessionHtml(renderPage('cms',actor,nonce,cmsV150Enabled(env)),csp,who),{headers:{'Content-Type':'text/html; charset=utf-8'}}),csp);
    }
    if(path==='/api/session'&&req.method==='GET'){
     const {uid,p,claims}=await session(),view=new URL(req.url).searchParams.get('view');

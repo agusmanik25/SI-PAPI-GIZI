@@ -1,11 +1,20 @@
 import {cmsLinks} from '../cms-foundation.js';
+import {cmsV150Groups} from '../cms-v150.js';
 import pages from './generated/pages.js';
 import {navigationStyle,renderNavigation,accessStamp} from '../navigation.js';
 export const routes=Object.freeze({home:null,katalog:'catalog',rumus:'asuhan',kebutuhan:'asuhan',kebutuhan_admin:'adminAsuhan',asuhan:'asuhan',suhu_form:'suhu',suhu_grafik:'suhu',admin:'admin',lab_admin:'adminAsuhan',database_admin:'databaseInspection',antropometri:'asuhan',antropometri_admin:'adminAsuhan'});
 const escapeHtml=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-export function renderPage(page,actor,nonce){
-  let html=Object.hasOwn(pages,page)?pages[page]:pages.denied;
-  if(page==='cms')html=html.replace('<!--CMS_LINKS-->',()=>cmsLinks(actor).map(([label,href])=>'<a href="'+escapeHtml(href)+'">'+escapeHtml(label)+'<span aria-hidden="true">›</span></a>').join(''));
+export function renderPage(page,actor,nonce,cmsV150=false){
+  // The variant is chosen only by the protected /cms route, never by a page query.
+  const useCmsV150=page==='cms'&&cmsV150===true;
+  const template=useCmsV150?'cmsV150':page==='cmsV150'?'denied':page;
+  if(useCmsV150&&!Object.hasOwn(pages,template))throw Error('CMS v1.5 template belum dibangun.');
+  let html=Object.hasOwn(pages,template)?pages[template]:pages.denied;
+  if(useCmsV150){
+   const groups=cmsV150Groups(actor);
+   html=html.replace('<!--CMS_V150_NAV-->',()=>groups.map(({id,title})=>'<li><a href="#cms-'+escapeHtml(id)+'">'+escapeHtml(title)+'</a></li>').join(''));
+   html=html.replace('<!--CMS_V150_GROUPS-->',()=>groups.map(({id,title,links})=>'<section class="cms-group" aria-labelledby="cms-'+escapeHtml(id)+'"><h2 id="cms-'+escapeHtml(id)+'" tabindex="-1">'+escapeHtml(title)+'</h2><ul class="cms-links">'+links.map(([label,href])=>'<li><a href="'+escapeHtml(href)+'">'+escapeHtml(label)+'<span aria-hidden="true">›</span></a></li>').join('')+'</ul></section>').join(''));
+  }else if(page==='cms')html=html.replace('<!--CMS_LINKS-->',()=>cmsLinks(actor).map(([label,href])=>'<a href="'+escapeHtml(href)+'">'+escapeHtml(label)+'<span aria-hidden="true">›</span></a>').join(''));
   const roles={...actor,instalasi:actor?.asuhan===true||actor?.suhu===true,instalasiAdmin:actor?.admin===true&&(actor?.asuhan===true||actor?.suhu===true)};
   html=html.replace(/<!--ROLE:(asuhan|suhu|admin|app2|ncp|instalasi|instalasiAdmin)-->([\s\S]*?)<!--\/ROLE-->/g,(_,role,body)=>roles[role]===true?body:'');
   if(/<!--(?:ROLE:|\/ROLE|INCLUDE:)/.test(html))throw Error('Unexpanded template');

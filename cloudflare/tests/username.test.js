@@ -38,9 +38,9 @@ test('rate limit persists, expires and resets without storing raw IP or password
  await usernameAlarm(s,301000);assert.equal(await s.get('usernameRate'),undefined);
  assert.equal((await usernameRate(s,301001)).ok,true);
 });
-function envFor(){
+function envFor(appOrigin=origin){
  const objects=new Map();
- return {APP_ORIGIN:origin,SESSION_SECRET:secret,SESSION_SECRET_V2:'b'.repeat(64),FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
+ return {APP_ORIGIN:appOrigin,SESSION_SECRET:secret,SESSION_SECRET_V2:'b'.repeat(64),FIREBASE_WEB_API_KEY:'AIzaTest',FIREBASE_PROJECT_ID:'si-papigizi',
  SHEETS_DB:{idFromName:n=>n,get:n=>{if(!objects.has(n))objects.set(n,new SheetsDatabase({storage:store()},{}));return {fetch:(url,opts)=>objects.get(n).fetch(new Request(url,opts))}}}};
 }
 const userReq=new Request(origin+'/api/login/username',{headers:{'CF-Connecting-IP':'192.0.2.1'}});
@@ -81,7 +81,7 @@ test('registry change during password verification invalidates in-flight alias l
  await assert.rejects(usernameLogin(userReq,{username:'agusmanik',password:'test'},env,{fetcher,verify:async()=>({uid:record.uid,p:{active:true}})}),{status:401});
 });
 test('Worker protects alias admin routes, requires origin, no public DO access',async()=>{
- const env=envFor();let role='user',managed=0,logged=0;
+ const origin='https://si-papigizi.web.id',env=envFor(origin);let role='user',managed=0,logged=0;
  const h=makeWorker({sessionControl:async()=>({remember:true}),read:async raw=>{if(!raw)throw new Problem(401,'unauth');return 'token';},verify:async()=>({uid:'test',p:{role,active:true}}),manage:async()=>{managed++;return {ok:true};},login:async()=>{logged++;return {ok:true};}});
  const call=(path,{cookie=false,requestOrigin=origin,method='POST'}={})=>h(new Request(origin+path,{method,headers:{'Content-Type':'application/json',Origin:requestOrigin,...(cookie?{Cookie:'x=1'}:{})},...(method==='POST'?{body:'{}'}:{})}),env);
  assert.equal((await call('/api/admin/usernames')).status,401);
