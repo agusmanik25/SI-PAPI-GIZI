@@ -11,3 +11,6 @@ firebase-debug*.log
 *.pem
 *.key
 .DS_Store
+
+# Temporary local packaging output
+/artifacts-local/

@@ -13,3 +13,6 @@ node_modules/
 google-key*.json
 *.log
 dist/
+
+# Temporary Wrangler release-candidate configuration
+/.wrangler-*-rc-*.jsonc

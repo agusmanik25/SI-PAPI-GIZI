@@ -63,42 +63,28 @@ mengaktifkan paket Paid secara otomatis untuk mengatasi error limit.
 Sesi 30 menit, polling dan pembacaan profil server dapat memakai kuota.
 Subdomain workers.dev disediakan Cloudflare; domain sendiri opsional.
 
-## 3. Upload dari Codespaces ke repositori GitHub yang sudah ada
-Gunakan repo PRIVATE `agusmanik25/SI-PAPI-GIZI`. Jangan mengganti paket
-Firebase di root. ZIP ini hanya menambah folder cloudflare/.
-1. Buka Codespaces repo yang sama. Di Explorer, Upload file ZIP ini.
-2. Dari Terminal, jalankan:
+## 3. Catatan historis integrasi source Cloudflare (jangan diterapkan ulang)
+Prosedur upload ZIP dari Codespaces pada versi awal merupakan riwayat
+integrasi, bukan petunjuk untuk memperbarui source aktif. Paket awal
+`SI-PAPI-GIZI-Cloudflare.zip` disebut dalam prosedur lama, tetapi bukan
+salah satu dari 17 ZIP tracked yang dipetakan dalam penataan ini.
 
-    cd /workspaces/SI-PAPI-GIZI
-    unzip -t SI-PAPI-GIZI-Cloudflare.zip
-    unzip SI-PAPI-GIZI-Cloudflare.zip
-    cp -R SI-PAPI-GIZI-Cloudflare/cloudflare .
-    git status --short
+Lokasi source v1.0.0 dalam struktur penataan:
+[`archive/legacy/SI-PAPI-GIZI-Cloudflare/cloudflare/`](../archive/legacy/SI-PAPI-GIZI-Cloudflare/cloudflare/).
+Source kanonis v1.4.7 tetap berada di `cloudflare/` pada root repository.
+Seluruh file historis dipertahankan apa adanya; jangan menyalin atau
+mengekstraknya di atas source kanonis, menggunakan config historis untuk
+deployment, atau mengganti paket Firebase di root.
 
-   Jika folder cloudflare sudah ada, backup dan periksa isinya sebelum
-   melakukan cp agar tidak menimpa pekerjaan. Jangan commit ZIP atau
-   folder ekstraksi ganda.
-3. Jalankan pengujian (Node 22 LTS atau yang kompatibel):
+Lihat [indeks relokasi](../docs/REPOSITORY-ARCHIVE-INDEX.md) dan
+[manifest R3](../docs/REPOSITORY-ARCHIVE-MANIFEST.md) untuk lokasi,
+provenance dan checksum. Pemeriksaan arsip dilakukan pada salinan privat
+terpisah, bukan pada workspace produksi.
 
-    cd cloudflare
-    npm ci
-    npm test
-    npm run dry-run
-    cd ..
-
-   npm test memakai mock; dry-run tidak membuat deployment.
-4. Commit hanya folder cloudflare yang baru:
-
-    git add cloudflare
-    git diff --cached --stat
-    git commit -m "Add SI-PAPI GIZI Cloudflare Workers"
-    git push origin main
-
-   Pastikan tidak ada .dev.vars, .env, key JSON, node_modules, data pasien
-   atau ZIP pada daftar file commit. Jika repo bukan main, sesuaikan
-   branch atau merge perubahan setelah review. Jangan force-push.
-5. (Opsional) pindahkan ZIP dan folder ekstraksi ganda ke luar repo setelah
-   push sukses. Jangan menghapus package Firebase lama.
+Riwayat prosedur awal tetap tersedia pada baseline Git sebelum penataan.
+Tahap penataan tidak memberikan izin instalasi, build, test aplikasi,
+commit, push (terutama ke main), merge, dry-run, atau deployment. Semua
+tindakan tersebut memerlukan cakupan dan persetujuan tersendiri.
 
 ## 4. Setup spreadsheet dan identitas Google (khusus uji)
 - Sheets API sebelumnya sudah aktif.
