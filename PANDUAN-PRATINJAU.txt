@@ -1,12 +1,19 @@
 SI-PAPI GIZI v1.4.7 — Pratinjau Lokal
 
 Tool uji saja, bukan patch, bukan aplikasi produksi.
-1. Upload ZIP ke root SI-PAPI-GIZI pada Codespaces.
-2. cd /workspaces/SI-PAPI-GIZI
-3. unzip -o SI-PAPI-GIZI-v1.4.7-Pratinjau-Lokal.zip
-4. node SI-PAPI-GIZI-v1.4.7-Pratinjau-Lokal.mjs
-5. Ports > 8787 > Private > Open in Browser.
+1. Arsip historis pada struktur penataan: archive/zip/SI-PAPI-GIZI-v1.4.7-Pratinjau-Lokal.zip.
+   Verifikasi integritas melalui docs/REPOSITORY-ARCHIVE-INDEX.md.
+2. Script SI-PAPI-GIZI-v1.4.7-Pratinjau-Lokal.mjs tetap berada pada
+   root repository. Jangan ekstrak ZIP ke root atau menimpa source aktif;
+   bila perlu memeriksa isi ZIP, gunakan salinan dalam direktori sementara terpisah.
+3. Pratinjau hanya boleh dilakukan pada salinan workspace uji terisolasi
+   yang telah disetujui, dari root yang memuat cloudflare/ dan script tersebut.
+   Jangan gunakan lingkungan produksi, kredensial nyata, atau data existing.
+4. Jika pengujian pratinjau telah disetujui secara terpisah:
+   node SI-PAPI-GIZI-v1.4.7-Pratinjau-Lokal.mjs
+5. Jika memakai fasilitas port preview, gunakan port 8787 berakses privat.
 6. Ctrl+C untuk menghentikan.
+   Tahap penataan ini tidak memberikan izin menjalankan pratinjau.
 
 Data fiktif dalam memori, tanpa koneksi database produksi; autentikasi
 dan katalog metode produksi tidak disimulasikan sepenuhnya.

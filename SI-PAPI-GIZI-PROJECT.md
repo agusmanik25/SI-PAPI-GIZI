@@ -688,7 +688,7 @@ Pekerjaan yang belum tuntas lainnya: catat/selesaikan dua skenario smoke test R8
 - `SI-PAPI-GIZI-CMS-v1.5.0-Blueprint-Teknis-Revisi-2.docx` — blueprint 26 halaman, 20 Desember 2026; sumber roadmap dan inventaris pemindahan administrasi. Baseline lama harus diperbarui.
 - `SI-PAPI-GIZI-CMS-v1.5.0-F1-Shell-Dashboard-Patch.zip` — patch Foundation yang pernah disiapkan; tidak boleh langsung menimpa baseline terbaru.
 - `SI-PAPI-GIZI-v1.4.7-Paket-Transfer-Proyek.zip` — paket transfer historis; bukan jaminan memuat patch inspeksi terakhir.
-- `SI-PAPI-GIZI-v147-Production-UI-Settings-Candidate.zip` — kandidat UI Settings terdahulu.
+- [`archive/zip/SI-PAPI-GIZI-v147-Production-UI-Settings-Candidate.zip`](archive/zip/SI-PAPI-GIZI-v147-Production-UI-Settings-Candidate.zip) — kandidat UI Settings terdahulu (nama asli dipertahankan; lokasi pada struktur penataan historis). Lihat [indeks relokasi](docs/REPOSITORY-ARCHIVE-INDEX.md) dan [manifest R3](docs/REPOSITORY-ARCHIVE-MANIFEST.md); bukan instruksi deploy atau bukti kandidat telah dirilis.
 - `SI-PAPI-GIZI-Baseline-HideMenu-v147.zip` — baseline historis terkait Hide Menu.
 - `SI-PAPI-GIZI-v1.4.7-Session-Security-Status-Gizi-Anak-Terpadu-Staging-Patch.zip` — patch terpadu sesi/status gizi terdahulu.
 - [Pull Request #16](https://github.com/agusmanik25/SI-PAPI-GIZI/pull/16) — rilis UI Settings dan Audit Logging yang dilaporkan sudah di-merge.
