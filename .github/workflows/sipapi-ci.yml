@@ -58,3 +58,23 @@ jobs:
       - name: Build PWA and Instalasi; run all tests
         working-directory: cloudflare
         run: npm test
+
+      # Dry-run only. Staging runtime metadata/migration history must be verified separately
+      # before any actual version upload or deployment.
+      - name: Staging dry-run (no upload or deployment)
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q'
+        working-directory: cloudflare
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+          CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY" = agusmanik25/SI-PAPI-GIZI
+          test "$GITHUB_REF" = refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q
+          printf '%s  %s\n' 'd1f166968b9ef27dd693d84c795645637c8cd5a352996c89493083fe82a5e195' 'wrangler.staging.jsonc' | sha256sum --check --strict
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_EMAIL CF_ACCOUNT_ID
+          echo 'DRY-RUN ONLY: si-papi-gizi-staging; no credentials, upload, migration or deployment.'
+          ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.staging.jsonc
