@@ -59,6 +59,25 @@ class GuardTests(unittest.TestCase):
         self.old_files = {p: b"unchanged protected bytes" for p in guard.PROTECTED}
         self.old_files.update({guard.WRANGLER: self.before, guard.PORTAL: self.portal})
         self.new_files = dict(self.old_files, **{guard.WRANGLER: raw(self.allowed)})
+        # Give the auth-boundary test a realistic synthetic main-branch baseline.
+        self.old_files["cloudflare/src/auth.js"] = (
+            b"import { Problem } from './errors.js';\\n"
+            b"function config(env){\\n"
+            b"  if(env.FIREBASE_PROJECT_ID!=='si-papigizi')throw new Problem(503,'Firebase belum siap.');\\n"
+            b"}\\n"
+            b"export async function verifyIdentity(idToken,env) {\\n"
+            b"  config(env);\\n"
+            b"}\\n"
+        )
+        auth_before = self.old_files["cloudflare/src/auth.js"]
+        old_import = b"import { Problem } from './errors.js';"
+        new_import = old_import + b"\\nimport {firebaseWebConfig} from './firebase-web-config.js';"
+        config_block = b"function config(env){\\n  if(env.FIREBASE_PROJECT_ID!=='si-papigizi')throw new Problem(503,'Firebase belum siap.');\\n}\\n"
+        self.new_files["cloudflare/src/auth.js"] = (
+            auth_before.replace(old_import, new_import, 1)
+            .replace(config_block, b"", 1)
+            .replace(b"  config(env);", b"  firebaseWebConfig(env);", 1)
+        )
 
     def reject(self, edit):
         modified = copy.deepcopy(self.allowed)
