@@ -36,6 +36,8 @@ FIREBASE_BLOCK = rb"(?ms)^const firebaseConfig\s*=\s*\{.*?^\};"
 PROD_PROJECT = "si-papigizi"
 PROD_WORKER = "si-papi-gizi"
 PROD_ORIGIN = "https://si-papigizi.web.id"
+FIREBASE_BEGIN = b"/*SIPAPI_FIREBASE_CONFIG_BEGIN*/"
+FIREBASE_END = b"/*SIPAPI_FIREBASE_CONFIG_END*/"
 
 def require(ok, message):
     if not ok:
@@ -105,18 +107,49 @@ def verify_config_boundary(before, after):
     require(canonical_config(parse_config(after)) == canonical_config(expected),
             "File dilindungi berubah: " + WRANGLER + " (di luar penambahan D1 dan tiga flag nonaktif yang disetujui).")
 
+def verify_auth_boundary(before, after):
+    # Permit only the reviewed staging-aware Firebase config delegation.
+    # All token parsing, identity lookup, profile and cookie logic stay byte-identical.
+    old_import = b"import { Problem } from './errors.js';"
+    new_import = old_import + b"\\nimport {firebaseWebConfig} from './firebase-web-config.js';"
+    old_call = b"  config(env);"
+    blocks = re.findall(rb"(?ms)^function config\\(env\\)\\{\\n.*?^\\}\\n", before)
+    require(before.count(old_import) == 1 and before.count(old_call) == 1 and len(blocks) == 1,
+            "Basis autentikasi tidak cocok; review manual diperlukan.")
+    expected = before.replace(old_import, new_import, 1).replace(blocks[0], b"", 1)
+    expected = expected.replace(old_call, b"  firebaseWebConfig(env);", 1)
+    require(after == expected, "Perubahan autentikasi di luar delegasi Firebase yang disetujui.")
+
+def verify_session_renew_boundary(before, after):
+    # The only permitted change is bracketing the existing literal with unique
+    # projection markers. Removing the markers must restore the exact original file.
+    require(after.count(FIREBASE_BEGIN) == 1 and after.count(FIREBASE_END) == 1,
+            "Slot Firebase session-renew tidak unik.")
+    normalized = after.replace(FIREBASE_BEGIN, b"").replace(FIREBASE_END, b"")
+    require(normalized == before, "Logika pembaruan sesi berubah; review manual diperlukan.")
+
 def verify_boundaries(read_base, read_candidate):
     # Never print file values/diffs: only report the protected path.
     for path in PROTECTED:
         before, after = read_base(path), read_candidate(path)
         if path == WRANGLER:
             verify_config_boundary(before, after)
+        elif path == "cloudflare/src/auth.js":
+            verify_auth_boundary(before, after)
+        elif path == "cloudflare/assets/session-renew.html":
+            verify_session_renew_boundary(before, after)
         else:
             require(before == after, "File dilindungi berubah: " + path)
     require(sdk_block(read_base(PORTAL)) == sdk_block(read_candidate(PORTAL)),
             "Blok Firebase portal berubah.")
 
 def sdk_block(data):
+    # Marker comments may surround the literal for staging projection; they
+    # are removed before comparing the complete Firebase SDK block to production.
+    if FIREBASE_BEGIN in data or FIREBASE_END in data:
+        require(data.count(FIREBASE_BEGIN) == 1 and data.count(FIREBASE_END) == 1,
+                "Slot Firebase portal tidak unik.")
+        data = data.replace(FIREBASE_BEGIN, b"").replace(FIREBASE_END, b"")
     blocks = re.findall(FIREBASE_BLOCK, data)
     require(len(blocks) == 1, "Blok Firebase portal tidak dikenali; periksa manual.")
     return blocks[0]
