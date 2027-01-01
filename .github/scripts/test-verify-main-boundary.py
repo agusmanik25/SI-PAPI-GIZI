@@ -69,6 +69,14 @@ class GuardTests(unittest.TestCase):
             b"  config(env);\n"
             b"}\n"
         )
+        # Session-renew fixture mirrors the exact marker-only projection rule.
+        self.old_files["cloudflare/assets/session-renew.html"] = (
+            b"const auth=initializeApp({projectId:'si-papigizi'});\\n"
+        )
+        self.new_files["cloudflare/assets/session-renew.html"] = (
+            b"const auth=initializeApp(/*SIPAPI_FIREBASE_CONFIG_BEGIN*/"
+            b"{projectId:'si-papigizi'}/*SIPAPI_FIREBASE_CONFIG_END*/);\\n"
+        )
         auth_before = self.old_files["cloudflare/src/auth.js"]
         old_import = b"import { Problem } from './errors.js';"
         new_import = old_import + b"\nimport {firebaseWebConfig} from './firebase-web-config.js';"
