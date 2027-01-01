@@ -111,9 +111,9 @@ def verify_auth_boundary(before, after):
     # Permit only the reviewed staging-aware Firebase config delegation.
     # All token parsing, identity lookup, profile and cookie logic stay byte-identical.
     old_import = b"import { Problem } from './errors.js';"
-    new_import = old_import + b"\\nimport {firebaseWebConfig} from './firebase-web-config.js';"
+    new_import = old_import + b"\nimport {firebaseWebConfig} from './firebase-web-config.js';"
     old_call = b"  config(env);"
-    blocks = re.findall(rb"(?ms)^function config\\(env\\)\\{\\n.*?^\\}\\n", before)
+    blocks = re.findall(rb"(?ms)^function config\(env\)\{\n.*?^\}\n", before)
     require(before.count(old_import) == 1 and before.count(old_call) == 1 and len(blocks) == 1,
             "Basis autentikasi tidak cocok; review manual diperlukan.")
     expected = before.replace(old_import, new_import, 1).replace(blocks[0], b"", 1)
