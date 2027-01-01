@@ -420,15 +420,15 @@ html:root #sipapiTheme{font-size:1.2rem!important;min-width:44px;min-height:44px
 <footer class="footer"><span>SI-PAPI GIZI</span><span>Portal responsif untuk desktop dan ponsel</span></footer>
 </div>
 <script type="module">
-// Firebase Web App: proyek si-papigizi. Konfigurasi SDK publik, bukan private key.
-const firebaseConfig = {
+// Firebase Web App: konfigurasi SDK publik, bukan private key.
+const firebaseConfig = /*SIPAPI_FIREBASE_CONFIG_BEGIN*/{
   apiKey: "AIzaSyDs0128hVBQY3d-lUleRLGFVBGQ4QSyanw",
   authDomain: "si-papigizi.firebaseapp.com",
   projectId: "si-papigizi",
   storageBucket: "si-papigizi.firebasestorage.app",
   messagingSenderId: "550202621527",
   appId: "1:550202621527:web:b490d2dff3c1ec27a12d12"
-};
+}/*SIPAPI_FIREBASE_CONFIG_END*/;
 // Jangan menambahkan service account, private key, atau password pengguna ke file ini.
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 const APP_PATHS={accessNcp:'/apps/ncp',accessApp2:'/apps/status-gizi',accessAsuhan:'/apps/instalasi?page=asuhan',accessSuhu:'/apps/instalasi?page=suhu_form'};

@@ -37,7 +37,7 @@ test('v145 schedule distinguishes valid zero, missed slot, not yet due, missing 
  assert.deepEqual(scheduleStatus(s,[{ruangan:'A',tanggal:t,jam:'06:10',suhu:0},{ruangan:'A',tanggal:t,jam:'10:10',suhu:null}],t,'15:00').map(x=>x.status),['Sudah dicatat','Terlewat','Belum dicatat','Belum waktunya']);
 });
 test('v145 renew bridge exact route only and session UID mismatch never passes authorization',async()=>{
- const origin='https://example.test',env={APP_ORIGIN:origin,ASSETS:{fetch:async()=>new Response('<html>broker</html>')}};
+ const origin='https://si-papigizi.web.id',env={APP_ORIGIN:origin,FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaFixtureOnly',ASSETS:{fetch:async()=>new Response('<html>broker</html>')}};
  const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async()=> 'token',verify:async()=>({uid:'A',p:{active:true,role:'user',accessApp2:true}}),issue:async()=> 'cookie'});
  const req=(path,opt={})=>handler(new Request(origin+path,opt),env);
  const r=await req('/session-renew');assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'SAMEORIGIN');assert.match(r.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);

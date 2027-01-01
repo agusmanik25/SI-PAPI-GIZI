@@ -7,7 +7,7 @@ import {accessToken} from '../src/google.js';
 const now=1700000000;
 const secret='a'.repeat(64);
 const origin='https://si-papi-gizi.example.workers.dev';
-const env={APP_ORIGIN:origin,FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaTest',SESSION_SECRET_V2:secret};
+const env={APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaTest',SESSION_SECRET_V2:secret};
 const b64=o=>encode64(enc.encode(JSON.stringify(o)));
 const token=(changes={})=>b64({alg:'RS256',kid:'test'})+'.'+b64({iss:'https://securetoken.google.com/si-papigizi',aud:'si-papigizi',sub:'uid-test',iat:now,auth_time:now,exp:now+3600,...changes})+'.signature';
 const profile={name:{stringValue:'Tester'},role:{stringValue:'user'},active:{booleanValue:true},accessNcp:{booleanValue:true},accessApp2:{booleanValue:false}};
@@ -45,15 +45,15 @@ test('signed HttpOnly cookie rejects changed signature, expiry, stale login',asy
  await assert.rejects(readCookie(raw,secret,now+1800),{status:401});
  await assert.rejects(issueCookie({...who,claims:{...who.claims,auth_time:now-301}},secret,now),{status:401});
 });
-function setup({p={role:'user',active:true,accessNcp:true,accessApp2:false},authorized=true}={}){
+function setup({p={role:'user',active:true,accessNcp:true,accessApp2:false},authorized=true,appOrigin=origin}={}){
  let assets=0,ops=0;
- const e={...env,ASSETS:{fetch:async(req)=>{assets++;return new Response(new URL(req.url).pathname);}},SHEETS_DB:{idFromName:()=>1,get:()=>({fetch:async()=>{ops++;return response({ok:true})}})}};
+ const e={...env,APP_ORIGIN:appOrigin,ASSETS:{fetch:async(req)=>{assets++;return new Response(new URL(req.url).pathname);}},SHEETS_DB:{idFromName:()=>1,get:()=>({fetch:async()=>{ops++;return response({ok:true})}})}};
  const handler=makeWorker({sessionControl:async()=>({remember:true}),read:async(raw)=>{if(!raw||!authorized)throw new Problem(401,'unauth');return 'tok';},verify:async()=>({uid:'test',p}),issue:async()=> 'cookie'});
- const call=(path,{auth=false,method='GET',body,requestOrigin=origin}={})=>handler(new Request(origin+path,{method,headers:{...(auth?{Cookie:'x=1'}:{}),...(method==='POST'?{Origin:requestOrigin,'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})}),e);
+ const call=(path,{auth=false,method='GET',body,requestOrigin=appOrigin}={})=>handler(new Request(appOrigin+path,{method,headers:{...(auth?{Cookie:'x=1'}:{}),...(method==='POST'?{Origin:requestOrigin,'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})}),e);
  return{call,assets:()=>assets,ops:()=>ops};
 }
 test('protected pages are not served without login, direct asset path denied',async()=>{
- const {call,assets}=setup();
+ const {call,assets}=setup({appOrigin:env.APP_ORIGIN});
  for(const path of ['/apps/ncp','/apps/status-gizi']){const r=await call(path);assert.equal(r.status,303);assert.equal(r.headers.get('Location'),'/');}
  for(const path of ['/private/ncp.html','/private/status-gizi.html','/private/ncp','/private%2Fncp.html','/apps/ncp/index.html'])assert.equal((await call(path)).status,404);
  assert.equal(assets(),0);

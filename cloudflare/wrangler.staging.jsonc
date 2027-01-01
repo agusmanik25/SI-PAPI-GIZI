@@ -1,0 +1,50 @@
+{
+  "name": "si-papi-gizi-staging",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "APP_ORIGIN": "https://si-papi-gizi-staging.agusmanik25.workers.dev",
+    "FIREBASE_PROJECT_ID": "si-papi-gizi-staging",
+    "CMS_V150_ENABLED": "false"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SHEETS_DB",
+        "class_name": "SheetsDatabase"
+      },
+      {
+        "name": "INSTALASI_WRITE_LOCK",
+        "class_name": "InstalasiWriteLock"
+      }
+    ]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "MEALPLAN_DB",
+      "database_name": "si-papi-mealplan-staging",
+      "database_id": "0d32c0e7-bb85-43d2-81c4-7bbcbcae25c4"
+    },
+    {
+      "binding": "DIAGNOSIS_DB",
+      "database_name": "si-papi-diagnosis-staging",
+      "database_id": "81b34546-14b1-40ce-97fc-af7bb8b048d6"
+    }
+  ]
+}

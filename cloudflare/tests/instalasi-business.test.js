@@ -1073,8 +1073,8 @@ function releaseStorage(){
  const storage={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k),setAlarm:async()=>{},deleteAlarm:async()=>{},transaction:fn=>{const run=tail.then(()=>fn(storage));tail=run.catch(()=>{});return run;}};
  return storage;
 }
-function releaseHarness(){
- const origin='https://release-qa.invalid',now=Math.floor(Date.now()/1000);
+function releaseHarness(identityEnv={}){
+ const origin=identityEnv.APP_ORIGIN??'https://release-qa.invalid',now=Math.floor(Date.now()/1000);
  const client=new MockSheets(),logs=[],monitorCalls=[],monitorWrites=[];
  const tabs={1:[HDR_PASIEN.slice()],2:[HDR_UKUR.slice()]};
  const profile={name:'Petugas Uji Integrasi',role:'admin',active:true,accessNcp:true,accessApp2:true,accessAsuhan:true,accessSuhu:true};
@@ -1090,7 +1090,7 @@ function releaseHarness(){
   return {};
  };
  const execute=(method,args,actor,config,options)=>executeRpc(method,args,actor,config,{...options,client,logger:{info:x=>logs.push(x)}});
- const env={APP_ORIGIN:origin,SESSION_SECRET_V2:'c'.repeat(64),INSTALASI_ASUHAN_SHEET_ID:ENV.ASUHAN_SPREADSHEET_ID,INSTALASI_SUHU_SHEET_ID:ENV.TEMP_SPREADSHEET_ID,SIPAPI_SHEET_ID:'monitor_test_001',ASSETS:{fetch:async req=>{const path=new URL(req.url).pathname;return new Response(req.method==='HEAD'?null:readFileSync(new URL('../assets'+path,import.meta.url),'utf8'),{headers:{'Content-Type':'text/html; charset=utf-8'}});}}};
+ const env={APP_ORIGIN:origin,...identityEnv,SESSION_SECRET_V2:'c'.repeat(64),INSTALASI_ASUHAN_SHEET_ID:ENV.ASUHAN_SPREADSHEET_ID,INSTALASI_SUHU_SHEET_ID:ENV.TEMP_SPREADSHEET_ID,SIPAPI_SHEET_ID:'monitor_test_001',ASSETS:{fetch:async req=>{const path=new URL(req.url).pathname;return new Response(req.method==='HEAD'?null:readFileSync(new URL('../assets'+path,import.meta.url),'utf8'),{headers:{'Content-Type':'text/html; charset=utf-8'}});}}};
  const namespace=create=>{const map=new Map();return{idFromName:k=>k,get:k=>{if(!map.has(k))map.set(k,create());return{fetch:(url,opt)=>map.get(k).fetch(new Request(url,opt))};}};};
  env.SHEETS_DB=namespace(()=>new SheetsDatabase({storage:releaseStorage()},env,{makeTransport:()=>monitorTransport}));
  env.INSTALASI_WRITE_LOCK=namespace(()=>new InstalasiWriteLock({storage:releaseStorage()},env,{execute}));
@@ -1106,7 +1106,7 @@ function releaseHarness(){
  return{client,logs,monitorCalls,monitorWrites,tabs,identity,profile,request,login,rpcRaw,monitorRaw,rpc:(method,args)=>result(rpcRaw(method,args)),monitor:(action,args)=>result(monitorRaw(action,args))};
 }
 test('audit8 release journey: actual assets, real session, every module page and renew bridge',async()=>{
- const h=releaseHarness();
+ const h=releaseHarness({APP_ORIGIN:'https://si-papigizi.web.id',FIREBASE_PROJECT_ID:'si-papigizi',FIREBASE_WEB_API_KEY:'AIzaFixtureOnly',CMS_FOUNDATION_ENABLED:'false',PEDIATRIC_ADIME_ENABLED:'false',DATABASE_INSPECTION_ENABLED:'false'});
  for(const path of ['/apps/ncp','/apps/status-gizi','/apps/instalasi?page=home'])assert.equal((await h.request(path)).status,303);
  const publicPage=await h.request('/');assert.equal(publicPage.status,200);assert.match(publicPage.headers.get('Content-Security-Policy'),/https:\/\/apis\.google\.com/);
  await h.login();

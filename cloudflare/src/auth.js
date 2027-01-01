@@ -1,13 +1,11 @@
 import { Problem } from './errors.js';
+import {firebaseWebConfig} from './firebase-web-config.js';
 const enc=new TextEncoder(),dec=new TextDecoder();
 const encode64=(bytes)=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decode64=(str)=>{if(!/^[A-Za-z0-9_-]+$/.test(str))throw Error('bad base64');return Uint8Array.from(atob(str.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-str.length%4)%4)),c=>c.charCodeAt(0));};
 export {encode64,decode64,enc};
 const COOKIE='__Host-sipapi';
 const invalid=()=>new Problem(401,'Sesi tidak berlaku. Silakan masuk kembali.');
-function config(env){
-  if(env.FIREBASE_PROJECT_ID!=='si-papigizi'||typeof env.FIREBASE_WEB_API_KEY!=='string'||!env.FIREBASE_WEB_API_KEY.startsWith('AIza'))throw new Problem(503,'Konfigurasi Firebase belum siap.');
-}
 function claimsFor(idToken,project,now){
   try {
     if(typeof idToken!=='string'||idToken.length>3000)throw Error();
@@ -28,7 +26,7 @@ export function profileFromFields(f){
   return p;
 }
 export async function verifyIdentity(idToken,env,fetcher=fetch,now=Math.floor(Date.now()/1000)) {
-  config(env);
+  firebaseWebConfig(env);
   const c=claimsFor(idToken,env.FIREBASE_PROJECT_ID,now);
   // The claims above are untrusted until Google's authenticated accounts:lookup
   // accepts this ID token and returns the matching localId in this project.

@@ -12,11 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha) && '-upload-only' || '' }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha) }}
 
 jobs:
   validate:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'true') }}
     name: SI-PAPI / Build & Test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -58,3 +59,210 @@ jobs:
       - name: Build PWA and Instalasi; run all tests
         working-directory: cloudflare
         run: npm test
+
+      # Dry-run only. Staging runtime metadata/migration history must be verified separately
+      # before any actual version upload or deployment.
+      - name: Staging dry-run (no upload or deployment)
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q'
+        working-directory: cloudflare
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+          CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY" = agusmanik25/SI-PAPI-GIZI
+          test "$GITHUB_REF" = refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q
+          printf '%s  %s\n' 'd1f166968b9ef27dd693d84c795645637c8cd5a352996c89493083fe82a5e195' 'wrangler.staging.jsonc' | sha256sum --check --strict
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID CF_API_TOKEN CF_API_KEY CF_EMAIL CF_ACCOUNT_ID
+          echo 'DRY-RUN ONLY: si-papi-gizi-staging; no credentials, upload, migration or deployment.'
+          ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.staging.jsonc
+
+      # Opt-in version upload only after the existing build, tests and dry-run succeed.
+      - name: Upload Only - staging version, no deployment
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'false' && vars.SIPAPI_STAGING_UPLOAD_APPROVAL == github.sha && github.run_attempt == '1' }}
+        env:
+          UPLOAD_APPROVAL: ${{ vars.SIPAPI_STAGING_UPLOAD_APPROVAL }}
+          METADATA_ONLY: ${{ vars.SIPAPI_STAGING_METADATA_ONLY }}
+          STAGING_CF_ACCOUNT_ID: ${{ secrets.SIPAPI_STAGING_CF_ACCOUNT_ID }}
+          STAGING_CF_UPLOAD_TOKEN: ${{ secrets.SIPAPI_STAGING_CF_UPLOAD_TOKEN }}
+          STAGING_FIREBASE_WEB_CONFIG: ${{ secrets.SIPAPI_STAGING_FIREBASE_WEB_CONFIG_JSON }}
+        shell: bash
+        run: python3 -I .github/scripts/staging-upload-only.py
+
+  # Opt-in manual metadata mode, independent of Build & Test. No checkout or executable dependencies.
+  staging_metadata:
+    name: SI-PAPI / Staging Metadata (read-only)
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'agusmanik25/SI-PAPI-GIZI' && github.ref == 'refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q' && vars.SIPAPI_STAGING_METADATA_ONLY == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify active staging version, bindings and migration tag (GET only)
+        env:
+          METADATA_ONLY: ${{ vars.SIPAPI_STAGING_METADATA_ONLY }}
+          STAGING_CF_ACCOUNT_ID: ${{ secrets.SIPAPI_STAGING_CF_ACCOUNT_ID }}
+          STAGING_CF_READ_TOKEN: ${{ secrets.SIPAPI_STAGING_CF_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.request
+          
+          WORKER = "si-papi-gizi-staging"
+          VERSION = "54afbb9c-df29-4688-8f93-19d5ed67e706"
+          D1 = {
+              "DIAGNOSIS_DB": "81b34546-14b1-40ce-97fc-af7bb8b048d6",
+              "MEALPLAN_DB": "0d32c0e7-bb85-43d2-81c4-7bbcbcae25c4",
+          }
+          DO = {
+              "SHEETS_DB": "SheetsDatabase",
+              "INSTALASI_WRITE_LOCK": "InstalasiWriteLock",
+          }
+          MAX_RESPONSE = 4 * 1024 * 1024
+          
+          class Stop(Exception):
+              pass
+          
+          def require(condition, code):
+              if not condition:
+                  raise Stop(code)
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          def no_duplicate_keys(pairs):
+              result = {}
+              for key, value in pairs:
+                  require(key not in result, "duplicate JSON key in API response")
+                  result[key] = value
+              return result
+          
+          def get_metadata(account, token, path):
+              # Fixed HTTPS API host, GET only; no redirects, proxies, retries or raw output.
+              require(path in (
+                  f"/workers/scripts/{WORKER}/deployments",
+                  f"/workers/workers/{WORKER}/versions/{VERSION}",
+              ), "API path outside staging allowlist")
+              url = f"https://api.cloudflare.com/client/v4/accounts/{account}{path}"
+              request = urllib.request.Request(
+                  url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                  method="GET",
+              )
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+              try:
+                  with opener.open(request, timeout=30) as response:
+                      require(response.status == 200, "unexpected API HTTP status")
+                      raw = response.read(MAX_RESPONSE + 1)
+              except urllib.error.HTTPError as exc:
+                  raise Stop(f"Cloudflare API HTTP {int(exc.code)}; no fallback") from None
+              except (OSError, urllib.error.URLError):
+                  raise Stop("Cloudflare API connection failed; no retry") from None
+              require(len(raw) <= MAX_RESPONSE, "API response exceeds size limit")
+              payload = json.loads(raw, object_pairs_hook=no_duplicate_keys)
+              require(isinstance(payload, dict) and payload.get("success") is True
+                      and isinstance(payload.get("result"), dict), "invalid API result")
+              return payload["result"]
+          
+          def verify_deployment(result):
+              deployments = result.get("deployments")
+              require(isinstance(deployments, list) and deployments
+                      and isinstance(deployments[0], dict), "active deployment missing")
+              versions = deployments[0].get("versions")
+              require(isinstance(versions, list) and len(versions) == 1
+                      and isinstance(versions[0], dict), "active version is ambiguous")
+              active = versions[0]
+              require(active.get("version_id") == VERSION
+                      and type(active.get("percentage")) in (int, float)
+                      and active["percentage"] == 100, "active staging rollback version or traffic changed")
+              print(f"PASS: active staging version {VERSION}; 100% traffic")
+          
+          def verify_version(result):
+              require(result.get("id") == VERSION, "version metadata identity mismatch")
+              tag = result.get("migration_tag")
+              require(isinstance(tag, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", tag),
+                      "Durable Object migration tag missing or ambiguous")
+              print(f"PASS: deployed migration tag = {tag} (historical tag only)")
+              bindings = result.get("bindings")
+              require(isinstance(bindings, list) and bindings, "version bindings missing")
+              by_name = {}
+              for binding in bindings:
+                  require(isinstance(binding, dict) and isinstance(binding.get("name"), str)
+                          and binding["name"] and binding["name"] not in by_name
+                          and isinstance(binding.get("type"), str), "invalid or duplicate binding")
+                  by_name[binding["name"]] = binding
+              allowed_types = {"plain_text", "secret_text", "json", "assets", "d1", "durable_object_namespace"}
+              require(all(b["type"] in allowed_types for b in bindings),
+                      "unexpected binding type; manual review required")
+              require({n for n, b in by_name.items() if b["type"] == "d1"} == set(D1),
+                      "D1 binding set mismatch")
+              require({n for n, b in by_name.items() if b["type"] == "durable_object_namespace"} == set(DO),
+                      "Durable Object binding set mismatch")
+              for name, expected in D1.items():
+                  b = by_name[name]
+                  ids = [b[key] for key in ("database_id", "id") if key in b]
+                  require(ids and all(value == expected for value in ids), f"{name} database ID mismatch")
+                  print(f"PASS: {name} points to expected staging database ID")
+              namespace_ids = set()
+              for name, expected in DO.items():
+                  b = by_name[name]
+                  require(b.get("class_name") == expected
+                          and b.get("script_name") in (None, "", WORKER)
+                          and b.get("environment") in (None, "", "production")
+                          and b.get("dispatch_namespace") in (None, ""),
+                          f"{name} class or Worker scope mismatch")
+                  namespace = b.get("namespace_id")
+                  require(isinstance(namespace, str) and re.fullmatch(
+                      r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})",
+                      namespace), f"{name} namespace ID missing or ambiguous")
+                  namespace = namespace.replace("-", "").lower()
+                  require(namespace not in namespace_ids, "Durable Object namespace IDs overlap")
+                  namespace_ids.add(namespace)
+                  fingerprint = hashlib.sha256(namespace.encode("ascii")).hexdigest()
+                  print(f"PASS: {name} class {expected}; namespace SHA-256 {fingerprint}")
+              for name, expected in {
+                  "APP_ORIGIN": "https://si-papi-gizi-staging.agusmanik25.workers.dev",
+                  "FIREBASE_PROJECT_ID": "si-papi-gizi-staging",
+              }.items():
+                  b = by_name.get(name, {})
+                  require(b.get("type") == "plain_text" and b.get("text") == expected,
+                          f"{name} staging identity mismatch")
+                  print(f"PASS: {name} staging identity")
+              flag = by_name.get("CMS_V150_ENABLED")
+              require(flag is None or (flag.get("type") == "plain_text" and flag.get("text") == "false"),
+                      "CMS_V150_ENABLED is not absent or false on active version")
+              print("PASS: CMS_V150_ENABLED absent or false on active version")
+              print("PASS: staging metadata matched; full migration history and rollback compatibility still require review")
+          
+          def main():
+              require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+                      and os.environ.get("GITHUB_REPOSITORY") == "agusmanik25/SI-PAPI-GIZI"
+                      and os.environ.get("GITHUB_REF") == "refs/heads/codespace-zany-fortnight-4q9q4jv9pr79cq97q"
+                      and os.environ.get("METADATA_ONLY") == "true", "manual staging guard failed")
+              account = os.environ.pop("STAGING_CF_ACCOUNT_ID", "")
+              token = os.environ.pop("STAGING_CF_READ_TOKEN", "")
+              require(re.fullmatch(r"[0-9a-fA-F]{32}", account), "staging account ID secret missing or invalid")
+              require(re.fullmatch(r"[A-Za-z0-9_-]{20,256}", token), "staging read-only token missing or invalid")
+              verify_deployment(get_metadata(account, token, f"/workers/scripts/{WORKER}/deployments"))
+              verify_version(get_metadata(account, token, f"/workers/workers/{WORKER}/versions/{VERSION}"))
+          
+          if __name__ == "__main__":
+              try:
+                  main()
+              except Stop as exc:
+                  print(f"STOP: {exc}", file=sys.stderr)
+                  sys.exit(1)
+              except Exception:
+                  # Never echo a response body, credential, URL, raw exception or traceback.
+                  print("STOP: unexpected metadata format or local error", file=sys.stderr)
+                  sys.exit(1)
+          PY

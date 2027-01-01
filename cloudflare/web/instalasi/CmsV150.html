@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard CMS v1.5.0 – Instalasi Gizi RSMS</title>
+<style>
+*{box-sizing:border-box}
+:root{--cms-bg:#f2f7f4;--cms-surface:#fff;--cms-ink:#203b31;--cms-muted:#50695c;--cms-line:#c5d9cd;--cms-accent:#006b47;--cms-soft:#e5f0e9}
+:root[data-sipapi-theme="dark"]{--cms-bg:#142520;--cms-surface:#20342c;--cms-ink:#edf4ef;--cms-muted:#adc8b9;--cms-line:#557567;--cms-accent:#9acdb0;--cms-soft:#2c493a}
+body{margin:0;font:15px/1.55 system-ui,sans-serif;background:var(--cms-bg);color:var(--cms-ink)}
+.cms-skip{position:absolute;left:12px;top:8px;z-index:50;transform:translateY(-200%);background:var(--cms-surface);color:var(--cms-accent);padding:12px;border-radius:7px}
+.cms-skip:focus{transform:none}
+.cms-head{background:#006b47;color:#fff;padding:14px clamp(14px,3vw,32px);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.cms-brand{display:flex;flex-direction:column;min-width:0}.cms-brand strong{font-size:1.12rem}.cms-brand small{color:#d9ede3;font-size:.84rem}
+.cms-head-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cms-head-tools a,.cms-head-tools button{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid #83b69a;border-radius:8px;background:transparent;color:#fff;text-decoration:none;font:inherit}
+.cms-head-tools a:hover{background:#245d45}
+.cms-layout{display:grid;grid-template-columns:minmax(190px,248px) minmax(0,1fr);gap:24px;max-width:1360px;margin:0 auto;padding:24px}
+.cms-menu{background:var(--cms-surface);border:1px solid var(--cms-line);border-radius:14px;padding:12px;min-width:0}
+.cms-menu summary{min-height:44px;cursor:pointer;padding:10px 8px;font-weight:700;color:var(--cms-accent)}
+.cms-menu ul,.cms-links{list-style:none;margin:0;padding:0}
+.cms-menu nav a{display:flex;align-items:center;min-height:44px;padding:8px 10px;border-radius:8px;color:var(--cms-ink);text-decoration:none;overflow-wrap:anywhere}
+.cms-menu nav a:hover{background:var(--cms-soft)}
+.cms-main{min-width:0}
+.cms-intro{margin-bottom:22px}
+.cms-intro h1{font-size:clamp(1.45rem,3vw,2rem);line-height:1.25;margin:0 0 8px}
+.cms-intro p{margin:0;color:var(--cms-muted);max-width:62ch}
+.cms-groups{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-items:start}
+.cms-group{border:1px solid var(--cms-line);border-radius:14px;padding:16px;background:var(--cms-surface);min-width:0}
+.cms-group h2{font-size:1.04rem;margin:0 0 10px;scroll-margin:16px}
+.cms-links{display:grid;gap:8px}
+.cms-links a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;background:var(--cms-soft);border:1px solid transparent;border-radius:8px;padding:10px 12px;color:var(--cms-ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.cms-links a span{flex:none;font-size:1.25rem;color:var(--cms-accent)}
+.cms-links a:hover{border-color:var(--cms-accent)}
+.cms-note{margin-top:22px;color:var(--cms-muted);font-size:.88rem}
+.cms-head :focus-visible{outline:3px solid #f4dda5!important;outline-offset:2px}
+.cms-layout :focus-visible,.cms-skip:focus-visible{outline:3px solid var(--cms-accent);outline-offset:2px}
+@media(max-width:760px){
+ .cms-layout{grid-template-columns:minmax(0,1fr);gap:14px;padding:12px}
+ .cms-head{align-items:flex-start}
+ .cms-head-tools{width:100%}
+ .cms-head-tools a,.cms-head-tools button{min-height:44px}
+ .cms-intro{margin-bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="cms-skip" href="#cms-dashboard">Lewati ke dashboard</a>
+<header class="cms-head">
+ <div class="cms-brand"><strong>SI-PAPI GIZI · CMS</strong><small>Instalasi Gizi RSMS · v1.5.0 · Staging</small></div>
+ <nav id="sipapi-nav-tools" class="cms-head-tools" aria-label="Akun dan portal">
+  <a href="/">Kembali ke Portal</a><a href="/#keluar">Logout</a>
+ </nav>
+</header>
+<div class="cms-layout">
+ <aside>
+  <details class="cms-menu" id="cms-v150-menu" open>
+   <summary>Menu administrasi</summary>
+   <nav aria-label="Kategori administrasi"><ul><li><a href="#cms-dashboard">Dashboard</a></li><!--CMS_V150_NAV--></ul></nav>
+  </details>
+ </aside>
+ <main class="cms-main" id="cms-dashboard" tabindex="-1">
+  <div class="cms-intro">
+   <h1>Dashboard Administrasi</h1>
+   <p>Pilih pintasan pengelolaan yang tersedia sesuai hak akses Anda.</p>
+  </div>
+  <div class="cms-groups"><!--CMS_V150_GROUPS--></div>
+  <p class="cms-note">Pintasan membuka fungsi administrasi existing. Dashboard ini tidak menyimpan perubahan dan tidak memeriksa status database.</p>
+ </main>
+</div>
+<script>
+(()=>{const menu=document.getElementById('cms-v150-menu');if(!menu||!window.matchMedia)return;
+ const mobile=window.matchMedia('(max-width:760px)');
+ const sync=()=>{menu.open=!mobile.matches;};
+ sync();mobile.addEventListener?.('change',sync);
+})();
+</script>
+</body>
+</html>
