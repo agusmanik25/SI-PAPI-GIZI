@@ -108,6 +108,11 @@ def verify_config_boundary(before, after):
             "File dilindungi berubah: " + WRANGLER + " (di luar penambahan D1 dan tiga flag nonaktif yang disetujui).")
 
 def verify_auth_boundary(before, after):
+    # No-op changes are always safe, including files already in the approved
+    # post-refactor state before this PR. Apply the narrow exception only when
+    # this PR actually changes the authentication file.
+    if before == after:
+        return
     # Permit only the reviewed staging-aware Firebase config delegation.
     # All token parsing, identity lookup, profile and cookie logic stay byte-identical.
     old_import = b"import { Problem } from './errors.js';"
