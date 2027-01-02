@@ -108,6 +108,11 @@ def verify_config_boundary(before, after):
             "File dilindungi berubah: " + WRANGLER + " (di luar penambahan D1 dan tiga flag nonaktif yang disetujui).")
 
 def verify_auth_boundary(before, after):
+    # No-op changes are always safe, including files already in the approved
+    # post-refactor state before this PR. Apply the narrow exception only when
+    # this PR actually changes the authentication file.
+    if before == after:
+        return
     # Permit only the reviewed staging-aware Firebase config delegation.
     # All token parsing, identity lookup, profile and cookie logic stay byte-identical.
     old_import = b"import { Problem } from './errors.js';"
@@ -121,6 +126,10 @@ def verify_auth_boundary(before, after):
     require(after == expected, "Perubahan autentikasi di luar delegasi Firebase yang disetujui.")
 
 def verify_session_renew_boundary(before, after):
+    # An unchanged protected file is safe; enforce marker constraints only
+    # when this PR actually changes the session-renew file.
+    if before == after:
+        return
     # The only permitted change is bracketing the existing literal with unique
     # projection markers. Removing the markers must restore the exact original file.
     require(after.count(FIREBASE_BEGIN) == 1 and after.count(FIREBASE_END) == 1,
