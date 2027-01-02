@@ -126,6 +126,10 @@ def verify_auth_boundary(before, after):
     require(after == expected, "Perubahan autentikasi di luar delegasi Firebase yang disetujui.")
 
 def verify_session_renew_boundary(before, after):
+    # An unchanged protected file is safe; enforce marker constraints only
+    # when this PR actually changes the session-renew file.
+    if before == after:
+        return
     # The only permitted change is bracketing the existing literal with unique
     # projection markers. Removing the markers must restore the exact original file.
     require(after.count(FIREBASE_BEGIN) == 1 and after.count(FIREBASE_END) == 1,
